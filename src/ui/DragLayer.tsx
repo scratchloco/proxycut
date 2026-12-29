@@ -170,7 +170,7 @@ export function DragLayer({ root, pages, layout, plan, onDrop, onRefused }: Drag
       if (!dragged) return;
       const isTouch = event.pointerType === "touch";
       // The move button is only for moving, so a finger does not need to hold it first.
-      const isHandle = event.target.closest(".card-row [data-icon=move]") !== null;
+      const isHandle = event.target.closest(":is(.card-row, .slot-actions) [data-icon=move]") !== null;
       const hold = isTouch && !isHandle ? window.setTimeout(lift, HOLD_MS) : 0;
       press = { dragged, id: event.pointerId, x: event.clientX, y: event.clientY, isTouch, hold };
     };

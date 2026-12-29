@@ -2,6 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { cardName, hasVersions, isBlank, type CardFace, type DeckCard } from "../core/cards";
 import { CardImage } from "./CardImage";
 import { IconButton } from "./IconButton";
+import { QuantityMenu } from "./QuantityMenu";
 import { cutMarks } from "../core/cutMarks";
 import { labelAfter, type Page, type PageRow } from "../core/pagination";
 import { checkCardPlaces, hasBack, pageName, placeCards, type SlotArt } from "../core/printPlan";
@@ -19,9 +20,15 @@ interface PagePreviewProps {
   showStatus: boolean;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
+  /** Several cards can be selected at once. */
+  selecting: boolean;
   onToggle: (row: PageRow, page: Page) => void;
   onPickVersion: (row: PageRow) => void;
   onUpscale: (row: PageRow) => void;
+  /** These act on the one copy in a slot, counted from 0. */
+  onMove: (row: PageRow, page: Page) => void;
+  onRemove: (row: PageRow, page: Page, slot: number) => void;
+  onQuantity: (row: PageRow, quantity: number, page: Page, slot: number) => void;
   /** How much of the picture being upscaled now is finished, from 0 to 1. */
   upscaleShare: number;
 }
@@ -60,17 +67,23 @@ function Sheet({
   stateOf,
   showStatus,
   selected,
+  selecting,
   onToggle,
   onPickVersion,
   onUpscale,
+  onMove,
+  onRemove,
+  onQuantity,
   upscaleShare,
   side,
 }: PagePreviewProps & { side: "front" | "back" }) {
   const id = useId();
   const [focused, setFocused] = useState(0);
+  /** The copy last clicked. Every copy of a card is selected at once, but only one shows its actions. */
+  const [clicked, setClicked] = useState({ entryId: "", copy: 0 });
   const cards = useRef<HTMLDivElement>(null);
   const { paper, cornerRadius } = layout;
-  const { columns } = sheet;
+  const { columns, rows } = sheet;
   const placed = placeCards(page, side, columns, cardBack);
   const forHand = side === "front" && sheet.cutMarks ? cutMarks(layout, placed.filter((p) => !isBlank(p.row.card)).map((p) => p.slot), sheet) : null;
   const isSelected = (row: PageRow): boolean => selected.has(row.entry.id);
@@ -140,10 +153,18 @@ function Sheet({
           const rect = rectAt(layout.slots, slot);
           const tabIndex = i === Math.min(focused, placed.length - 1) ? 0 : -1;
           const status = statusOf(row, art);
+          const { id: entryId, quantity } = row.entry;
+          const name = cardName(row.card);
+          const copy = placed.slice(0, i).filter((p) => p.row === row).length;
+          const shownCopy = clicked.entryId === entryId ? Math.min(clicked.copy, row.quantity - 1) : 0;
+          const column = slot % columns;
+          const isLastRow = rows > 1 && Math.floor(slot / columns) === rows - 1;
           return (
             <div
-              key={slot}
+              // Follows the card, so an open menu never ends up on another one.
+              key={`${entryId}:${copy}`}
               className="slot-spot"
+              data-pinned={isSelected(row) && !selecting && copy === shownCopy}
               data-spot={`${page.number}:${row.entry.id}`}
               style={{
                 left: percent(rect.x, paper.width),
@@ -161,29 +182,51 @@ function Sheet({
                 tabIndex={tabIndex}
                 onKeyDown={onKeyDown}
                 onFocus={() => setFocused(i)}
-                onClick={() => onToggle(row, page)}
+                onClick={() => {
+                  setClicked({ entryId, copy });
+                  onToggle(row, page);
+                }}
               />
-              {side === "front" && hasVersions(row.card) && (
-                <IconButton
-                  icon="art"
-                  label={`Change art of ${cardName(row.card)}`}
-                  tip="Change art"
-                  tabIndex={tabIndex}
-                  onClick={() => onPickVersion(row)}
-                />
-              )}
-              {side === "front" && (status === "none" || status === "failed") && (
-                <IconButton
-                  icon="upscale"
-                  label={status === "failed" ? `Try upscaling ${cardName(row.card)} again` : `Upscale ${cardName(row.card)}`}
-                  tip={status === "failed" ? "Try again" : "Upscale"}
-                  tabIndex={tabIndex}
-                  onClick={() => {
-                    // This button is about to go, so focus needs somewhere to be.
-                    cards.current?.querySelectorAll<HTMLElement>(".slot-button").item(i).focus();
-                    onUpscale(row);
-                  }}
-                />
+              {side === "front" && (
+                <div className="slot-actions" data-last-row={isLastRow} data-opens={2 * column + 1 < columns ? "right" : "left"}>
+                  {(status === "none" || status === "failed") && (
+                    <IconButton
+                      icon="upscale"
+                      label={status === "failed" ? `Try upscaling ${name} again` : `Upscale ${name}`}
+                      tip={status === "failed" ? "Try again" : "Upscale"}
+                      tabIndex={tabIndex}
+                      onClick={() => {
+                        // This button is about to go, so focus needs somewhere to be.
+                        cards.current?.querySelectorAll<HTMLElement>(".slot-button").item(i).focus();
+                        onUpscale(row);
+                      }}
+                    />
+                  )}
+                  {hasVersions(row.card) && (
+                    <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" tabIndex={tabIndex} onClick={() => onPickVersion(row)} />
+                  )}
+                  <IconButton
+                    icon="move"
+                    label={quantity > 1 ? `Move one copy of ${name}` : `Move ${name}`}
+                    tip={quantity > 1 ? "Move this copy, or drag it" : "Move, or drag the card"}
+                    tabIndex={tabIndex}
+                    onClick={() => onMove(row, page)}
+                  />
+                  <IconButton
+                    icon="remove"
+                    label={quantity > 1 ? `Remove one copy of ${name}` : `Remove ${name}`}
+                    tip={quantity > 1 ? "Remove this copy" : "Remove"}
+                    tabIndex={tabIndex}
+                    onClick={() => onRemove(row, page, i)}
+                  />
+                  <QuantityMenu
+                    row={row}
+                    label={`Quantity of ${name}, ${quantity}`}
+                    free={layout.slots.length - page.slots.length}
+                    tabIndex={tabIndex}
+                    onQuantity={(next) => onQuantity(row, next, page, i)}
+                  />
+                </div>
               )}
               {(status === "waiting" || status === "working") && (
                 <div className="upscale-progress" aria-hidden="true">

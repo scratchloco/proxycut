@@ -145,6 +145,20 @@ interface Spot {
   page: number;
 }
 
+/** One card in a page preview, counted from 0. */
+interface PreviewSpot {
+  slot: number;
+  page: number;
+}
+
+/** Copies about to move, and the half of the screen that asked for it. */
+interface Moving {
+  row: PageRow;
+  page: Page;
+  count: number;
+  from: "list" | "preview";
+}
+
 type MenuDialog = "decks" | "cards" | "copy" | "upscale" | "print" | "settings";
 
 type RefreshState =
@@ -166,7 +180,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [selecting, setSelecting] = useState(false);
   const [refresh, setRefresh] = useState<RefreshState>({ status: "idle" });
   const refreshRequest = useRef<AbortController | null>(null);
-  const [moving, setMoving] = useState<{ row: PageRow; page: Page } | "selected" | null>(null);
+  const [moving, setMoving] = useState<Moving | "selected" | null>(null);
   const [addingCustom, setAddingCustom] = useState(false);
   const [searching, setSearching] = useState(false);
   /** The key of a card that has no picture, while the person looks for one. */
@@ -215,9 +229,11 @@ export function Editor({ library, account, start }: { library: Library; account:
     jobNow.current = history.present;
   }, [history.present]);
   /** Where keyboard focus goes after a change removes the control that had it. */
-  const focusNext = useRef<Spot | "list" | null>(null);
+  const focusNext = useRef<Spot | PreviewSpot | "list" | null>(null);
   /** The card last changed, in case the change moved its row to another page and dropped focus. */
   const changedCard = useRef<string | null>(null);
+  /** The same for a change made in a page preview, where focus stays in the preview. */
+  const changedSlot = useRef<PreviewSpot | null>(null);
 
   const layout = useMemo(() => layOutSheet(sheet), [sheet]);
   const problems = useMemo(() => sheetProblems(sheet), [sheet]);
@@ -227,9 +243,12 @@ export function Editor({ library, account, start }: { library: Library; account:
   useEffect(() => {
     const wanted = focusNext.current;
     const changed = changedCard.current;
+    const slot = changedSlot.current;
     focusNext.current = null;
     changedCard.current = null;
-    if (wanted && wanted !== "list") {
+    changedSlot.current = null;
+    if (wanted && wanted !== "list" && "slot" in wanted) (findSlot(wanted) ?? listRef.current)?.focus();
+    else if (wanted && wanted !== "list") {
       (findRow(wanted) ?? listRef.current)?.focus();
       reveal(findPage(wanted.page));
     }
@@ -237,6 +256,10 @@ export function Editor({ library, account, start }: { library: Library; account:
     else if (changed && document.activeElement === document.body) {
       const page = pages.find((p) => p.rows.some((r) => r.card.key === changed));
       if (page) findRow({ cardKey: changed, page: page.number })?.focus();
+    } else if (slot && document.activeElement === document.body) {
+      const next = findSlot(slot);
+      if (next) next.focus();
+      else listRef.current?.focus({ preventScroll: true });
     }
   }, [pages, isEditing]);
 
@@ -480,7 +503,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     setMessage(selecting ? `${plural(next.size, "card")} selected` : `${cardName(row.card)} ${removed ? "not " : ""}selected`);
   };
 
-  const moveTo = (row: PageRow, count: number, toPage: number): void => {
+  const moveTo = ({ row, count, from }: Moving, toPage: number): void => {
     if (!deck) return;
     const action: DeckAction = { type: "move-copies", entryId: row.entry.id, count, toPage };
     const sides = pages.find((p) => p.rows.includes(row))?.sides;
@@ -488,7 +511,8 @@ export function Editor({ library, account, start }: { library: Library; account:
     const landed = after.find((p) => p.sides === sides && p.rows.some((r) => r.card === row.card && r.entry.pinnedPage === p.index));
     const next = { cardKey: row.card.key, page: landed?.number ?? 1 };
     change(action, `${plural(count, "copy", "copies")} of ${cardName(row.card)} moved to page ${next.page}`);
-    focusNext.current = next;
+    const slot = landed?.slots.findIndex((r) => r.card === row.card && r.entry.pinnedPage === landed.index) ?? -1;
+    focusNext.current = from === "preview" && slot >= 0 ? { slot, page: next.page } : next;
   };
 
   const planDrop = ({ row, from, count }: Dragged, page: Page, spot: DropSpot): Landing => {
@@ -510,16 +534,18 @@ export function Editor({ library, account, start }: { library: Library; account:
     };
   };
 
-  const place = (row: PageRow, count: number, page: Page, spot: DropSpot): void => {
-    if (!deck) return;
+  /** Returns where the first copy landed. */
+  const place = (row: PageRow, count: number, page: Page, spot: DropSpot): PreviewSpot | null => {
+    if (!deck) return null;
     const placing = { entryId: row.entry.id, count, toPage: page.index, spot };
     const placed = placeCopies(deck, placing, capacity);
-    if (!placed) return;
+    if (!placed) return null;
     const landed = paginate(placed.deck, capacity).find((p) => p.sides === page.sides && p.index === page.index);
     change(
       { type: "place-copies", ...placing },
       `${cardName(row.card)} moved to page ${landed?.number}, spot ${placed.slot + 1}`,
     );
+    return landed ? { slot: placed.slot, page: landed.number } : null;
   };
 
   /** The art of these cards that is not upscaled, and not waiting to be. */
@@ -970,7 +996,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
             stateOf={upscaler.stateOf}
             onCompare={(row) => setComparing(row.card.key)}
-            onMove={(row, page) => setMoving({ row, page })}
+            onMove={(row, page) => setMoving({ row, page, count: row.quantity, from: "list" })}
             onSelectPage={(page) => {
               const next = new Set([...selected, ...page.rows.map((r) => r.entry)].map((e) => e.id));
               setSelectedIds(next);
@@ -1036,6 +1062,24 @@ export function Editor({ library, account, start }: { library: Library; account:
                 upscaleShare={upscaler.share}
                 onUpscale={(row) => void upscaleCards([row.card])}
                 selected={selectedIds}
+                selecting={selecting}
+                onMove={(row, from) => setMoving({ row, page: from, count: 1, from: "preview" })}
+                onRemove={(row, from, slot) => {
+                  changedSlot.current = { slot, page: from.number };
+                  const name = cardName(row.card);
+                  change(
+                    { type: "remove-copies", entryId: row.entry.id, count: 1 },
+                    row.entry.quantity > 1 ? `One copy of ${name} removed` : `${name} removed`,
+                  );
+                }}
+                onQuantity={(row, quantity, from, slot) => {
+                  // With fewer copies this one may go, and the copy before it is the closest.
+                  changedSlot.current = { slot: quantity < row.entry.quantity ? Math.max(0, slot - 1) : slot, page: from.number };
+                  change(
+                    { type: "set-quantity", entryId: row.entry.id, quantity },
+                    `${cardName(row.card)}, ${plural(quantity, "copy", "copies")}`,
+                  );
+                }}
                 onToggle={(row, from) => toggle(row, from, "preview")}
                 onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
               />
@@ -1219,11 +1263,11 @@ export function Editor({ library, account, start }: { library: Library; account:
       {moving && moving !== "selected" && (
         <MoveDialog
           subject={
-            moving.row.quantity === 1
-              ? cardName(moving.row.card)
-              : `${moving.row.quantity} copies of ${cardName(moving.row.card)}`
+            moving.count === 1
+              ? `${moving.row.entry.quantity > 1 && moving.from === "preview" ? "one copy of " : ""}${cardName(moving.row.card)}`
+              : `${moving.count} copies of ${cardName(moving.row.card)}`
           }
-          count={moving.row.quantity}
+          count={moving.count}
           sides={moving.page.sides}
           from={moving.page}
           pages={pages}
@@ -1232,12 +1276,13 @@ export function Editor({ library, account, start }: { library: Library; account:
           onClose={() => setMoving(null)}
           onMove={(toPage) => {
             setMoving(null);
-            moveTo(moving.row, moving.row.quantity, toPage);
+            moveTo(moving, toPage);
           }}
           onPlace={(page, slot) => {
             setMoving(null);
-            changedCard.current = moving.row.card.key;
-            place(moving.row, moving.row.quantity, page, slot);
+            const landed = place(moving.row, moving.count, page, slot);
+            if (moving.from === "preview") focusNext.current = landed;
+            else changedCard.current = moving.row.card.key;
           }}
           {...(moving.row.entry.pinnedPage !== null &&
             !staysPut(moving.row.card) && {
@@ -1269,3 +1314,9 @@ const findPage = (page: number): Element | null => document.querySelector(`[data
 
 const findRow = ({ cardKey, page }: Spot): HTMLElement | undefined =>
   [...document.querySelectorAll<HTMLElement>("[data-row]")].find((row) => row.dataset["row"] === `${page}:${cardKey}`);
+
+/** The card in this slot of a page preview, or the last one when the page has fewer now. */
+function findSlot({ slot, page }: PreviewSpot): HTMLElement | undefined {
+  const cards = [...document.querySelectorAll<HTMLElement>(`[data-page="${page}"] .sheet[data-side="front"] .slot-button`)];
+  return cards[slot] ?? cards.at(-1);
+}

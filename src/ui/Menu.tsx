@@ -35,11 +35,12 @@ interface MenuProps {
   onOpen?: () => void;
   /** For actions that are often repeated, such as adding a copy. */
   staysOpen?: boolean;
+  tabIndex?: number | undefined;
   children: ReactNode;
 }
 
 /** A button with a short list of actions. Arrow keys move through it, and Escape closes it. */
-export function Menu({ label, className, heading, groups = [], items, onOpen, staysOpen = false, children }: MenuProps) {
+export function Menu({ label, className, heading, groups = [], items, onOpen, staysOpen = false, tabIndex, children }: MenuProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -104,6 +105,7 @@ export function Menu({ label, className, heading, groups = [], items, onOpen, st
         ref={button}
         type="button"
         className={className}
+        tabIndex={tabIndex}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}

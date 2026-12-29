@@ -1587,7 +1587,7 @@ button.card-name {
 }
 
 /* A finger can drag this right away, instead of scrolling. */
-.card-row-actions [data-icon="move"] {
+:is(.card-row-actions, .slot-actions) [data-icon="move"] {
   cursor: grab;
   touch-action: none;
 }
@@ -1708,6 +1708,8 @@ button.quantity {
 .pages {
   /* Keeps the hidden words in its headings from making the window taller. */
   position: relative;
+  /* Keeps the actions of a card under the controls that float over the pages. */
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(auto-fill, min(var(--page-width), 100%));
   align-content: start;
@@ -1920,26 +1922,68 @@ button.quantity {
   outline: 3px solid var(--paper-accent);
 }
 
-.slot-spot .icon-button {
+/* On the card, three to a row. They show only while the card is pointed at or selected. */
+.slot-actions {
+  --size: 28px;
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 0 0 1px var(--control-line);
+  top: 2px;
+  right: 2px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  width: max(100% - 4px, 3 * var(--size) + 4px);
   opacity: 0;
   pointer-events: none;
 }
 
-.slot-spot .icon-button + .icon-button {
-  right: 36px;
+.slot-actions :is(.icon-button, button.quantity) {
+  width: var(--size);
+  height: var(--size);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--control-line);
 }
 
-/* Finished and waiting art has no upscale button, and the bar shows even without a pointer over it. */
+.slot-actions :is(.icon-button, button.quantity):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.slot-actions .icon-button svg {
+  position: static;
+  width: 18px;
+  height: auto;
+}
+
+/* Labels sit above the card instead of beside their button, where they would cover the other buttons. */
+.slot-actions .icon-button {
+  position: static;
+}
+
+.slot-actions .tooltip {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 6px);
+  pointer-events: none;
+}
+
+/* Labels and menus open toward the middle of the page, so they stay on the screen. */
+.slot-actions[data-opens="right"] :is(.tooltip, [role="menu"]) {
+  right: auto;
+  left: 0;
+}
+
+.slot-actions[data-last-row="true"] [role="menu"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+/* Shows even without a pointer over the card. */
 .upscale-progress {
   position: absolute;
   inset: auto 4px 4px;
@@ -1967,13 +2011,33 @@ button.quantity {
   background: var(--overlay-progress);
 }
 
-.slot-spot:is(:hover, :focus-within) .icon-button {
+.slot-spot:is([data-pinned="true"], :has(:focus-visible, [aria-expanded="true"])) .slot-actions {
   opacity: 1;
+}
+
+.slot-spot:is([data-pinned="true"], :has(:focus-visible, [aria-expanded="true"])) .slot-actions > * {
   pointer-events: auto;
 }
 
-.slot-spot .tooltip {
-  right: 0;
+/* A finger leaves the last card it tapped hovered, so only a real pointer counts. */
+@media (hover: hover) {
+  .slot-spot:hover .slot-actions {
+    z-index: 2;
+    opacity: 1;
+  }
+
+  .slot-spot:hover .slot-actions > * {
+    pointer-events: auto;
+  }
+}
+
+/* An open menu lies over the actions of any other card. */
+.slot-actions:has([aria-expanded="true"]) {
+  z-index: 3;
+}
+
+.is-dragging .slot-spot .slot-actions {
+  opacity: 0;
 }
 
 .slot-button {
@@ -2557,6 +2621,11 @@ button.upscale-status {
 @media (hover: none) {
   .row-cluster {
     --size: 38px;
+  }
+
+  /* Three of these just fit across a card on a phone. */
+  .slot-actions {
+    --size: 25px;
   }
 
   .card-row:is(:hover, [data-selected="true"], :has(:focus-visible)) .card-name {

@@ -1,11 +1,11 @@
 import { useId, useState, type Ref } from "react";
 import { cardName, facesOf, hasVersions, isBlank, isBlurry, isCustom, printingOf, staysPut } from "../core/cards";
-import { MAX_COPIES } from "../core/deck";
 import { labelAfter, type Page, type PageRow } from "../core/pagination";
 import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
 import { plural } from "../import/request";
 import { IconButton } from "./IconButton";
 import { Menu } from "./Menu";
+import { QuantityMenu } from "./QuantityMenu";
 import { mainStatus, statusWords, UpscaleMark } from "./UpscaleMark";
 
 interface CardListProps {
@@ -316,22 +316,12 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
           <IconButton icon="move" label={`Move ${name} to another page`} tip="Move, or drag the card" onClick={() => onMove(row, page)} />
           <IconButton icon="remove" label={`Remove ${name} from page ${page.number}`} tip="Remove" onClick={() => onRemove(row)} />
         </div>
-        <Menu
+        <QuantityMenu
+          row={row}
           label={`${name}, ${plural(entry.quantity, "copy", "copies")}`}
-          className="quantity"
-          staysOpen
-          items={[
-            { label: "Increase", disabled: entry.quantity >= MAX_COPIES, onSelect: () => onQuantity(row, entry.quantity + 1) },
-            { label: "Decrease", disabled: entry.quantity <= 1, onSelect: () => onQuantity(row, entry.quantity - 1) },
-            {
-              label: "Fill the page",
-              disabled: free === 0 || entry.quantity + free > MAX_COPIES,
-              onSelect: () => onQuantity(row, entry.quantity + free),
-            },
-          ]}
-        >
-          {entry.quantity}
-        </Menu>
+          free={free}
+          onQuantity={(next) => onQuantity(row, next)}
+        />
       </div>
     </li>
   );

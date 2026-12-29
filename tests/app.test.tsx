@@ -51,6 +51,11 @@ async function loadDeck() {
 
 const names = (nodes: HTMLElement[]): (string | null)[] => nodes.map((n) => n.getAttribute("aria-label") ?? n.textContent);
 
+function existing<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("It is not on the page");
+  return value;
+}
+
 /** A card's name in the list, which selects it. */
 const inList = (name: string): HTMLElement =>
   within(screen.getByRole("region", { name: "Cards by page" })).getByRole("button", { name });
@@ -959,6 +964,60 @@ it("looks up card types for a deck saved without them, and can try again", async
   // Looking something up is not a change to undo.
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).getAttribute("aria-disabled") ?? "true").toBe("true");
   await waitFor(async () => expect(JSON.stringify(await tables.all("decks"))).toContain('"typeLine":"Artifact"'));
+});
+
+it("offers the actions of the list on each card of a page, for the one copy they belong to", async () => {
+  const user = await loadDeck();
+  const page = (number: number) => within(screen.getByRole("group", { name: `Cards on page ${number}` }));
+  const onPage = (name: string) => page(1).queryAllByRole("button", { name }).filter((b) => b.hasAttribute("aria-pressed"));
+  const pinned = () => [...document.querySelectorAll(".slot-spot[data-pinned=true] .slot-button")];
+
+  await user.click(page(1).getByRole("button", { name: "Quantity of Card 1, 1" }));
+  await user.click(screen.getByRole("menuitem", { name: "Increase" }));
+  await user.click(screen.getByRole("menuitem", { name: "Increase" }));
+  expect(onPage("Card 1")).toHaveLength(3);
+  expect(screen.getAllByRole("menu")).toHaveLength(1);
+  await user.keyboard("{Escape}");
+
+  // Every copy is selected, but only the one that was clicked shows its actions.
+  await user.click(existing(onPage("Card 1").at(2)));
+  expect(onPage("Card 1").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "true", "true"]);
+  expect(pinned()).toEqual([onPage("Card 1")[2]]);
+
+  // The menu goes with its copy, rather than on to the next card.
+  await user.click(existing(page(1).getAllByRole("button", { name: "Quantity of Card 1, 3" }).at(2)));
+  await user.click(screen.getByRole("menuitem", { name: "Decrease" }));
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(onPage("Card 1")[1]);
+  expect(pinned()).toEqual([onPage("Card 1")[1]]);
+
+  await user.click(existing(page(1).getAllByRole("button", { name: "Remove one copy of Card 1" }).at(1)));
+  expect(onPage("Card 1")).toHaveLength(1);
+  await user.click(page(1).getByRole("button", { name: "Remove Card 1" }));
+  expect(onPage("Card 1")).toHaveLength(0);
+  expect(document.activeElement).toBe(onPage("Card 2")[0]);
+});
+
+it("moves one copy from a page preview, and keeps focus on it there", async () => {
+  const user = await loadDeck();
+  const page = (number: number) => within(screen.getByRole("group", { name: `Cards on page ${number}` }));
+  await user.click(page(1).getByRole("button", { name: "Quantity of Card 1, 1" }));
+  await user.click(screen.getByRole("menuitem", { name: "Increase" }));
+  await user.keyboard("{Escape}");
+  await user.click(existing(page(1).getAllByRole("button", { name: "Move one copy of Card 1" }).at(1)));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("heading", { name: "Move one copy of Card 1" })).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Page 2" }));
+  expect(page(1).getAllByRole("button", { name: "Card 1" })).toHaveLength(1);
+  expect(document.activeElement).toBe(page(2).getByRole("button", { name: "Card 1" }));
+});
+
+it("leaves the actions to the bar below while several cards are selected", async () => {
+  const user = await loadDeck();
+  await user.click(inList("Card 2"));
+  expect(document.querySelectorAll(".slot-spot[data-pinned=true]")).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Select several cards" }));
+  expect(document.querySelectorAll(".slot-spot[data-pinned=true]")).toHaveLength(0);
 });
 
 it("renames a page, and goes back to the group's name when the name is cleared", async () => {
