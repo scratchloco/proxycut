@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { cardName } from "../core/cards";
+import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
+import { cardName, type DeckCard } from "../core/cards";
 import {
   cardFor,
   changeDeck,
@@ -10,15 +10,20 @@ import {
   type Deck,
   type DeckAction,
 } from "../core/deck";
+import { applyChanges, findChanges, type DeckChange } from "../core/refresh";
 import { record, redo, startHistory, undo, type History } from "../core/history";
 import { paginate, type Page, type PageRow } from "../core/pagination";
 import { cardsPerPage, layOutSheet, LETTER_SHEET, sheetProblems, type SheetSettings } from "../core/sheet";
-import type { ImportedDeck } from "../import/importDeck";
+import { ImportError } from "../import/errors";
+import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
+import { AddCustomDialog } from "./AddCustomDialog";
 import { CardList } from "./CardList";
 import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
 import { PagePreview } from "./PagePreview";
+import { RefreshDialog } from "./RefreshDialog";
+import { SelectionBar } from "./SelectionBar";
 import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { VersionNotice } from "./VersionNotice";
@@ -31,6 +36,7 @@ interface PrintJob {
 type JobAction =
   | { type: "load"; deck: Deck }
   | { type: "deck"; action: DeckAction }
+  | { type: "refresh"; latest: Deck; chosen: readonly DeckChange[] }
   | { type: "sheet"; sheet: SheetSettings }
   | { type: "undo" }
   | { type: "redo" };
@@ -47,6 +53,11 @@ function changeJob(history: History<PrintJob>, action: JobAction): History<Print
       const deck = changeDeck(job.deck, action.action, cardsPerPage(job.sheet));
       return deck === job.deck ? history : record(history, { ...job, deck });
     }
+    case "refresh": {
+      if (!job.deck) return history;
+      const deck = applyChanges(job.deck, action.latest, action.chosen, cardsPerPage(job.sheet));
+      return record(history, { ...job, deck });
+    }
     case "sheet":
       return record(history, { ...job, sheet: action.sheet });
     case "undo":
@@ -56,11 +67,16 @@ function changeJob(history: History<PrintJob>, action: JobAction): History<Print
   }
 }
 
-/** One card on one page, which is what a person points at in either the list or the preview. */
-export interface Selection {
+/** One card on one page, which is a row in the list. */
+interface Spot {
   cardKey: string;
   page: number;
 }
+
+type RefreshState =
+  | { status: "idle" | "checking" }
+  | { status: "found"; latest: Deck }
+  | { status: "failed"; reason: string };
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.matches("input:not([type=checkbox], [type=range]), textarea");
@@ -68,15 +84,18 @@ const isTyping = (target: EventTarget | null): boolean =>
 export function App() {
   const [history, dispatch] = useReducer(changeJob, { deck: null, sheet: LETTER_SHEET }, startHistory<PrintJob>);
   const { deck, sheet } = history.present;
-  const [notes, setNotes] = useState<string[]>([]);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  /** Ids of the selected entries. Undo can bring entries back, so ids that are gone are ignored. */
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [refresh, setRefresh] = useState<RefreshState>({ status: "idle" });
+  const refreshRequest = useRef<AbortController | null>(null);
   const [moving, setMoving] = useState<{ row: PageRow; page: Page } | null>(null);
+  const [addingCustom, setAddingCustom] = useState(false);
   const [message, setMessage] = useState("");
   const [showGuides, setShowGuides] = useState(true);
   const [pageWidth, setPageWidth] = useState(420);
   const listRef = useRef<HTMLElement>(null);
   /** Where keyboard focus goes after a change removes the control that had it. */
-  const focusNext = useRef<Selection | "list" | null>(null);
+  const focusNext = useRef<Spot | "list" | null>(null);
   /** The card last changed, in case the change moved its row to another page and dropped focus. */
   const changedCard = useRef<string | null>(null);
 
@@ -90,7 +109,10 @@ export function App() {
     const changed = changedCard.current;
     focusNext.current = null;
     changedCard.current = null;
-    if (wanted && wanted !== "list") (findRow(wanted) ?? listRef.current)?.focus();
+    if (wanted && wanted !== "list") {
+      (findRow(wanted) ?? listRef.current)?.focus();
+      reveal(findPage(wanted.page));
+    }
     else if (wanted) listRef.current?.focus({ preventScroll: true });
     else if (changed && document.activeElement === document.body) {
       const page = pages.find((p) => p.rows.some((r) => r.card.key === changed));
@@ -108,9 +130,67 @@ export function App() {
     [history],
   );
 
+  const change = (action: DeckAction, announcement: string): void => {
+    dispatch({ type: "deck", action });
+    setMessage(announcement);
+  };
+
+  const selected = deck ? printedEntries(deck).filter((e) => selectedIds.has(e.id)) : [];
+
+  const clearSelection = (): void => {
+    // The button that did this is about to go, so focus needs somewhere to be.
+    if (document.activeElement?.closest(".selection-bar")) listRef.current?.focus({ preventScroll: true });
+    setSelectedIds(new Set());
+  };
+
+  const removeSelected = (): void => {
+    focusNext.current = "list";
+    const cards = plural(new Set(selected.map((e) => e.cardKey)).size, "card");
+    change({ type: "remove-entries", entryIds: selected.map((e) => e.id) }, `${cards} removed`);
+    setSelectedIds(new Set());
+  };
+
+  const regroupSelected = (): void => {
+    if (!deck) return;
+    const action: DeckAction = { type: "regroup", entryIds: selected.map((e) => e.id) };
+    const keys = new Set(selected.map((e) => e.cardKey));
+    const landed = paginate(changeDeck(deck, action, capacity), capacity).filter((p) =>
+      p.rows.some((r) => r.entry.ownSheet && keys.has(r.card.key)),
+    );
+    const first = landed[0];
+    const row = first?.rows.find((r) => keys.has(r.card.key));
+    if (first && row) focusNext.current = { cardKey: row.card.key, page: first.number };
+    const where = landed.length === 1 ? "page" : "pages";
+    change(action, `${plural(keys.size, "card")} regrouped on ${where} ${landed.map((p) => p.number).join(", ")}`);
+    setSelectedIds(new Set());
+  };
+
+  const addCustom = (card: DeckCard, quantity: number): void => {
+    if (!deck) return;
+    setAddingCustom(false);
+    const action: DeckAction = { type: "add-custom", card, quantity };
+    const landed = paginate(changeDeck(deck, action, capacity), capacity).find((p) => p.rows.some((r) => r.card === card));
+    if (landed) focusNext.current = { cardKey: card.key, page: landed.number };
+    change(action, `${cardName(card)} added to page ${landed?.number}`);
+  };
+
+  const onSelectionKey = useEffectEvent((event: KeyboardEvent): void => {
+    if (selected.length === 0 || event.altKey) return;
+    const command = event.metaKey || event.ctrlKey;
+    if (command && event.key.toLowerCase() === "g") regroupSelected();
+    else if (!command && event.key === "Delete") removeSelected();
+    else if (!command && event.key === "Escape") {
+      clearSelection();
+      setMessage("Selection cleared");
+    } else return;
+    event.preventDefault();
+  });
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || isTyping(event.target)) return;
+      if (isTyping(event.target) || document.querySelector("dialog[open]")) return;
+      onSelectionKey(event);
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
       const isRedo = (key === "z" && event.shiftKey) || (key === "y" && event.ctrlKey);
       if (!isRedo && key !== "z") return;
@@ -121,24 +201,41 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [step]);
 
-  const change = (action: DeckAction, announcement: string): void => {
-    dispatch({ type: "deck", action });
-    setMessage(announcement);
-  };
-
-  const load = ({ deck: loaded, notes: loadedNotes }: ImportedDeck): void => {
+  const load = (loaded: Deck): void => {
+    refreshRequest.current?.abort();
+    setRefresh({ status: "idle" });
     dispatch({ type: "load", deck: loaded });
-    setNotes(loadedNotes);
-    setSelection(null);
+    setSelectedIds(new Set());
     focusNext.current = "list";
     const copies = countCopies(printedEntries(loaded));
     setMessage(`${loaded.name} loaded with ${plural(copies, "card")} to print`);
   };
 
-  const select = (next: Selection, from: "list" | "preview"): void => {
-    setSelection(next);
-    const target = from === "list" ? document.querySelector(`[data-page="${next.page}"]`) : findRow(next);
-    target?.scrollIntoView({ block: "nearest" });
+  const checkArchidekt = async (id: string): Promise<void> => {
+    if (refresh.status === "checking") return;
+    const controller = new AbortController();
+    refreshRequest.current = controller;
+    setRefresh({ status: "checking" });
+    try {
+      const latest = await importDeck(`archidekt.com/decks/${id}`, { signal: controller.signal });
+      if (!controller.signal.aborted) setRefresh({ status: "found", latest });
+    } catch (problem) {
+      if (controller.signal.aborted) return;
+      if (!(problem instanceof ImportError)) console.error(problem);
+      const reason = problem instanceof ImportError ? problem.message : "Something went wrong. Try again.";
+      setRefresh({ status: "failed", reason: `Your deck was not changed. ${reason}` });
+    }
+  };
+
+  const toggle = (row: PageRow, page: Page, from: "list" | "preview"): void => {
+    const next = new Set(selected.map((e) => e.id));
+    const removed = next.delete(row.entry.id);
+    if (!removed) {
+      next.add(row.entry.id);
+      reveal(from === "list" ? findPage(page.number) : findRow({ cardKey: row.card.key, page: page.number }));
+    }
+    setSelectedIds(next);
+    setMessage(`${plural(next.size, "card")} selected`);
   };
 
   const moveTo = (row: PageRow, count: number, toPage: number): void => {
@@ -149,7 +246,6 @@ export function App() {
     const landed = after.find((p) => p.sides === sides && p.rows.some((r) => r.card === row.card && r.entry.pinnedPage === p.index));
     const next = { cardKey: row.card.key, page: landed?.number ?? 1 };
     change(action, `${plural(count, "copy", "copies")} of ${cardName(row.card)} moved to page ${next.page}`);
-    setSelection(next);
     focusNext.current = next;
   };
 
@@ -181,13 +277,45 @@ export function App() {
 
   const copies = countCopies(printedEntries(deck));
   const basics = countBasicLands(deck);
+  const { source } = deck;
+  const latest = refresh.status === "found" ? refresh.latest : null;
+  const changes = latest ? findChanges(deck, latest) : [];
+  const refreshNote = {
+    idle: "",
+    checking: "Checking Archidekt",
+    found: changes.length === 0 ? "Up to date with Archidekt" : "",
+    failed: "",
+  }[refresh.status];
   return (
     <div className="app">
       <header className="toolbar">
         <div className="toolbar-title">
           <h1>ProxyMoxy</h1>
           <p>
-            <strong>{deck.name}</strong> {plural(copies, "card")} on {plural(pages.length, "page")}
+            <strong>{deck.name}</strong>
+          </p>
+          {source && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Refresh from Archidekt"
+              title="Refresh from Archidekt"
+              aria-disabled={refresh.status === "checking"}
+              onClick={() => void checkArchidekt(source.archidektId)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" />
+              </svg>
+            </button>
+          )}
+          <p>
+            {plural(copies, "card")} on {plural(pages.length, "page")}
+          </p>
+          <p role="status" className="hint">
+            {refreshNote}
+          </p>
+          <p role="alert" className="error">
+            {refresh.status === "failed" && refresh.reason}
           </p>
         </div>
         <div className="toolbar-actions">
@@ -222,9 +350,9 @@ export function App() {
             <ImportForm onLoad={load} />
           </details>
           {setup}
-          {notes.length > 0 && (
+          {deck.notes.length > 0 && (
             <ul className="notes" aria-label="About this deck">
-              {notes.map((note) => (
+              {deck.notes.map((note) => (
                 <li key={note}>{note}</li>
               ))}
             </ul>
@@ -255,8 +383,8 @@ export function App() {
             ref={listRef}
             pages={pages}
             capacity={capacity}
-            selection={selection}
-            onSelect={(next) => select(next, "list")}
+            selected={selectedIds}
+            onToggle={(row, page) => toggle(row, page, "list")}
             onQuantity={(row, quantity) => {
               changedCard.current = row.card.key;
               change(
@@ -271,6 +399,7 @@ export function App() {
                 `${cardName(row.card)} removed`,
               );
             }}
+            onAddCustom={() => setAddingCustom(true)}
             onMove={(row, page) => setMoving({ row, page })}
             onConfirm={(row) => {
               changedCard.current = row.card.key;
@@ -291,8 +420,8 @@ export function App() {
               layout={layout}
               columns={sheet.columns}
               showGuides={showGuides}
-              selection={selection}
-              onSelect={(next) => select(next, "preview")}
+              selected={selectedIds}
+              onToggle={(row, from) => toggle(row, from, "preview")}
               canDrop={(entryId) => {
                 const entry = deck.entries.find((e) => e.id === entryId);
                 return (
@@ -312,6 +441,27 @@ export function App() {
         </main>
       </div>
 
+      {selected.length > 0 && (
+        <SelectionBar
+          entries={selected}
+          onRegroup={regroupSelected}
+          onRemove={removeSelected}
+          onClear={clearSelection}
+        />
+      )}
+      {latest && changes.length > 0 && (
+        <RefreshDialog
+          changes={changes}
+          onClose={() => setRefresh({ status: "idle" })}
+          onApply={(chosen) => {
+            focusNext.current = "list";
+            dispatch({ type: "refresh", latest, chosen });
+            setRefresh({ status: "idle" });
+            setMessage(`${plural(chosen.length, "change")} applied from Archidekt`);
+          }}
+        />
+      )}
+      {addingCustom && <AddCustomDialog sheet={sheet} onAdd={addCustom} onClose={() => setAddingCustom(false)} />}
       {moving && (
         <MoveDialog
           row={moving.row}
@@ -337,5 +487,16 @@ export function App() {
   );
 }
 
-const findRow = ({ cardKey, page }: Selection): HTMLElement | undefined =>
+/**
+ * Shows something in the other half of the screen. On a phone the two halves are one long page, so
+ * this does nothing there: it would carry the person away from what they just tapped.
+ */
+function reveal(target: Element | null | undefined): void {
+  const pane = target?.closest(".pages, .sidebar");
+  if (pane && getComputedStyle(pane).overflowY === "auto") target?.scrollIntoView({ block: "nearest" });
+}
+
+const findPage = (page: number): Element | null => document.querySelector(`[data-page="${page}"]`);
+
+const findRow = ({ cardKey, page }: Spot): HTMLElement | undefined =>
   [...document.querySelectorAll<HTMLElement>("[data-row]")].find((row) => row.dataset["row"] === `${page}:${cardKey}`);

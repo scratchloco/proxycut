@@ -89,6 +89,102 @@ it("adds copies, and basic lands only when asked", async () => {
   expect(bothViews().previews[0]?.slice(0, 2)).toEqual(["Card 1", "Card 1"]);
 });
 
+it("selects cards in either view, then regroups, undoes and removes them", async () => {
+  const user = await loadDeck();
+  const before = bothViews();
+  await user.click(screen.getByRole("checkbox", { name: "Card 2" }));
+  await user.click(within(screen.getByRole("group", { name: "Cards on page 1" })).getByRole("button", { name: "Card 4" }));
+  expect(screen.getByText("2 cards selected", { selector: "strong" })).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Card 4" }).checked).toBe(true);
+
+  await user.click(screen.getByRole("button", { name: "Regroup into their own sheet" }));
+  const after = bothViews();
+  expect(after.previews).toEqual(after.list);
+  expect(after.list).toContainEqual(["Card 2", "Card 4"]);
+  expect(document.activeElement?.textContent).toContain("Card 2");
+  expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull();
+
+  await user.keyboard("{Control>}z{/Control}");
+  expect(bothViews()).toEqual(before);
+  await user.click(screen.getByRole("checkbox", { name: "Card 2" }));
+  await user.click(screen.getByRole("checkbox", { name: "Card 4" }));
+  await user.keyboard("{Delete}");
+  expect(bothViews().list.flat()).not.toContain("Card 4");
+  expect(bothViews().list.flat()).toContain("Card 3");
+});
+
+it("adds a custom card to the list and the pages, marked with an icon", async () => {
+  // jsdom cannot decode images.
+  vi.stubGlobal("Image", class {
+    src = "";
+    naturalWidth = 745;
+    naturalHeight = 1040;
+    decode = () => (this.src ? Promise.resolve() : Promise.reject(new Error("no source")));
+  });
+  URL.createObjectURL = () => "blob:custom";
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Add Custom" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(dialog.getByLabelText("Name"), "Early");
+  await user.click(dialog.getByRole("button", { name: "Add card" }));
+  expect(dialog.getByText("Choose a front image first.")).toBeTruthy();
+  await user.clear(dialog.getByLabelText("Name"));
+
+  await user.upload(dialog.getByLabelText("Front image"), new File(["x"], "My Dragon.png", { type: "image/png" }));
+  await dialog.findByRole("img", { name: "Front, as cut" });
+  expect(dialog.getByLabelText<HTMLInputElement>("Name").value).toBe("My Dragon");
+  await user.click(dialog.getByRole("button", { name: "Add card" }));
+
+  const { list, previews } = bothViews();
+  expect(list[1]).toContain("My Dragon");
+  expect(previews).toEqual(list);
+  const row = screen.getByRole("checkbox", { name: "My Dragon" }).closest("li");
+  expect(row && within(row).getByRole("img", { name: "Custom card" })).toBeTruthy();
+  expect(document.activeElement).toBe(row);
+});
+
+it("only offers a refresh for decks that came from a link", async () => {
+  await loadDeck();
+  expect(screen.queryByRole("button", { name: "Refresh from Archidekt" })).toBeNull();
+});
+
+it("shows what changed on Archidekt before changing the deck", async () => {
+  const deckRow = (n: number, quantity = 1) => ({
+    quantity,
+    categories: [],
+    card: { uid: `tst-${n}`, collectorNumber: String(n), edition: { editioncode: "tst" }, oracleCard: { name: `Card ${n}` } },
+  });
+  const archidekt = { ok: true, cards: [deckRow(1), deckRow(2), deckRow(3)] };
+  vi.stubGlobal("fetch", (url: string) => {
+    if (!url.startsWith("/api/")) return Promise.resolve(Response.json({ data: CARDS }));
+    if (!archidekt.ok) return Promise.resolve(Response.json({ error: "Archidekt did not answer." }, { status: 502 }));
+    return Promise.resolve(Response.json({ name: "Linked deck", categories: [], cards: archidekt.cards }));
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  await user.type(screen.getByRole("textbox"), "archidekt.com/decks/1");
+  await user.click(screen.getByRole("button", { name: "Load deck" }));
+  const refresh = await screen.findByRole("button", { name: "Refresh from Archidekt" });
+  await user.click(refresh);
+  await screen.findByText("Up to date with Archidekt");
+
+  archidekt.cards = [deckRow(1, 2), deckRow(3), deckRow(5)];
+  await user.click(refresh);
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(bothViews().list).toEqual([["Card 1", "Card 2", "Card 3"]]);
+  await user.click(dialog.getByRole("checkbox", { name: /Remove Card 2/ }));
+  await user.click(dialog.getByRole("button", { name: "Apply 2 changes" }));
+  expect(bothViews().previews).toEqual([["Card 1", "Card 1", "Card 2", "Card 3", "Card 5"]]);
+  await user.click(refresh);
+  await screen.findByText("Up to date with Archidekt");
+
+  archidekt.ok = false;
+  await user.click(refresh);
+  await screen.findByText(/Your deck was not changed. Archidekt did not answer/);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(bothViews().list).toEqual([["Card 1", "Card 2", "Card 3"]]);
+});
+
 it("leaves a slot empty and says why when a version is missing", async () => {
   await loadDeck();
   expect(screen.getByText(/Needs a version. Scryfall has no card TST 99/)).toBeTruthy();

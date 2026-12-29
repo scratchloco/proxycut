@@ -17,6 +17,8 @@ export interface Page {
   rows: readonly PageRow[];
   /** One item per filled slot, in slot order. */
   slots: readonly PageRow[];
+  /** Cards were regrouped here, so nothing flows into its spare slots. */
+  ownSheet: boolean;
 }
 
 /**
@@ -34,7 +36,7 @@ export function paginate(deck: Deck, capacity: number, options: { keepEmpty?: bo
       });
       if (rows.length === 0 && !options.keepEmpty) return;
       const slots = rows.flatMap((row) => Array.from({ length: row.quantity }, () => row));
-      pages.push({ number: pages.length + 1, sides, index, rows, slots });
+      pages.push({ number: pages.length + 1, sides, index, rows, slots, ownSheet: rows.some((r) => r.entry.ownSheet) });
     });
   }
   return pages;
@@ -62,10 +64,12 @@ function fillPages(entries: readonly Entry[], capacity: number): Map<string, num
     if (entry.pinnedPage === null) continue;
     overflow.set(entry.id, entry.quantity - place(entry.pinnedPage, entry, entry.quantity));
   }
+  const reserved = new Set(entries.filter((e) => e.ownSheet).map((e) => e.pinnedPage));
   let page = 0;
   for (const entry of entries) {
     let left = entry.pinnedPage === null ? entry.quantity : (overflow.get(entry.id) ?? 0);
     while (left > 0) {
+      while (reserved.has(page)) page += 1;
       left -= place(page, entry, left);
       if (left > 0) page += 1;
     }

@@ -167,7 +167,7 @@ a {
 
 .app {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
 
@@ -306,6 +306,29 @@ input[type="range"] {
   font-size: 1rem;
 }
 
+.card-list-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.custom-icon {
+  float: right;
+  margin-top: -24px;
+  color: var(--accent);
+}
+
+.custom-icon svg,
+.icon-button svg {
+  display: block;
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .card-list h3 {
   position: sticky;
   top: -16px;
@@ -347,17 +370,22 @@ input[type="range"] {
 }
 
 .card-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: none;
   font-weight: 500;
-  text-align: left;
+  cursor: pointer;
 }
 
-button.card-name:hover:not(:disabled) {
-  background: none;
-  text-decoration: underline;
+.card-name input {
+  flex: none;
+  margin: 0;
+  transform: translateY(3px);
+}
+
+.card-name ~ p {
+  margin-left: 26px;
 }
 
 .card-version {
@@ -404,6 +432,38 @@ button.card-name:hover:not(:disabled) {
   min-width: 24px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon-button[aria-disabled="true"] svg {
+    animation: turn 1s linear infinite;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* At the bottom, so that it does not push the cards around when it appears. */
+.selection-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--accent-soft);
 }
 
 /* Pages */
@@ -527,7 +587,85 @@ button.card-name:hover:not(:disabled) {
   text-align: left;
 }
 
+.refresh-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.change {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.change input {
+  flex: none;
+}
+
+.change img {
+  border-radius: 3px;
+}
+
+.change-conflict {
+  display: block;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.custom-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.custom-form .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.custom-form .field > label {
+  font-weight: 600;
+}
+
+.custom-form input:is([type="text"], [type="number"]) {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.custom-form input[type="number"] {
+  width: 96px;
+}
+
+.custom-form input[type="file"] {
+  max-width: 100%;
+}
+
+.custom-previews {
+  display: flex;
+  gap: 12px;
+}
+
+.custom-previews svg {
+  width: 110px;
+  border-radius: 5px;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+}
+
 @media (max-width: 860px) {
+  /* Keeps the selection bar from covering what has keyboard focus. */
+  :root {
+    scroll-padding-bottom: 140px;
+  }
+
   .app {
     height: auto;
   }

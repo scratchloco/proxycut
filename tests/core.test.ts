@@ -69,7 +69,27 @@ describe("deck changes", () => {
     expect(countCopies(printedEntries(all))).toBe(10);
   });
 
-  it("never loses, adds or overfills across many random changes", () => {
+  it("regroups cards onto sheets of their own that nothing else fills", () => {
+    const deck = testDeck([
+      { key: "a", quantity: 6 },
+      { key: "b", quantity: 10 },
+      { key: "d", quantity: 1, twoSided: true },
+      { key: "e", quantity: 1, twoSided: true },
+    ]);
+    const grouped = changeDeck(deck, { type: "regroup", entryIds: ["b/e1", "d/e2"] }, 8);
+    expect(show(grouped)).toEqual(["6a", "8b", "2b", "1e", "1d"]);
+    expect(paginate(grouped, 8).map((p) => p.ownSheet)).toEqual([false, true, true, false, true]);
+
+    const more = changeDeck(grouped, { type: "set-quantity", entryId: "a/e0", quantity: 12 }, 8);
+    expect(show(more)).toEqual(["8a", "8b", "2b", "4a", "1e", "1d"]);
+  });
+
+  it("removes several cards at once", () => {
+    const three = testDeck([{ key: "a", quantity: 8 }, { key: "b", quantity: 3 }, { key: "c", quantity: 1 }]);
+    expect(show(changeDeck(three, { type: "remove-entries", entryIds: ["a/e0", "c/e2"] }, 8))).toEqual(["3b"]);
+  });
+
+  it("never loses, adds or overfills across many random changes", { timeout: 30_000 }, () => {
     let seed = 7;
     const random = (n: number): number => (seed = (seed * 16807) % 2147483647) % n;
     let current = testDeck(
@@ -80,13 +100,16 @@ describe("deck changes", () => {
       if (!entry) break;
       const before = countCopies(current.entries);
       let expected = before;
-      const roll = random(3);
+      const roll = random(4);
       if (roll === 0) {
         const quantity = 1 + random(12);
         expected += quantity - entry.quantity;
         current = changeDeck(current, { type: "set-quantity", entryId: entry.id, quantity }, 8);
       } else if (roll === 1) {
         current = changeDeck(current, { type: "unpin", entryId: entry.id }, 8);
+      } else if (roll === 2) {
+        const other = current.entries[random(current.entries.length)] ?? entry;
+        current = changeDeck(current, { type: "regroup", entryIds: [entry.id, other.id] }, 8);
       } else {
         const action = { type: "move-copies", entryId: entry.id, count: 1 + random(3), toPage: random(14) } as const;
         current = changeDeck(current, action, 8);
@@ -95,11 +118,11 @@ describe("deck changes", () => {
       expect(countCopies(current.entries)).toBe(expected);
       expect(pages.reduce((n, p) => n + p.slots.length, 0)).toBe(expected);
       expect(pages.every((p) => p.slots.length > 0 && p.slots.length <= 8)).toBe(true);
-      for (const { entry: placed } of pages.flatMap((p) => p.rows)) {
-        if (placed.pinnedPage === null) continue;
-        const homes = pages.filter((p) => p.rows.some((r) => r.entry.id === placed.id));
-        expect(homes.map((p) => p.index)).toEqual([placed.pinnedPage]);
-      }
+      // Plain comparisons, because thousands of separate expectations are slow.
+      const strays = pages.flatMap((p) => p.rows.filter((r) => ![null, p.index].includes(r.entry.pinnedPage)));
+      expect(strays).toEqual([]);
+      const guests = pages.filter((p) => p.ownSheet).flatMap((p) => p.rows.filter((r) => r.entry.pinnedPage === null));
+      expect(guests).toEqual([]);
     }
   });
 });

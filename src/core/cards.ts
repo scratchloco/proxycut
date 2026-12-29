@@ -6,7 +6,12 @@ export interface CardFace {
   previewUrl: string;
   /** The sharpest art Scryfall has, for printing. */
   printUrl: string;
+  /** Bleed the picture already has on every side, in millimetres. Scryfall's pictures have none. */
+  bleed?: number;
 }
+
+/** One face, or a front and a back that are printed on two sides. */
+export type Faces = readonly [CardFace] | readonly [CardFace, CardFace];
 
 /** One exact printing of a card. Never swapped for another without the person asking. */
 export interface Printing {
@@ -19,8 +24,7 @@ export interface Printing {
   borderColor: string;
   lowResolution: boolean;
   isBasicLand: boolean;
-  /** One face, or a front and a back that are printed on two sides. */
-  faces: readonly [CardFace] | readonly [CardFace, CardFace];
+  faces: Faces;
 }
 
 /** What the decklist asked for. */
@@ -36,6 +40,8 @@ export type CardVersion =
   | { status: "exact"; printing: Printing }
   /** The list did not name a printing, so this is Scryfall's pick until the person agrees. */
   | { status: "unconfirmed"; printing: Printing }
+  /** The person's own picture. It has no printing, and a refresh never touches it. */
+  | { status: "custom"; faces: Faces }
   /** Nothing matched. The slot stays empty. */
   | { status: "missing"; reason: string };
 
@@ -48,11 +54,17 @@ export interface DeckCard {
 export type Sides = "one-sided" | "two-sided";
 
 export function printingOf(card: DeckCard): Printing | null {
-  return card.version.status === "missing" ? null : card.version.printing;
+  return "printing" in card.version ? card.version.printing : null;
+}
+
+export const isCustom = (card: DeckCard): boolean => card.version.status === "custom";
+
+export function facesOf(card: DeckCard): Faces | null {
+  return card.version.status === "custom" ? card.version.faces : (printingOf(card)?.faces ?? null);
 }
 
 export function sidesOf(card: DeckCard): Sides {
-  return printingOf(card)?.faces.length === 2 ? "two-sided" : "one-sided";
+  return facesOf(card)?.length === 2 ? "two-sided" : "one-sided";
 }
 
 export function cardName(card: DeckCard): string {

@@ -1,30 +1,37 @@
 import type { Ref } from "react";
-import { cardName, printingOf } from "../core/cards";
+import { cardName, isCustom, printingOf } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
-import type { Selection } from "./App";
 
 interface CardListProps {
   ref: Ref<HTMLElement>;
   pages: readonly Page[];
   capacity: number;
-  selection: Selection | null;
-  onSelect: (selection: Selection) => void;
+  /** Ids of the selected entries. */
+  selected: ReadonlySet<string>;
+  onToggle: (row: PageRow, page: Page) => void;
   onQuantity: (row: PageRow, quantity: number) => void;
   onRemove: (row: PageRow) => void;
   onMove: (row: PageRow, page: Page) => void;
   onConfirm: (row: PageRow) => void;
+  onAddCustom: () => void;
 }
 
-export function CardList({ ref, pages, capacity, ...actions }: CardListProps) {
+export function CardList({ ref, pages, capacity, onAddCustom, ...actions }: CardListProps) {
   return (
     <section ref={ref} className="card-list" aria-label="Cards by page" tabIndex={-1}>
-      <h2>Cards by page</h2>
+      <div className="card-list-title">
+        <h2>Cards by page</h2>
+        <button type="button" onClick={onAddCustom}>
+          Add Custom
+        </button>
+      </div>
       {pages.map((page) => (
         <section key={`${page.sides}-${page.index}`} aria-labelledby={`list-page-${page.number}`}>
           <h3 id={`list-page-${page.number}`}>
             Page {page.number}
             {page.sides === "two-sided" && ", two-sided"}
+            {page.ownSheet && ", own sheet"}
             <span className="count">
               {page.slots.length} of {capacity} slots
             </span>
@@ -40,29 +47,32 @@ export function CardList({ ref, pages, capacity, ...actions }: CardListProps) {
   );
 }
 
-type CardRowProps = Omit<CardListProps, "ref" | "pages" | "capacity"> & { row: PageRow; page: Page };
+type CardRowProps = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom"> & { row: PageRow; page: Page };
 
-function CardRow({ row, page, selection, onSelect, onQuantity, onRemove, onMove, onConfirm }: CardRowProps) {
+function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
-  const selected = selection?.cardKey === card.key && selection.page === page.number;
+  const isSelected = selected.has(entry.id);
   return (
     <li
       className="card-row"
       data-row={`${page.number}:${card.key}`}
-      data-selected={selected}
+      data-selected={isSelected}
       tabIndex={-1}
     >
       <div className="card-row-main">
-        <button
-          type="button"
-          className="card-name"
-          aria-pressed={selected}
-          onClick={() => onSelect({ cardKey: card.key, page: page.number })}
-        >
+        <label className="card-name">
+          <input type="checkbox" checked={isSelected} onChange={() => onToggle(row, page)} />
           {name}
-        </button>
+        </label>
+        {isCustom(card) && (
+          <span className="custom-icon" role="img" aria-label="Custom card" title="Custom card">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01" />
+            </svg>
+          </span>
+        )}
         <p className="card-version">
           {printing && (
             <a href={printing.scryfallUrl} target="_blank" rel="noreferrer" title={printing.setName}>
@@ -70,7 +80,7 @@ function CardRow({ row, page, selection, onSelect, onQuantity, onRemove, onMove,
               <span className="visually-hidden">, {name} on Scryfall, opens in a new tab</span>
             </a>
           )}
-          {entry.pinnedPage !== null && <span className="tag">Placed by hand</span>}
+          {entry.pinnedPage !== null && !page.ownSheet && !isCustom(card) && <span className="tag">Placed by hand</span>}
           {quantity < entry.quantity && (
             <span className="tag">
               {quantity} of {entry.quantity} on this page

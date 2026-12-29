@@ -1,0 +1,169 @@
+import { useEffect, useId, useRef, useState } from "react";
+import type { DeckCard } from "../core/cards";
+import { customCard, pictureWarnings, type Picture } from "../core/customCard";
+import { MAX_COPIES } from "../core/deck";
+import type { SheetSettings } from "../core/sheet";
+import { CardImage } from "./CardImage";
+
+interface AddCustomDialogProps {
+  sheet: SheetSettings;
+  onAdd: (card: DeckCard, quantity: number) => void;
+  onClose: () => void;
+}
+
+/** An eighth of an inch, which most card printers ask for. */
+const USUAL_BLEED = 3.175;
+
+export function AddCustomDialog({ sheet, onAdd, onClose }: AddCustomDialogProps) {
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const frontInput = useRef<HTMLInputElement>(null);
+  const [front, setFront] = useState<Picture | null>(null);
+  const [back, setBack] = useState<Picture | null>(null);
+  const [name, setName] = useState("");
+  const [hasBleed, setHasBleed] = useState(false);
+  const [bleedSize, setBleedSize] = useState(USUAL_BLEED);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  const { width, height, cornerRadius } = sheet.card;
+  const bleed = hasBleed && Number.isFinite(bleedSize) ? bleedSize : 0;
+
+  const choose = async (file: File | undefined, side: "front" | "back"): Promise<void> => {
+    const set = side === "front" ? setFront : setBack;
+    setError(null);
+    if (!file) return set(null);
+    const picture = await readPicture(file);
+    set(picture);
+    if (!picture) setError(`${file.name} could not be opened as an image. Try a PNG or JPEG.`);
+    else if (side === "front" && !name) setName(file.name.replace(/\.[^.]+$/, ""));
+  };
+
+  return (
+    <dialog ref={dialog} className="move-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
+      <h2 id={`${id}-title`}>Add a custom card</h2>
+      <form
+        className="custom-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!front) {
+            setError("Choose a front image first.");
+            frontInput.current?.focus();
+            return;
+          }
+          const quantity = Number(new FormData(event.currentTarget).get("quantity"));
+          onAdd(customCard(crypto.randomUUID(), name.trim(), front, back, bleed), quantity);
+        }}
+      >
+        <div className="field">
+          <label htmlFor={`${id}-front`}>Front image</label>
+          <input
+            ref={frontInput}
+            id={`${id}-front`}
+            type="file"
+            accept="image/*"
+            aria-describedby={`${id}-error`}
+            onChange={(event) => void choose(event.target.files?.[0], "front")}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-back`}>Back image (optional)</label>
+          <input
+            id={`${id}-back`}
+            type="file"
+            accept="image/*"
+            aria-describedby={`${id}-error`}
+            onChange={(event) => void choose(event.target.files?.[0], "back")}
+          />
+        </div>
+        <p id={`${id}-error`} role="alert" className="error">
+          {error}
+        </p>
+        {(front ?? back) && (
+          <div className="custom-previews">
+            {[front, back].map(
+              (picture, i) =>
+                picture && (
+                  <svg key={i} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={i === 0 ? "Front, as cut" : "Back, as cut"}>
+                    <clipPath id={`${id}-clip-${i}`}>
+                      <rect width={width} height={height} rx={cornerRadius} />
+                    </clipPath>
+                    <CardImage
+                      face={{ name, previewUrl: picture.url, printUrl: picture.url, bleed }}
+                      rect={{ x: 0, y: 0, width, height }}
+                      clipPath={`url(#${id}-clip-${i})`}
+                    />
+                  </svg>
+                ),
+            )}
+          </div>
+        )}
+        <div role="status">
+          {front && pictureWarnings(front, bleed, sheet.card).map((text) => <p key={text}>Front: {text}</p>)}
+          {back && pictureWarnings(back, bleed, sheet.card).map((text) => <p key={text}>Back: {text}</p>)}
+        </div>
+        <div>
+          <label className="field-inline">
+            <input type="checkbox" checked={hasBleed} onChange={(event) => setHasBleed(event.target.checked)} />
+            The image already has bleed
+          </label>
+          {hasBleed && (
+            <div className="field">
+              <label htmlFor={`${id}-bleed`}>Bleed on each side, in millimeters</label>
+              <input
+                id={`${id}-bleed`}
+                type="number"
+                min={0}
+                max={10}
+                step="any"
+                required
+                defaultValue={USUAL_BLEED}
+                onChange={(event) => setBleedSize(event.target.valueAsNumber)}
+              />
+            </div>
+          )}
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-name`}>Name</label>
+          <input
+            id={`${id}-name`}
+            type="text"
+            required
+            pattern=".*\S.*"
+            title="At least one letter or number"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-quantity`}>Copies</label>
+          <input id={`${id}-quantity`} name="quantity" type="number" min={1} max={MAX_COPIES} required defaultValue={1} />
+        </div>
+        <div className="dialog-actions">
+          <button type="submit" className="primary">
+            Add card
+          </button>
+          <button type="button" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** Copies the picture into the page, so it still works if the file is moved. Null if it is not an image. */
+async function readPicture(file: File): Promise<Picture | null> {
+  const url = URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: file.type }));
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+    return { url, width: image.naturalWidth, height: image.naturalHeight };
+  } catch {
+    URL.revokeObjectURL(url);
+    return null;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { cardName } from "../core/cards";
+import { cardName, isCustom } from "../core/cards";
 import type { Page, PageRow } from "../core/pagination";
 import { plural } from "../import/request";
 
@@ -50,7 +50,7 @@ export function MoveDialog({ row, from, pages, roomOn, onMove, onUnpin, onClose 
             </button>
           </li>
         )}
-        {row.entry.pinnedPage !== null && (
+        {row.entry.pinnedPage !== null && !isCustom(row.card) && (
           <li>
             <button type="button" onClick={onUnpin}>
               Place it automatically
