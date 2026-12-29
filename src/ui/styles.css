@@ -306,6 +306,29 @@ input[type="range"] {
   font-size: 1rem;
 }
 
+.card-list-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.custom-icon {
+  float: right;
+  margin-top: -24px;
+  color: var(--accent);
+}
+
+.custom-icon svg,
+.icon-button svg {
+  display: block;
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .card-list h3 {
   position: sticky;
   top: -16px;
@@ -416,15 +439,6 @@ input[type="range"] {
   place-items: center;
   width: 32px;
   padding: 0;
-}
-
-.icon-button svg {
-  width: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -596,6 +610,49 @@ input[type="range"] {
   display: block;
   color: var(--danger);
   font-size: 0.875rem;
+}
+
+.custom-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.custom-form .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.custom-form .field > label {
+  font-weight: 600;
+}
+
+.custom-form input:is([type="text"], [type="number"]) {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.custom-form input[type="number"] {
+  width: 96px;
+}
+
+.custom-form input[type="file"] {
+  max-width: 100%;
+}
+
+.custom-previews {
+  display: flex;
+  gap: 12px;
+}
+
+.custom-previews svg {
+  width: 110px;
+  border-radius: 5px;
 }
 
 .dialog-actions {

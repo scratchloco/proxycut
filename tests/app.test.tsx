@@ -113,6 +113,36 @@ it("selects cards in either view, then regroups, undoes and removes them", async
   expect(bothViews().list.flat()).toContain("Card 3");
 });
 
+it("adds a custom card to the list and the pages, marked with an icon", async () => {
+  // jsdom cannot decode images.
+  vi.stubGlobal("Image", class {
+    src = "";
+    naturalWidth = 745;
+    naturalHeight = 1040;
+    decode = () => (this.src ? Promise.resolve() : Promise.reject(new Error("no source")));
+  });
+  URL.createObjectURL = () => "blob:custom";
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Add Custom" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(dialog.getByLabelText("Name"), "Early");
+  await user.click(dialog.getByRole("button", { name: "Add card" }));
+  expect(dialog.getByText("Choose a front image first.")).toBeTruthy();
+  await user.clear(dialog.getByLabelText("Name"));
+
+  await user.upload(dialog.getByLabelText("Front image"), new File(["x"], "My Dragon.png", { type: "image/png" }));
+  await dialog.findByRole("img", { name: "Front, as cut" });
+  expect(dialog.getByLabelText<HTMLInputElement>("Name").value).toBe("My Dragon");
+  await user.click(dialog.getByRole("button", { name: "Add card" }));
+
+  const { list, previews } = bothViews();
+  expect(list[1]).toContain("My Dragon");
+  expect(previews).toEqual(list);
+  const row = screen.getByRole("checkbox", { name: "My Dragon" }).closest("li");
+  expect(row && within(row).getByRole("img", { name: "Custom card" })).toBeTruthy();
+  expect(document.activeElement).toBe(row);
+});
+
 it("only offers a refresh for decks that came from a link", async () => {
   await loadDeck();
   expect(screen.queryByRole("button", { name: "Refresh from Archidekt" })).toBeNull();

@@ -33,7 +33,7 @@ export async function importDeck(text: string, options: ImportOptions = {}): Pro
     const version = versions[i];
     if (!version) throw new Error("Scryfall lookup returned too few versions");
     // The same printing listed twice, such as a foil and a normal copy, prints the same art.
-    const key = version.status === "missing" ? missingKey(request) : version.printing.scryfallId;
+    const key = "printing" in version ? version.printing.scryfallId : missingKey(request);
     const existing = entries.find((e) => e.cardKey === key);
     if (existing) {
       existing.quantity += quantity;

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { isCustom } from "../src/core/cards";
+import { customCard, pictureWarnings } from "../src/core/customCard";
 import { changeDeck, type Deck } from "../src/core/deck";
 import { paginate } from "../src/core/pagination";
 import { applyChanges, findChanges } from "../src/core/refresh";
+import { LETTER_SHEET } from "../src/core/sheet";
 import { fromArchidekt, testDeck } from "./helpers";
 
 type Cards = Parameters<typeof testDeck>[0];
@@ -44,6 +47,29 @@ describe("refreshing", () => {
     expect(summary(mine, deck)).toEqual([]);
   });
 
+  it("never touches custom cards", () => {
+    const picture = { url: "blob:mine", width: 745, height: 1040 };
+    // It shares a name with a card whose art changes, which must not matter.
+    const custom = customCard("1", "Opt", picture, null, 3);
+    const twoSided = customCard("2", "Mine", picture, picture, 0);
+    const many = Array.from({ length: 20 }, (_, i) => ({ key: `x${i}`, quantity: 1 }));
+    let mine = linked([{ key: "old", name: "Opt", quantity: 1 }, ...many]);
+    mine = changeDeck(mine, { type: "add-custom", card: custom, quantity: 10 }, 8);
+    mine = changeDeck(mine, { type: "add-custom", card: twoSided, quantity: 1 }, 8);
+    const customs = (deck: Deck) =>
+      paginate(deck, 8).flatMap((p) => p.rows.filter((r) => isCustom(r.card)).map((r) => [p.index, r.quantity, r.card]));
+    const before = customs(mine);
+    expect(before.map(([page, quantity]) => [page, quantity])).toEqual([[2, 3], [3, 7], [0, 1]]);
+
+    const extra = Array.from({ length: 30 }, (_, i) => ({ key: `y${i}`, quantity: 1 }));
+    for (const next of [linked([{ key: "new", name: "Opt", quantity: 2 }, ...many, ...extra]), linked([...many.slice(2)])]) {
+      expect(findChanges(mine, next).filter((c) => isCustom(c.card) || (c.previous && isCustom(c.previous)))).toEqual([]);
+      expect(customs(applyAll(mine, next))).toEqual(before);
+    }
+    // Pages that a refresh empties close up, but the custom cards on the others stay together.
+    expect(customs(applyAll(mine, linked([]))).map(([page, quantity]) => [page, quantity])).toEqual([[0, 3], [1, 7], [0, 1]]);
+  });
+
   it("does not offer a change again after it was turned down", () => {
     const kept = applyChanges(deck, latest, [], 8);
     expect(show(kept)).toEqual(show(deck));
@@ -55,5 +81,23 @@ describe("refreshing", () => {
     const split = changeDeck(placed, { type: "move-copies", entryId: "a/e0", count: 2, toPage: 1 }, 8);
     const fewer = linked([{ key: "a", quantity: 2 }, { key: "b", quantity: 1 }]);
     expect(show(applyAll(split, fewer))).toEqual(["2a 1b"]);
+  });
+});
+
+describe("custom pictures", () => {
+  const warnings = (width: number, height: number, bleed = 0): number =>
+    pictureWarnings({ url: "", width, height }, bleed, LETTER_SHEET.card).length;
+
+  it("warns about the wrong shape and too few pixels", () => {
+    expect(warnings(745, 1040)).toBe(0);
+    expect(warnings(1500, 2100)).toBe(0);
+    expect(warnings(2000, 2000)).toBe(1);
+    expect(warnings(300, 419)).toBe(1);
+    expect(warnings(300, 300)).toBe(2);
+  });
+
+  it("allows for bleed that is already in the picture", () => {
+    expect(warnings(822, 1122, 3.175)).toBe(0);
+    expect(warnings(745, 1040, 3.175)).toBeGreaterThan(0);
   });
 });

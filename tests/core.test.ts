@@ -89,7 +89,7 @@ describe("deck changes", () => {
     expect(show(changeDeck(three, { type: "remove-entries", entryIds: ["a/e0", "c/e2"] }, 8))).toEqual(["3b"]);
   });
 
-  it("never loses, adds or overfills across many random changes", () => {
+  it("never loses, adds or overfills across many random changes", { timeout: 30_000 }, () => {
     let seed = 7;
     const random = (n: number): number => (seed = (seed * 16807) % 2147483647) % n;
     let current = testDeck(
@@ -118,11 +118,9 @@ describe("deck changes", () => {
       expect(countCopies(current.entries)).toBe(expected);
       expect(pages.reduce((n, p) => n + p.slots.length, 0)).toBe(expected);
       expect(pages.every((p) => p.slots.length > 0 && p.slots.length <= 8)).toBe(true);
-      for (const { entry: placed } of pages.flatMap((p) => p.rows)) {
-        if (placed.pinnedPage === null) continue;
-        const homes = pages.filter((p) => p.rows.some((r) => r.entry.id === placed.id));
-        expect(homes.map((p) => p.index)).toEqual([placed.pinnedPage]);
-      }
+      // Plain comparisons, because thousands of separate expectations are slow.
+      const strays = pages.flatMap((p) => p.rows.filter((r) => ![null, p.index].includes(r.entry.pinnedPage)));
+      expect(strays).toEqual([]);
       const guests = pages.filter((p) => p.ownSheet).flatMap((p) => p.rows.filter((r) => r.entry.pinnedPage === null));
       expect(guests).toEqual([]);
     }

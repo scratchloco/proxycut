@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
-import { cardName } from "../core/cards";
+import { cardName, type DeckCard } from "../core/cards";
 import {
   cardFor,
   changeDeck,
@@ -17,6 +17,7 @@ import { cardsPerPage, layOutSheet, LETTER_SHEET, sheetProblems, type SheetSetti
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
+import { AddCustomDialog } from "./AddCustomDialog";
 import { CardList } from "./CardList";
 import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
@@ -88,6 +89,7 @@ export function App() {
   const [refresh, setRefresh] = useState<RefreshState>({ status: "idle" });
   const refreshRequest = useRef<AbortController | null>(null);
   const [moving, setMoving] = useState<{ row: PageRow; page: Page } | null>(null);
+  const [addingCustom, setAddingCustom] = useState(false);
   const [message, setMessage] = useState("");
   const [showGuides, setShowGuides] = useState(true);
   const [pageWidth, setPageWidth] = useState(420);
@@ -161,6 +163,15 @@ export function App() {
     const where = landed.length === 1 ? "page" : "pages";
     change(action, `${plural(keys.size, "card")} regrouped on ${where} ${landed.map((p) => p.number).join(", ")}`);
     setSelectedIds(new Set());
+  };
+
+  const addCustom = (card: DeckCard, quantity: number): void => {
+    if (!deck) return;
+    setAddingCustom(false);
+    const action: DeckAction = { type: "add-custom", card, quantity };
+    const landed = paginate(changeDeck(deck, action, capacity), capacity).find((p) => p.rows.some((r) => r.card === card));
+    if (landed) focusNext.current = { cardKey: card.key, page: landed.number };
+    change(action, `${cardName(card)} added to page ${landed?.number}`);
   };
 
   const onSelectionKey = useEffectEvent((event: KeyboardEvent): void => {
@@ -388,6 +399,7 @@ export function App() {
                 `${cardName(row.card)} removed`,
               );
             }}
+            onAddCustom={() => setAddingCustom(true)}
             onMove={(row, page) => setMoving({ row, page })}
             onConfirm={(row) => {
               changedCard.current = row.card.key;
@@ -449,6 +461,7 @@ export function App() {
           }}
         />
       )}
+      {addingCustom && <AddCustomDialog sheet={sheet} onAdd={addCustom} onClose={() => setAddingCustom(false)} />}
       {moving && (
         <MoveDialog
           row={moving.row}

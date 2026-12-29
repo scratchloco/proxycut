@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { cardName, printingOf } from "../core/cards";
+import { cardName, facesOf } from "../core/cards";
+import { CardImage } from "./CardImage";
 import type { Page, PageRow } from "../core/pagination";
 import { backSlot, type Rect, type SheetLayout } from "../core/sheet";
 
@@ -102,7 +103,7 @@ function Sheet({
           <rect key={i} className="slot" {...slot} rx={cornerRadius} />
         ))}
         {placed.map(({ row, slot }) => {
-          const face = printingOf(row.card)?.faces[side === "front" ? 0 : 1];
+          const face = facesOf(row.card)?.[side === "front" ? 0 : 1];
           const rect = rectAt(layout.slots, slot);
           return (
             <g key={slot}>
@@ -110,7 +111,7 @@ function Sheet({
                 {face ? "Loading art" : "Needs a version"}
               </text>
               {face && (
-                <image {...rect} href={face.previewUrl} preserveAspectRatio="none" clipPath={`url(#${id}-${slot})`} />
+                <CardImage face={face} rect={rect} clipPath={`url(#${id}-${slot})`} />
               )}
               {isSelected(row) && <rect className="selected" {...rect} rx={cornerRadius} />}
             </g>

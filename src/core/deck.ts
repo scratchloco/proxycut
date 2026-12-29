@@ -1,4 +1,4 @@
-import { printingOf, sidesOf, type DeckCard, type Sides } from "./cards";
+import { isCustom, printingOf, sidesOf, type DeckCard, type Sides } from "./cards";
 import { paginate } from "./pagination";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
@@ -59,6 +59,7 @@ export type DeckAction =
   | { type: "remove-copies"; entryId: string; count: number }
   | { type: "move-copies"; entryId: string; count: number; toPage: number }
   | { type: "unpin"; entryId: string }
+  | { type: "add-custom"; card: DeckCard; quantity: number }
   | { type: "remove-entries"; entryIds: readonly string[] }
   /** Puts cards on new pages that nothing else flows into. */
   | { type: "regroup"; entryIds: readonly string[] }
@@ -82,6 +83,11 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
       const entry = deck.entries.find((e) => e.id === action.entryId);
       if (!entry || entry.pinnedPage === null) return deck;
       return tidy(addCopies(withQuantity(deck, entry.id, 0), entry.cardKey, null, entry.quantity), capacity);
+    }
+    case "add-custom": {
+      const { card, quantity } = action;
+      const cards = { ...deck.cards, [card.key]: card };
+      return tidy(placeCustom({ ...deck, cards }, card.key, quantity, capacity), capacity);
     }
     case "remove-entries":
       return tidy({ ...deck, entries: deck.entries.filter((e) => !action.entryIds.includes(e.id)) }, capacity);
@@ -125,7 +131,28 @@ function setQuantity(deck: Deck, entryId: string, wanted: number, capacity: numb
   // A page only holds so many. Copies that do not fit beside the pinned ones flow to other pages.
   const room = roomOnPage(deck, sidesOf(cardFor(deck, entry)), entry.pinnedPage, capacity);
   const pinned = Math.min(quantity, entry.quantity + room);
-  return addCopies(withQuantity(deck, entryId, pinned), entry.cardKey, null, quantity - pinned);
+  const next = withQuantity(deck, entryId, pinned);
+  return isCustom(cardFor(deck, entry))
+    ? placeCustom(next, entry.cardKey, quantity - pinned, capacity)
+    : addCopies(next, entry.cardKey, null, quantity - pinned);
+}
+
+/**
+ * Adds copies of a custom card to the last page with space, pinned there. Changes to the rest of
+ * the deck, such as a refresh, then flow around it.
+ */
+function placeCustom(deck: Deck, cardKey: string, count: number, capacity: number): Deck {
+  const sides = sidesOf(cardByKey(deck, cardKey));
+  let next = deck;
+  let left = count;
+  while (left > 0) {
+    const pages = paginate(next, capacity, { keepEmpty: true }).filter((p) => p.sides === sides);
+    const open = pages.findLast((p) => !p.ownSheet && p.slots.length < capacity);
+    const adding = Math.min(left, capacity - (open?.slots.length ?? 0));
+    next = addCopies(next, cardKey, open?.index ?? pages.length, adding);
+    left -= adding;
+  }
+  return next;
 }
 
 /** Adds copies beside the card's others, joining an entry for the same page if there is one. */

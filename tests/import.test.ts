@@ -95,7 +95,7 @@ describe("versions", () => {
   it("gives a double-faced card two faces and a split card one", () => {
     const faces = (name: string, card: ReturnType<typeof scryfallCard>): number | undefined => {
       const version = matchVersion({ name }, [card]);
-      return version.status === "missing" ? undefined : version.printing.faces.length;
+      return "printing" in version ? version.printing.faces.length : undefined;
     };
     expect(faces("Delver of Secrets", twoFacedCard("Delver of Secrets // Insectile Aberration", "isd", "51"))).toBe(2);
     const split = scryfallCard("Fire // Ice", "apc", "128", { card_faces: [{ name: "Fire" }, { name: "Ice" }] });
