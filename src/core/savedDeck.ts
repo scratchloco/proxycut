@@ -4,6 +4,7 @@ import type { Deck, DeckSource, Entry } from "./deck";
 import { mapPrinted, type Printed } from "./printed";
 import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
 import type { SheetSettings } from "./sheet";
+import { SITE_IDS, SITES, type DeckLink } from "./sites";
 
 /**
  * Decks as they are written down. Plain JSON with lasting ids and pictures kept apart under the hash
@@ -205,14 +206,21 @@ function readEntry(value: unknown, cards: Deck["cards"]): Entry {
   };
 }
 
+function readLink(source: Fields): DeckLink {
+  // Decks saved before other sites were supported only have a number from Archidekt.
+  const old = source["archidektId"];
+  const id = text(old ?? source["id"], "source");
+  const site = old === undefined ? SITE_IDS.find((known) => known === source["site"]) : "archidekt";
+  if (!site || SITES[site].readId(SITES[site].url(id)) !== id) return damaged("source");
+  return { site, id };
+}
+
 function readSource(value: unknown): DeckSource | null {
   if (value === null) return null;
   const source = fields(value, "source");
-  const archidektId = text(source["archidektId"], "source");
-  if (!/^\d+$/.test(archidektId)) damaged("source");
   const leftOut = source["leftOut"];
   return {
-    archidektId,
+    ...readLink(source),
     copies: record(source["copies"], "source", (copies) => whole(copies, 0, "source")),
     ...(leftOut !== undefined && {
       leftOut: list(leftOut, "source").map((item) => {

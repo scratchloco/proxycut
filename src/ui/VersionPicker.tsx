@@ -79,7 +79,7 @@ export function VersionPicker({ card, sharpOnly: startsSharp, onPick, onClose }:
   return (
     <dialog ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Choose a version of {cardName(card)}</h2>
-      <p>Every copy of this card changes. A refresh from Archidekt keeps your choice.</p>
+      <p>Every copy of this card changes. A re-sync keeps your choice.</p>
       <form
         onSubmit={(event) => {
           event.preventDefault();

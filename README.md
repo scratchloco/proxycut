@@ -2,7 +2,7 @@
 
 A web page that turns a Magic: The Gathering decklist into sheets you can print and cut, for personal playtesting.
 
-Paste an Archidekt link or a decklist. ProxyMoxy finds the exact versions on Scryfall and shows every page next to a card list grouped by page. Change quantities, remove cards or move them between pages, and undo anything. Pick another version of any card, find sharper versions of blurry scans, and add the tokens your deck makes. Choose Select to pick several cards and remove them or give them their own sheet. Add your own card images. Refresh a linked deck to see what changed on Archidekt.
+Paste a link from Archidekt, Moxfield or MTGGoldfish, or a decklist. ProxyMoxy finds the exact versions on Scryfall and shows every page next to a card list grouped by page. Change quantities, remove cards or move them between pages, and undo anything. Pick another version of any card, find sharper versions of blurry scans, and add the tokens your deck makes. Choose Select to pick several cards and remove them or give them their own sheet. Add your own card images. Refresh a linked deck to see what changed on the deck site. Archidekt decks load by themselves. Moxfield and MTGGoldfish do not allow that, so ProxyMoxy shows how to copy the list from them.
 
 Download the deck as PDFs, with bleed and Silhouette Cameo registration marks (or marks for cutting by hand): one file for one-sided sheets and one for two-sided sheets, where every back lines up behind its front. Double-faced cards can also print with both faces on one side. Your own card back image is optional.
 
@@ -39,7 +39,7 @@ npm run deploy
 
 | Folder | What it does |
 | --- | --- |
-| `src/import` | Reads Archidekt decks and pasted lists, and finds each version on Scryfall |
+| `src/import` | Reads Archidekt decks and lists from other sites, and finds each version on Scryfall |
 | `src/core` | Decides what goes on each page and where everything sits on the sheet, in millimetres |
 | `src/export` | Prepares card art and writes PDFs |
 | `src/upscale` | Runs the upscaling model with WebGPU. `tools/pack-upscale-model.py` makes `model.bin` |

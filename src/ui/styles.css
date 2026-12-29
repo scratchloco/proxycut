@@ -295,6 +295,13 @@ a {
   resize: vertical;
 }
 
+.copy-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 1.5em;
+}
+
 .import-actions {
   display: flex;
   flex-wrap: wrap;

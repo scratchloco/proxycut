@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Deck } from "../core/deck";
+import type { DeckLink } from "../core/sites";
 import type { Library } from "../storage/library";
 import { DeckNameField } from "./DeckNameField";
 import { ImportForm } from "./ImportForm";
@@ -12,6 +13,8 @@ interface DeckSwitcherProps {
   savedCount: number;
   onOpen: (id: string) => Promise<void>;
   onLoad: (deck: Deck) => void;
+  /** Shows how to copy a deck from a site that ProxyMoxy may not fetch from. */
+  onCopy: (link: DeckLink) => void;
   /** Opens the dialog that takes a pasted decklist. */
   onPaste: () => void;
   /** Only for decks that keep the name they are given here. */
@@ -20,7 +23,7 @@ interface DeckSwitcherProps {
 }
 
 /** The deck title in the header. It opens a panel to switch decks or load a new one. */
-export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad, onPaste, onRename, onDuplicate }: DeckSwitcherProps) {
+export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad, onCopy, onPaste, onRename, onDuplicate }: DeckSwitcherProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -94,6 +97,10 @@ export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad
               onLoad={(deck) => {
                 close();
                 onLoad(deck);
+              }}
+              onCopy={(link) => {
+                close();
+                onCopy(link);
               }}
             />
           ) : (

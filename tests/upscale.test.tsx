@@ -55,7 +55,7 @@ async function loadDeck() {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
   await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
-  await user.click(screen.getByLabelText("Archidekt link or decklist"));
+  await user.click(screen.getByLabelText("Deck link or decklist"));
   await user.paste(CARDS.map((c) => `1 ${c.name} (tst) ${c.collector_number}`).join("\n"));
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   await screen.findByRole("heading", { name: "Cards by page" });

@@ -82,7 +82,7 @@ export function SearchDialog({ onAdd, onClose }: SearchDialogProps) {
   return (
     <dialog ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Add a card by name</h2>
-      <p>Cards you add go at the end, and a refresh from Archidekt leaves them alone. You can change their art later.</p>
+      <p>Cards you add go at the end, and a re-sync leaves them alone. You can change their art later.</p>
       <form
         onSubmit={(event) => {
           event.preventDefault();

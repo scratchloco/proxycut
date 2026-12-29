@@ -12,14 +12,14 @@ import {
   type Entry,
 } from "./deck";
 
-/** One difference between the last time a deck was loaded and what Archidekt has now. */
+/** One difference between the last time a deck was loaded and what the deck site has now. */
 export interface DeckChange {
   id: string;
   kind: "added" | "removed" | "version" | "quantity";
   card: DeckCard;
   /** For a version change, the version it replaces. */
   previous: DeckCard | null;
-  /** Copies the deck had when it was last loaded, copies here now, and copies on Archidekt now. */
+  /** Copies the deck had when it was last loaded, copies here now, and copies on the site now. */
   before: number;
   here: number;
   after: number;
@@ -29,7 +29,7 @@ export interface DeckChange {
   pickedHere: boolean;
 }
 
-/** Lists what changed on Archidekt since the deck was last loaded. `latest` is a fresh import. */
+/** Lists what changed on the deck site since the deck was last loaded. `latest` is a fresh import. */
 export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
   const before = deck.source?.copies ?? {};
   const after = latest.source?.copies ?? {};
@@ -80,7 +80,7 @@ export const onlyMoves = (changes: readonly DeckChange[], copies: number): boole
   changes.every((c) => !c.changedHere && c.kind !== "version" && Math.sign(c.after - c.before) === Math.sign(copies)) &&
   changes.reduce((sum, c) => sum + c.after - c.before, 0) === copies;
 
-/** Whether a card that had no art here has some now, which is not a change on Archidekt. */
+/** Whether a card that had no art here has some now, which is not a change on the deck site. */
 export const hasNewArt = (deck: Deck, latest: Deck): boolean =>
   Object.values(latest.cards).some(
     ({ key, version }) => version.status !== "missing" && deck.cards[key]?.version.status === "missing",

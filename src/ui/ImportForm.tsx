@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ClipboardEvent, type ReactNode } from "react";
 import { ImportError } from "../import/errors";
 import type { Deck } from "../core/deck";
-import { archidektDeckId } from "../import/archidekt";
+import { readDeckLink, SITE_NAMES, SITES, type DeckLink } from "../core/sites";
 import { importDeck } from "../import/importDeck";
+import { useImport } from "./useImport";
 
 interface ImportFormProps {
   /** One line for a link, in place of a box that also takes a decklist. */
@@ -10,48 +11,40 @@ interface ImportFormProps {
   /** Goes beside the button on the opening page, which has a layout of its own. */
   beside?: ReactNode;
   onLoad: (deck: Deck) => void;
+  /** Shows how to copy a deck from a site that ProxyMoxy may not fetch from. */
+  onCopy: (link: DeckLink) => void;
 }
 
-export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps) {
+const isList = (text: string): boolean => text.trim().includes("\n");
+
+export function ImportForm({ linkOnly = false, beside, onLoad, onCopy }: ImportFormProps) {
   const id = useId();
   const [text, setText] = useState("");
-  const [progress, setProgress] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  const request = useRef<AbortController | null>(null);
+  const { progress, error, input, run } = useImport();
 
-  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (linkOnly) input.current?.focus();
-  }, [linkOnly]);
+  }, [linkOnly, input]);
 
-  const submit = async (): Promise<void> => {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setError(null);
-    setProgress("Reading the deck");
-    try {
-      if (linkOnly && !archidektDeckId(text)) {
-        throw new ImportError("Paste an Archidekt deck link, like archidekt.com/decks/123456.");
+  const submit = (pasted: string): Promise<void> =>
+    run(async (options) => {
+      const deckLink = readDeckLink(pasted);
+      if (linkOnly && !deckLink && !isList(pasted)) {
+        throw new ImportError(`Paste a deck link from ${SITE_NAMES}.`);
       }
-      const imported = await importDeck(text, { signal: controller.signal, onProgress: setProgress });
+      if (deckLink && SITES[deckLink.site].copySteps) {
+        setText("");
+        onCopy(deckLink);
+        return;
+      }
+      const imported = await importDeck(pasted, options);
       setText("");
       onLoad(imported);
-    } catch (problem) {
-      if (controller.signal.aborted) return;
-      if (!(problem instanceof ImportError)) console.error(problem);
-      setError(problem instanceof ImportError ? problem.message : "Something went wrong while loading the deck. Try again.");
-      input.current?.focus();
-    } finally {
-      request.current = null;
-      setProgress(null);
-    }
-  };
+    });
 
   const onSubmit = (event: { preventDefault: () => void }): void => {
     event.preventDefault();
-    void submit();
+    void submit(text);
   };
   const loadButton = (
     <button type="submit" className="primary" aria-disabled={progress !== null}>
@@ -81,13 +74,20 @@ export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps
       autoComplete="off"
       placeholder="archidekt.com/decks/123456"
       aria-describedby={`${id}-error`}
+      onPaste={(event: ClipboardEvent) => {
+        // A field with one line would run the lines of a decklist together, so it loads right away.
+        const pasted = event.clipboardData.getData("text");
+        if (!isList(pasted)) return;
+        event.preventDefault();
+        void submit(pasted);
+      }}
     />
   );
 
   if (beside) {
     return (
       <form className="import get-deck" aria-busy={progress !== null} onSubmit={onSubmit}>
-        <label htmlFor={field.id}>Archidekt deck link</label>
+        <label htmlFor={field.id}>{SITE_NAMES} link</label>
         {link}
         {/* Always takes up a line, so the buttons stay where they are. */}
         <div className="get-deck-note">
@@ -105,7 +105,7 @@ export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps
   if (linkOnly) {
     return (
       <form className="import" aria-busy={progress !== null} onSubmit={onSubmit}>
-        <label htmlFor={field.id}>Archidekt link</label>
+        <label htmlFor={field.id}>{SITE_NAMES} link</label>
         <div className="import-line">
           {link}
           {loadButton}
@@ -124,10 +124,10 @@ export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps
       aria-busy={progress !== null}
       onSubmit={onSubmit}
     >
-      <label htmlFor={`${id}-text`}>Archidekt link or decklist</label>
+      <label htmlFor={`${id}-text`}>Deck link or decklist</label>
       <p id={`${id}-hint`} className="hint">
-        Paste a link like archidekt.com/decks/123456, or a list with one card on each line. Lists with set codes and
-        collector numbers get the exact versions.
+        Paste a link from {SITE_NAMES}, or a list with one card on each line. Lists with set codes and collector numbers
+        get the exact versions.
       </p>
       <textarea
         ref={input}
