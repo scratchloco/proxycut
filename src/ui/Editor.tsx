@@ -902,7 +902,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               />
             ))}
           </div>
-          {pages.length > 1 && <PageStrip pages={pages} />}
+          <PageStrip pages={pages} cardBack={deck.cardBack} />
           {pages.length > 0 && (
             <CanvasDock
               zoom={zoom}

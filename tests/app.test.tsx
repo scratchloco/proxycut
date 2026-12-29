@@ -785,3 +785,14 @@ it("keeps a deck that could not be saved within reach of the opening page", asyn
   await user.click(screen.getByRole("button", { name: "Go back to Pasted decklist" }));
   expect(bothViews().list.flat()).toContain("Card 1");
 });
+
+it("numbers the two sides of a page as a pair, and jumps to each", async () => {
+  const user = await loadDeck();
+  const strip = within(screen.getByRole("navigation", { name: "Jump to page" }));
+  expect(strip.getAllByRole("button").map((b) => b.textContent)).toEqual(["1", "2", "3F", "3B"]);
+  expect(screen.getByRole("heading", { name: "Page 3F, front" })).toBeTruthy();
+  const back = strip.getByRole("button", { name: "Page 3B, back" });
+  await user.click(back);
+  expect(back.getAttribute("aria-current")).toBe("true");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Page 3B, back (mirrored)" }));
+});
