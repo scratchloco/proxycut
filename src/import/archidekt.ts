@@ -6,7 +6,11 @@ const DECK_LINK = /^(?:https?:\/\/)?(?:www\.)?archidekt\.com\/(?:api\/)?decks\/(
 /** The deck number in an Archidekt link, or null when the text is not one. */
 export const archidektDeckId = (text: string): string | null => DECK_LINK.exec(text.trim())?.[1] ?? null;
 
-export async function fetchArchidektDeck(id: string, signal?: AbortSignal): Promise<RequestedDeck> {
+export async function fetchArchidektDeck(
+  id: string,
+  include: readonly string[] = [],
+  signal?: AbortSignal,
+): Promise<RequestedDeck> {
   let response: Response;
   try {
     response = await fetch(`/api/archidekt/decks/${id}`, { signal: signal ?? null });
@@ -19,14 +23,15 @@ export async function fetchArchidektDeck(id: string, signal?: AbortSignal): Prom
     const message = isRecord(body) && typeof body["error"] === "string" ? body["error"] : null;
     throw new ImportError(message ?? "The deck could not be loaded. Paste the decklist instead.");
   }
-  return readArchidektDeck(body);
+  return readArchidektDeck(body, include);
 }
 
 /**
  * Reads Archidekt's deck data. The format is undocumented, so every field is checked: a surprise
- * stops the import with a message instead of printing the wrong cards.
+ * stops the import with a message instead of printing the wrong cards. `include` names categories to
+ * read even though Archidekt does not count them in the deck.
  */
-export function readArchidektDeck(data: unknown): RequestedDeck {
+export function readArchidektDeck(data: unknown, include: readonly string[] = []): RequestedDeck {
   const deck = record(data);
   const inDeck = new Map<string, boolean>();
   for (const item of list(deck["categories"])) {
@@ -46,7 +51,7 @@ export function readArchidektDeck(data: unknown): RequestedDeck {
     const category = list(row["categories"] ?? [])[0];
     if (typeof category === "string" && inDeck.get(category) === false) {
       leftOut.set(category, (leftOut.get(category) ?? 0) + quantity);
-      continue;
+      if (!include.includes(category)) continue;
     }
     const card = record(row["card"]);
     cards.push({
@@ -60,14 +65,17 @@ export function readArchidektDeck(data: unknown): RequestedDeck {
     });
   }
 
-  const notes = [...leftOut].map(
-    ([category, count]) => `${plural(count, "card")} in ${category} left out, because Archidekt does not count them in the deck.`,
-  );
+  const notes: string[] = [];
   const custom = list(deck["customCards"] ?? []).length;
   if (custom > 0) {
     notes.push(`${plural(custom, "custom card")} left out. Archidekt custom art cannot be loaded yet.`);
   }
-  return { name: text(deck["name"]) || "Untitled deck", cards, notes };
+  return {
+    name: text(deck["name"]) || "Untitled deck",
+    cards,
+    leftOut: [...leftOut].map(([name, count]) => ({ name, count, included: include.includes(name) })),
+    notes,
+  };
 }
 
 const unreadable = (): ImportError =>

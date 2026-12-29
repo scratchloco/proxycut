@@ -9,6 +9,8 @@ import { findVersions } from "./scryfall";
 export interface ImportOptions {
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
+  /** Categories to print even though Archidekt does not count them in the deck. */
+  include?: readonly string[];
 }
 
 /** Turns an Archidekt link or a pasted decklist into a deck that is ready to lay out. */
@@ -52,7 +54,11 @@ export async function importDeck(text: string, options: ImportOptions = {}): Pro
     cardBack: null,
     notes: requested.notes,
     source: archidektId
-      ? { archidektId, copies: Object.fromEntries(entries.map((e) => [e.cardKey, e.quantity])) }
+      ? {
+          archidektId,
+          copies: Object.fromEntries(entries.map((e) => [e.cardKey, e.quantity])),
+          leftOut: requested.leftOut ?? [],
+        }
       : null,
   };
 }
@@ -66,7 +72,7 @@ async function readInput(text: string, id: string | null, options: ImportOptions
   if (!input) throw new ImportError("Paste an Archidekt deck link or a decklist first.");
   if (id) {
     options.onProgress?.("Getting the deck from Archidekt");
-    return fetchArchidektDeck(id, options.signal);
+    return fetchArchidektDeck(id, options.include, options.signal);
   }
   if (/^https?:\/\/\S+$/i.test(input)) {
     throw new ImportError("That link is not an Archidekt deck. Paste a link like archidekt.com/decks/123456, or the decklist itself.");

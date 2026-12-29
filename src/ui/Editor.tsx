@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
-import { cardName, type DeckCard } from "../core/cards";
+import { cardName, isCustom, sidesOf, type DeckCard } from "../core/cards";
 import {
-  cardFor,
   changeDeck,
   countBasicLands,
   countCopies,
@@ -9,8 +8,10 @@ import {
   roomOnPage,
   type Deck,
   type DeckAction,
+  type DeckSource,
+  type LeftOut,
 } from "../core/deck";
-import { applyChanges, findChanges, type DeckChange } from "../core/refresh";
+import { applyChanges, findChanges, onlyMoves, type DeckChange } from "../core/refresh";
 import { record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
@@ -26,12 +27,15 @@ import { CanvasDock, pageWidth, type Zoom } from "./CanvasDock";
 import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
 import { DeckPrintPanel } from "./DeckPrintPanel";
+import type { Dragged } from "./drag";
+import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
 import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
 import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
+import { PageStrip } from "./PageStrip";
 import { PanelDialog, SettingsSection } from "./PanelDialog";
 import { RefreshDialog } from "./RefreshDialog";
 import { SavedPill } from "./SavedPill";
@@ -42,6 +46,7 @@ import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
 import { lostPicturesNotice, useAutosave } from "./useAutosave";
+import { useLinkedHover } from "./useLinkedHover";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
 
@@ -119,7 +124,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [refresh, setRefresh] = useState<RefreshState>({ status: "idle" });
   const refreshRequest = useRef<AbortController | null>(null);
-  const [moving, setMoving] = useState<{ row: PageRow; page: Page } | null>(null);
+  const [moving, setMoving] = useState<{ row: PageRow; page: Page } | "selected" | null>(null);
   const [addingCustom, setAddingCustom] = useState(false);
   const [picking, setPicking] = useState<{ cardKey: string; sharpOnly: boolean } | null>(null);
   const [choosingTokens, setChoosingTokens] = useState(false);
@@ -136,6 +141,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [zoom, setZoom] = useState<Zoom>(100);
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const listRef = useRef<HTMLElement>(null);
+  const workspace = useRef<HTMLDivElement>(null);
+  useLinkedHover(workspace, deck !== null);
+  /** The deck as it is now, for work that waits on Archidekt. */
+  const deckNow = useRef(deck);
+  useEffect(() => {
+    deckNow.current = deck;
+  }, [deck]);
   /** Where keyboard focus goes after a change removes the control that had it. */
   const focusNext = useRef<Spot | "list" | null>(null);
   /** The card last changed, in case the change moved its row to another page and dropped focus. */
@@ -267,14 +279,40 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     setMessage(`${loaded.name} loaded with ${plural(copies, "card")} to print`);
   };
 
-  const checkArchidekt = async (id: string): Promise<void> => {
+  /**
+   * Asks Archidekt for the deck again. `toggled` shows or hides a group it leaves out, which happens
+   * at once unless Archidekt has other changes to look over.
+   */
+  const checkArchidekt = async (source: DeckSource, toggled?: { group: LeftOut; show: boolean }): Promise<void> => {
     if (refresh.status === "checking") return;
+    const shown = new Set((source.leftOut ?? []).filter((g) => g.included).map((g) => g.name));
+    if (toggled?.show) shown.add(toggled.group.name);
+    else if (toggled) shown.delete(toggled.group.name);
     const controller = new AbortController();
     refreshRequest.current = controller;
     setRefresh({ status: "checking" });
     try {
-      const latest = await importDeck(`archidekt.com/decks/${id}`, { signal: controller.signal });
-      if (!controller.signal.aborted) setRefresh({ status: "found", latest });
+      const latest = await importDeck(`archidekt.com/decks/${source.archidektId}`, {
+        signal: controller.signal,
+        include: [...shown],
+      });
+      const here = deckNow.current;
+      if (controller.signal.aborted || !here) return;
+      const found = findChanges(here, latest);
+      if (toggled) {
+        const { group, show } = toggled;
+        const count = latest.source?.leftOut?.find((g) => g.name === group.name)?.count ?? group.count;
+        if (found.length === 0 || onlyMoves(found, show ? count : -group.count)) {
+          dispatch({ type: "refresh", latest, chosen: found });
+          setRefresh({ status: "idle" });
+          setMessage(`${group.name} ${show ? "added to your pages" : "hidden"}`);
+          return;
+        }
+      } else if (found.length === 0 && JSON.stringify(here.source?.leftOut) !== JSON.stringify(latest.source?.leftOut)) {
+        // Nothing to look over, but the counts of hidden cards are new.
+        dispatch({ type: "refresh", latest, chosen: [] });
+      }
+      setRefresh({ status: "found", latest });
     } catch (problem) {
       if (controller.signal.aborted) return;
       if (!(problem instanceof ImportError)) console.error(problem);
@@ -305,6 +343,31 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     focusNext.current = next;
   };
 
+  const canDrop = (page: Page, { entryId, count }: Dragged): boolean => {
+    const entry = deck?.entries.find((e) => e.id === entryId);
+    return (
+      deck !== null &&
+      entry !== undefined &&
+      entry.pinnedPage !== page.index &&
+      pages.some((p) => p.sides === page.sides && p.rows.some((r) => r.entry.id === entryId)) &&
+      roomOnPage(deck, page.sides, page.index, capacity) >= count
+    );
+  };
+
+  const drop = (page: Page, { entryId, count }: Dragged): void => {
+    const row = pages.flatMap((p) => p.rows).find((r) => r.entry.id === entryId);
+    if (row) moveTo(row, count, page.index);
+  };
+
+  const moveSelected = (toPage: number): void => {
+    focusNext.current = "list";
+    change(
+      { type: "move-entries", entryIds: selected.map((e) => e.id), toPage },
+      `${plural(selectedCards.length, "card")} moved together`,
+    );
+    setSelectedIds(new Set());
+  };
+
   const openSaved = async (id: string): Promise<void> => {
     const { deck: opened, lostPictures } = await library.open(id);
     load(opened);
@@ -327,6 +390,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   );
 
   const basics = deck ? countBasicLands(deck) : 0;
+  const showBasics = (include: boolean): void =>
+    change({ type: "include-basic-lands", include }, `${plural(basics, "basic land")} ${include ? "added" : "left out"}`);
   const settings = (
     <PanelDialog
       key="settings"
@@ -376,12 +441,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               <input
                 type="checkbox"
                 checked={deck.includeBasicLands}
-                onChange={(e) =>
-                  change(
-                    { type: "include-basic-lands", include: e.target.checked },
-                    e.target.checked ? `${plural(basics, "basic land")} added` : `${plural(basics, "basic land")} left out`,
-                  )
-                }
+                onChange={(e) => showBasics(e.target.checked)}
               />
               Print basic lands ({basics})
             </label>
@@ -484,6 +544,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     focusNext.current = page ? { cardKey, page: page.number } : "list";
   };
 
+  const selectedSides = new Set(selectedCards.map(sidesOf));
+  const [firstSide] = selectedSides;
   const pickingCard = picking && deck.cards[picking.cardKey];
   const copies = countCopies(printedEntries(deck));
   const { source } = deck;
@@ -518,7 +580,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               icon="refresh"
               label="Re-sync from Archidekt"
               busy={refresh.status === "checking"}
-              onClick={() => void checkArchidekt(source.archidektId)}
+              onClick={() => void checkArchidekt(source)}
             />
           )}
           <SavedPill state={saving.problem ? "Not saved" : saving.savedId ? "Saved" : "Saving"} savedAt={saving.savedAt} />
@@ -545,7 +607,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         </div>
       </header>
 
-      <div className="workspace">
+      <div ref={workspace} className="workspace">
         <aside className="sidebar" aria-label="Deck">
           {saveProblem}
           <p role="alert" className="error">
@@ -554,13 +616,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           {problems.length > 0 && (
             <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>
           )}
-          {deck.notes.length > 0 && (
-            <ul className="notes" aria-label="About this deck">
-              {deck.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          )}
+          <HiddenCards
+            key={deck.id}
+            deck={deck}
+            basics={basics}
+            busy={refresh.status === "checking"}
+            onBasics={showBasics}
+            onLeftOut={(group, show) => source && void checkArchidekt(source, { group, show })}
+          />
           <VersionNotice
             deck={deck}
             onConfirm={(cardKeys) => {
@@ -569,9 +632,6 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             }}
           />
           <BlurryNotice deck={deck} onPick={(card) => setPicking({ cardKey: card.key, sharpOnly: true })} />
-          {basics > 0 && !deck.includeBasicLands && (
-            <p className="hint">{plural(basics, "basic land")} left out. You can print them from Settings.</p>
-          )}
           <CardList
             ref={listRef}
             pages={pages}
@@ -596,6 +656,18 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             onTokens={() => setChoosingTokens(true)}
             onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
             onMove={(row, page) => setMoving({ row, page })}
+            onSelectPage={(page) => {
+              const next = new Set([...selected, ...page.rows.map((r) => r.entry)].map((e) => e.id));
+              setSelectedIds(next);
+              setMessage(`${plural(next.size, "card")} selected`);
+            }}
+            onClearPage={(page) => {
+              focusNext.current = "list";
+              const rows = page.rows.map((r) => ({ entryId: r.entry.id, count: r.quantity }));
+              change({ type: "clear-page", rows }, `Page ${page.number} cleared`);
+            }}
+            canDrop={canDrop}
+            onDrop={drop}
             onConfirm={(row) => {
               changedCard.current = row.card.key;
               change(
@@ -604,6 +676,25 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               );
             }}
           />
+          {selected.length > 0 && (
+            <SelectionBar
+              entries={selected}
+              cards={selectedCards}
+              onCheckCards={(on) => {
+                const cardKeys = twoFaced(selectedCards).map((c) => c.key);
+                const cards = plural(cardKeys.length, "card");
+                change({ type: "check-cards", cardKeys, on }, on ? `${cards} set to print as check cards` : `${cards} set to print two-sided`);
+              }}
+              onBleedStyle={(style) =>
+                change({ type: "bleed-style", cardKeys: selectedCards.map((c) => c.key), style }, "Bleed changed")
+              }
+              onMove={() => setMoving("selected")}
+              onRegroup={regroupSelected}
+              onPickVersion={(card) => setPicking({ cardKey: card.key, sharpOnly: false })}
+              onRemove={removeSelected}
+              onClear={clearSelection}
+            />
+          )}
         </aside>
 
         <main className="canvas" aria-label="Print pages">
@@ -620,23 +711,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
                 showBleed={showBleed}
                 selected={selectedIds}
                 onToggle={(row, from) => toggle(row, from, "preview")}
-                canDrop={(entryId) => {
-                  const entry = deck.entries.find((e) => e.id === entryId);
-                  return (
-                    entry !== undefined &&
-                    entry.pinnedPage !== page.index &&
-                    pages.some((p) => p.sides === page.sides && p.rows.some((r) => r.entry.id === entryId)) &&
-                    roomOnPage(deck, page.sides, page.index, capacity) > 0 &&
-                    cardFor(deck, entry) !== undefined
-                  );
-                }}
-                onDrop={(entryId) => {
-                  const row = pages.flatMap((p) => p.rows).find((r) => r.entry.id === entryId);
-                  if (row) moveTo(row, 1, page.index);
-                }}
+                canDrop={(dragged) => canDrop(page, dragged)}
+                onDrop={(dragged) => drop(page, dragged)}
+                onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
               />
             ))}
           </div>
+          {pages.length > 1 && <PageStrip pages={pages} />}
           {pages.length > 0 && (
             <CanvasDock
               zoom={zoom}
@@ -650,24 +731,6 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         </main>
       </div>
 
-      {selected.length > 0 && (
-        <SelectionBar
-          entries={selected}
-          cards={selectedCards}
-          onCheckCards={(on) => {
-            const cardKeys = twoFaced(selectedCards).map((c) => c.key);
-            const cards = plural(cardKeys.length, "card");
-            change({ type: "check-cards", cardKeys, on }, on ? `${cards} set to print as check cards` : `${cards} set to print two-sided`);
-          }}
-          onBleedStyle={(style) =>
-            change({ type: "bleed-style", cardKeys: selectedCards.map((c) => c.key), style }, "Bleed changed")
-          }
-          onRegroup={regroupSelected}
-          onPickVersion={(card) => setPicking({ cardKey: card.key, sharpOnly: false })}
-          onRemove={removeSelected}
-          onClear={clearSelection}
-        />
-      )}
       {dialogs}
       {latest && changes.length > 0 && (
         <RefreshDialog
@@ -711,9 +774,33 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         />
       )}
       {addingCustom && <AddCustomDialog sheet={sheet} onAdd={addCustom} onClose={() => setAddingCustom(false)} />}
-      {moving && (
+      {moving === "selected" && (
         <MoveDialog
-          row={moving.row}
+          subject={plural(selectedCards.length, "selected card")}
+          count={countCopies(selected)}
+          sides={selectedSides.size === 1 ? firstSide : undefined}
+          from={null}
+          pages={pages}
+          roomOn={(page) =>
+            roomOnPage(deck, page.sides, page.index, capacity) +
+            countCopies(selected.filter((e) => e.pinnedPage === page.index))
+          }
+          onClose={() => setMoving(null)}
+          onMove={(toPage) => {
+            setMoving(null);
+            moveSelected(toPage);
+          }}
+        />
+      )}
+      {moving && moving !== "selected" && (
+        <MoveDialog
+          subject={
+            moving.row.quantity === 1
+              ? cardName(moving.row.card)
+              : `${moving.row.quantity} copies of ${cardName(moving.row.card)}`
+          }
+          count={moving.row.quantity}
+          sides={moving.page.sides}
           from={moving.page}
           pages={pages}
           roomOn={(page) => roomOnPage(deck, page.sides, page.index, capacity)}
@@ -722,11 +809,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             setMoving(null);
             moveTo(moving.row, moving.row.quantity, toPage);
           }}
-          onUnpin={() => {
-            setMoving(null);
-            focusNext.current = "list";
-            change({ type: "unpin", entryId: moving.row.entry.id }, `${cardName(moving.row.card)} placed automatically`);
-          }}
+          {...(moving.row.entry.pinnedPage !== null &&
+            !isCustom(moving.row.card) && {
+              onUnpin: () => {
+                setMoving(null);
+                focusNext.current = "list";
+                change({ type: "unpin", entryId: moving.row.entry.id }, `${cardName(moving.row.card)} placed automatically`);
+              },
+            })}
         />
       )}
       <p role="status" className="visually-hidden">

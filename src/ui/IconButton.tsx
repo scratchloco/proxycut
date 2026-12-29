@@ -6,14 +6,20 @@ const ICONS = {
   redo: "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
   minus: "M6 12h12",
   plus: "M6 12h12M12 6v12",
+  art: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",
+  move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+  remove: "M6 6l12 12M18 6L6 18",
   settings:
     "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1",
 } as const;
 
 interface IconButtonProps {
   icon: keyof typeof ICONS;
-  /** Read by screen readers, and shown on hover and keyboard focus. */
+  /** Read by screen readers. */
   label: string;
+  /** Shown on hover and keyboard focus. Left out, the label is shown. */
+  tip?: string;
+  tabIndex?: number;
   /** Opens a dialog. */
   opensDialog?: boolean;
   disabled?: boolean;
@@ -21,8 +27,8 @@ interface IconButtonProps {
   onClick: () => void;
 }
 
-export function IconButton({ icon, label, opensDialog, disabled = false, busy = false, onClick }: IconButtonProps) {
-  const { handlers, tooltip, setShown } = useTooltip(label);
+export function IconButton({ icon, label, tip = label, tabIndex, opensDialog, disabled = false, busy = false, onClick }: IconButtonProps) {
+  const { handlers, tooltip, setShown } = useTooltip(tip);
   return (
     <button
       type="button"
@@ -30,6 +36,7 @@ export function IconButton({ icon, label, opensDialog, disabled = false, busy = 
       data-icon={icon}
       data-busy={busy}
       aria-label={label}
+      tabIndex={tabIndex}
       aria-haspopup={opensDialog ? "dialog" : undefined}
       aria-disabled={busy || disabled}
       {...handlers}

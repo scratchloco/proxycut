@@ -393,6 +393,8 @@ input[type="checkbox"] {
   gap: 12px;
   padding: 16px;
   overflow-y: auto;
+  /* Keeps the selection bar and page headings from covering what has keyboard focus. */
+  scroll-padding: 48px 0 110px;
   border-right: 1px solid var(--line);
   background: var(--surface);
 }
@@ -667,11 +669,44 @@ select {
   padding-left: 20px;
 }
 
-.notes {
-  display: grid;
-  gap: 4px;
+/* Cards that are not on the pages */
+
+.hidden-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 2px 12px;
+  border-radius: 8px;
+  background: var(--canvas);
   color: var(--muted);
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden-cards > p {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.dismiss {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+.hidden-cards-options {
+  display: grid;
+  flex-basis: 100%;
+  gap: 4px;
+  padding: 4px 10px 10px 0;
+  color: var(--text);
 }
 
 .notice {
@@ -688,23 +723,68 @@ select {
   outline: none;
 }
 
-.card-list h2 {
-  font-size: 1rem;
+.card-list-tools {
+  display: flex;
+  gap: 8px;
 }
 
-.card-list-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.card-list-tools input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.card-list-tools input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.card-list-tools .menu > button {
+  min-height: 40px;
+  font-weight: 500;
+}
+
+.filter-result:not(:empty) {
+  padding-top: 8px;
+}
+
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.menu > [role="menu"] {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 4;
+  display: grid;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.menu [role="menuitem"] {
+  min-height: 40px;
+  border-color: transparent;
+  text-align: left;
 }
 
 .custom-icon {
-  float: right;
-  margin-top: -24px;
   color: var(--accent);
 }
 
 .custom-icon svg,
+.dismiss svg,
+.page-heading svg,
+.drag-hint,
 .icon-button svg {
   display: block;
   width: 18px;
@@ -715,34 +795,92 @@ select {
   stroke-linejoin: round;
 }
 
-.card-list h3 {
+.card-list > section {
+  border-radius: 8px;
+}
+
+.card-list > section[data-over="true"] {
+  outline: 3px solid var(--focus);
+}
+
+.page-heading {
   position: sticky;
   top: -16px;
   z-index: 1;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 12px;
-  padding: 6px 0;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
+}
+
+/* An open menu has to cover the headings below it. */
+.page-heading:has([aria-expanded="true"][aria-haspopup]) {
+  z-index: 2;
+}
+
+.page-heading h3 {
+  flex: 1;
   font-size: 0.9375rem;
 }
 
-.count {
-  font-weight: 400;
+.page-heading h3 button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+
+.page-heading [aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+
+.page-heading .more {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
+}
+
+.page-heading .more svg {
+  transform: none;
+}
+
+.badge {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--warning-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .card-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin: 0 -8px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  scroll-margin-top: 48px;
+  gap: 4px 8px;
+  margin: 1px -8px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  scroll-margin: 60px 0;
+}
+
+.card-row:is(:hover, [data-linked]) {
+  background: var(--canvas);
+}
+
+.card-row[data-linked] {
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .card-row[data-selected="true"] {
@@ -750,28 +888,46 @@ select {
   box-shadow: inset 3px 0 var(--accent);
 }
 
+.card-row > input {
+  flex: none;
+  margin: 0;
+}
+
+.thumbnail {
+  flex: none;
+  width: 24px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+button.thumbnail:hover {
+  outline: 2px solid var(--accent);
+}
+
 .card-row-main {
-  flex: 1 1 140px;
+  flex: 1 1 120px;
   min-width: 0;
 }
 
 .card-name {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-height: 24px;
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
   font-weight: 500;
+  line-height: 1.35;
   cursor: pointer;
-}
-
-.card-name input {
-  flex: none;
-  margin: 0;
-  transform: translateY(3px);
-}
-
-.card-name ~ p {
-  margin-left: 26px;
 }
 
 .card-version {
@@ -785,6 +941,20 @@ select {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.card-version a:hover {
+  text-decoration: underline;
+}
+
+.card-row:is(:hover, [data-linked], [data-selected="true"]) .card-version a {
+  background: var(--surface);
 }
 
 .tag::before {
@@ -796,28 +966,51 @@ select {
   font-size: 0.875rem;
 }
 
-.card-row-actions,
-.stepper {
+/* The actions keep their space while they are hidden, so nothing jumps when they appear. */
+.row-cluster,
+.card-row-actions {
   display: flex;
+  flex: none;
   align-items: center;
+}
+
+.row-cluster {
   gap: 4px;
+  margin-left: auto;
 }
 
-.card-row-actions button {
-  padding: 2px 8px;
+.card-row-actions {
+  opacity: 0;
+}
+
+.card-row:is(:hover, :focus-within, [data-selected="true"]) .card-row-actions {
+  opacity: 1;
+}
+
+.card-row-actions .icon-button {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+
+.card-row-actions .icon-button svg {
+  width: 18px;
+}
+
+.card-row-actions [draggable] {
+  cursor: grab;
+}
+
+.card-row-actions .tooltip {
+  right: 0;
+}
+
+button.quantity {
+  min-width: 32px;
+  min-height: 28px;
+  padding: 0 6px;
   font-size: 0.875rem;
-}
-
-.stepper button {
-  width: 32px;
-  padding: 0;
-  font-size: 1.125rem;
-}
-
-.quantity {
-  min-width: 24px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .icon-button {
@@ -887,13 +1080,38 @@ select {
 .selection-bar {
   position: sticky;
   bottom: 0;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.selection-bar > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 20px;
+  gap: 4px;
+}
+
+.selection-bar p {
+  flex: 1;
+}
+
+.selection-bar button {
+  padding: 4px 8px;
+  border-color: transparent;
+}
+
+.selection-bar > div + div {
+  padding-top: 8px;
   border-top: 1px solid var(--line);
-  background: var(--accent-soft);
 }
 
 /* Pages */
@@ -912,7 +1130,7 @@ select {
   justify-content: center;
   gap: 28px;
   height: 100%;
-  padding: 20px 24px 96px;
+  padding: 20px 64px 96px 24px;
   overflow-y: auto;
 }
 
@@ -1023,8 +1241,60 @@ select {
   stroke-width: 2.4;
 }
 
-.slot-button {
+.slot-spot {
   position: absolute;
+  border-radius: 4.76% / 3.41%;
+}
+
+.slot-spot[data-linked] {
+  outline: 3px solid #0f766e;
+}
+
+.slot-spot .icon-button,
+.drag-hint {
+  position: absolute;
+  top: 4px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--control-line);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.slot-spot .icon-button {
+  right: 4px;
+}
+
+.drag-hint {
+  left: 4px;
+  padding: 5px;
+}
+
+.sheet .slot-spot .drag-hint {
+  inset: 4px auto auto 4px;
+  width: 28px;
+  height: 28px;
+}
+
+.slot-spot:is(:hover, :focus-within) :is(.icon-button, .drag-hint) {
+  opacity: 1;
+}
+
+.slot-spot:is(:hover, :focus-within) .icon-button {
+  pointer-events: auto;
+}
+
+.slot-spot .tooltip {
+  right: 0;
+}
+
+.slot-button {
+  width: 100%;
+  height: 100%;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -1040,6 +1310,41 @@ select {
 .slot-button:focus-visible {
   outline-color: #0b57d0;
   box-shadow: 0 0 0 2px #ffffff;
+}
+
+.page:focus-visible {
+  outline: none;
+}
+
+.page-strip {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: grid;
+  max-height: calc(100% - 100px);
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.page-strip button {
+  width: 32px;
+  min-height: 28px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-strip button[aria-current="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
 }
 
 .move-dialog {
@@ -1280,8 +1585,31 @@ select {
     padding: 16px 12px;
   }
 
-  .card-list h3 {
+  .page-heading {
     top: 0;
+  }
+
+  /* The pages are below the list here, so this stays in reach of both. */
+  .selection-bar {
+    position: fixed;
+    inset: auto 8px 8px;
+  }
+
+  .selection-bar p {
+    flex-basis: 100%;
+    padding-left: 8px;
+  }
+
+  .app:has(.selection-bar) .dock {
+    bottom: 124px;
+  }
+
+  .app:has(.selection-bar) {
+    padding-bottom: 124px;
+  }
+
+  .page-strip {
+    display: none;
   }
 
   .move-dialog.panel-dialog {
@@ -1291,5 +1619,30 @@ select {
     max-height: none;
     border: 0;
     border-radius: 0;
+  }
+}
+
+/* Tapping a card selects it, and then its actions get a line of their own with room for a finger. */
+@media (hover: none) {
+  .card-row:not([data-selected="true"]) .card-row-actions:not(:has(:focus-visible)) {
+    position: absolute;
+    right: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card-row[data-selected="true"] .row-cluster {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .card-row {
+    padding-block: 5px;
+  }
+
+  .card-row-actions .icon-button,
+  button.quantity {
+    width: 44px;
+    height: 44px;
   }
 }

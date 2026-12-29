@@ -27,7 +27,7 @@ describe("Archidekt links", () => {
 
 describe("Archidekt decks", () => {
   it("keeps exact versions, and leaves out deleted cards and categories outside the deck", () => {
-    const deck = readArchidektDeck({
+    const data = {
       name: "Deck",
       categories: [{ name: "Maybeboard", includedInDeck: false }, { name: "Ramp", includedInDeck: true }],
       cards: [
@@ -35,11 +35,16 @@ describe("Archidekt decks", () => {
         row("Opt", "xln", "65", { categories: ["Maybeboard"] }),
         row("Shock", "m21", "159", { deletedAt: "2026-01-01" }),
       ],
-    });
+    };
+    const deck = readArchidektDeck(data);
     expect(deck.cards).toEqual([
       { quantity: 2, request: { name: "Sol Ring", scryfallId: "CMM-217", setCode: "cmm", collectorNumber: "217" } },
     ]);
-    expect(deck.notes).toEqual([expect.stringContaining("1 card in Maybeboard left out")]);
+    expect(deck.leftOut).toEqual([{ name: "Maybeboard", count: 1, included: false }]);
+
+    const all = readArchidektDeck(data, ["Maybeboard"]);
+    expect(all.cards.map((c) => c.request.name)).toEqual(["Sol Ring", "Opt"]);
+    expect(all.leftOut).toEqual([{ name: "Maybeboard", count: 1, included: true }]);
   });
 
   it("stops when the data is not what it expects", () => {

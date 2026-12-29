@@ -1,6 +1,8 @@
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { cardName, type CardFace } from "../core/cards";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { cardName, isCustom, type CardFace } from "../core/cards";
 import { CardImage } from "./CardImage";
+import { dragSource, dropTarget, type Dragged } from "./drag";
+import { IconButton } from "./IconButton";
 import type { Page, PageRow } from "../core/pagination";
 import { checkCardPlaces, hasBack, placeCards, type SlotArt } from "../core/printPlan";
 import type { Rect, SheetLayout } from "../core/sheet";
@@ -16,18 +18,16 @@ interface PagePreviewProps {
   selected: ReadonlySet<string>;
   onToggle: (row: PageRow, page: Page) => void;
   /** Whether a dragged card may land here. */
-  canDrop: (entryId: string) => boolean;
-  onDrop: (entryId: string) => void;
+  canDrop: (dragged: Dragged) => boolean;
+  onDrop: (dragged: Dragged) => void;
+  onPickVersion: (row: PageRow) => void;
 }
-
-/** The card being dragged. Browsers hide drag data until the drop, so it is kept here. */
-let dragged: string | null = null;
 
 export function PagePreview(props: PagePreviewProps) {
   const { page } = props;
   const twoSided = hasBack(page, props.cardBack);
   return (
-    <section className="page" data-page={page.number} aria-labelledby={`preview-page-${page.number}`}>
+    <section className="page" data-page={page.number} tabIndex={-1} aria-labelledby={`preview-page-${page.number}`}>
       <h2 id={`preview-page-${page.number}`}>
         Page {page.number}
         {page.ownSheet && ", own sheet"}
@@ -55,6 +55,7 @@ function Sheet({
   onToggle,
   canDrop,
   onDrop,
+  onPickVersion,
   side,
 }: PagePreviewProps & { side: "front" | "back" }) {
   const id = useId();
@@ -72,25 +73,10 @@ function Sheet({
     const next = focused + step;
     if (next < 0 || next >= placed.length) return;
     setFocused(next);
-    cards.current?.querySelectorAll<HTMLElement>("button").item(next).focus();
+    cards.current?.querySelectorAll<HTMLElement>(".slot-button").item(next).focus();
   };
 
-  const dropHandlers =
-    side === "front"
-      ? {
-          onDragOver: (event: DragEvent) => {
-            if (!dragged || !canDrop(dragged)) return;
-            event.preventDefault();
-            setIsOver(true);
-          },
-          onDragLeave: () => setIsOver(false),
-          onDrop: (event: DragEvent) => {
-            event.preventDefault();
-            setIsOver(false);
-            if (dragged) onDrop(dragged);
-          },
-        }
-      : {};
+  const dropHandlers = side === "front" ? dropTarget({ canDrop, onDrop, setOver: setIsOver }) : {};
 
   const label = `Cards on page ${page.number}${side === "back" ? ", back" : ""}`;
   return (
@@ -131,37 +117,49 @@ function Sheet({
           </>
         )}
       </svg>
-      {/* Arrow keys move between cards, so each sheet is one stop for the Tab key. */}
+      {/* Arrow keys move between cards, so the Tab key only stops at one card per sheet. */}
       <div ref={cards} role="group" aria-label={label}>
         {placed.map(({ row, slot }, i) => {
           const rect = rectAt(layout.slots, slot);
+          const tabIndex = i === Math.min(focused, placed.length - 1) ? 0 : -1;
           return (
-            <button
+            <div
               key={slot}
-              type="button"
-              className="slot-button"
-              aria-label={cardName(row.card)}
-              aria-pressed={isSelected(row)}
-              tabIndex={i === Math.min(focused, placed.length - 1) ? 0 : -1}
-              draggable={side === "front"}
+              className="slot-spot"
+              data-spot={`${page.number}:${row.entry.id}`}
               style={{
                 left: percent(rect.x, paper.width),
                 top: percent(rect.y, paper.height),
                 width: percent(rect.width, paper.width),
                 height: percent(rect.height, paper.height),
               }}
-              onKeyDown={onKeyDown}
-              onFocus={() => setFocused(i)}
-              onClick={() => onToggle(row, page)}
-              onDragStart={(event) => {
-                dragged = row.entry.id;
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("text/plain", cardName(row.card));
-              }}
-              onDragEnd={() => {
-                dragged = null;
-              }}
-            />
+            >
+              <button
+                type="button"
+                className="slot-button"
+                aria-label={cardName(row.card)}
+                aria-pressed={isSelected(row)}
+                tabIndex={tabIndex}
+                onKeyDown={onKeyDown}
+                onFocus={() => setFocused(i)}
+                onClick={() => onToggle(row, page)}
+                {...(side === "front" && dragSource(row, 1))}
+              />
+              {side === "front" && !isCustom(row.card) && (
+                <IconButton
+                  icon="art"
+                  label={`Change art of ${cardName(row.card)}`}
+                  tip="Change art"
+                  tabIndex={tabIndex}
+                  onClick={() => onPickVersion(row)}
+                />
+              )}
+              {side === "front" && (
+                <svg className="drag-hint" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+                </svg>
+              )}
+            </div>
           );
         })}
       </div>

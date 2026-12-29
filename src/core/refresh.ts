@@ -74,6 +74,11 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
   return changes;
 }
 
+/** Whether these changes only add this many cards (or take them away, below zero), and touch nothing edited here. */
+export const onlyMoves = (changes: readonly DeckChange[], copies: number): boolean =>
+  changes.every((c) => !c.changedHere && c.kind !== "version" && Math.sign(c.after - c.before) === Math.sign(copies)) &&
+  changes.reduce((sum, c) => sum + c.after - c.before, 0) === copies;
+
 /**
  * Applies the chosen changes and remembers the rest as seen, so they are not offered again. New art
  * goes where the old art was, new copies go at the end, and nothing else changes order.

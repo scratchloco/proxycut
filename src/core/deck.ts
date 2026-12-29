@@ -23,11 +23,21 @@ export interface Entry {
   ownSheet?: boolean;
 }
 
+/** A group of cards that Archidekt does not count in the deck, such as a maybeboard. */
+export interface LeftOut {
+  name: string;
+  count: number;
+  /** The person asked for these cards anyway. */
+  included: boolean;
+}
+
 /** Where a deck came from, and what it held when it was last loaded or refreshed. */
 export interface DeckSource {
   archidektId: string;
   /** Copies of each card, by card key. */
   copies: Readonly<Record<string, number>>;
+  /** Decks saved by an earlier version do not have this until they are refreshed. */
+  leftOut?: readonly LeftOut[];
 }
 
 export interface Deck {
@@ -73,6 +83,9 @@ export type DeckAction =
   | { type: "set-quantity"; entryId: string; quantity: number }
   | { type: "remove-copies"; entryId: string; count: number }
   | { type: "move-copies"; entryId: string; count: number; toPage: number }
+  | { type: "move-entries"; entryIds: readonly string[]; toPage: number }
+  /** Removes the copies on one page. */
+  | { type: "clear-page"; rows: readonly { entryId: string; count: number }[] }
   | { type: "unpin"; entryId: string }
   | { type: "add-custom"; card: DeckCard; quantity: number }
   | { type: "remove-entries"; entryIds: readonly string[] }
@@ -102,6 +115,20 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
     }
     case "move-copies":
       return tidy(moveCopies(deck, action.entryId, action.count, action.toPage, capacity), capacity);
+    case "move-entries": {
+      const moved = action.entryIds.reduce((next, id) => {
+        const entry = next.entries.find((e) => e.id === id);
+        return entry ? moveCopies(next, id, entry.quantity, action.toPage, capacity) : next;
+      }, deck);
+      return tidy(moved, capacity);
+    }
+    case "clear-page": {
+      const cleared = action.rows.reduce((next, { entryId, count }) => {
+        const entry = next.entries.find((e) => e.id === entryId);
+        return entry ? withQuantity(next, entryId, entry.quantity - count) : next;
+      }, deck);
+      return tidy(cleared, capacity);
+    }
     case "unpin": {
       const entry = deck.entries.find((e) => e.id === action.entryId);
       if (!entry || entry.pinnedPage === null) return deck;
