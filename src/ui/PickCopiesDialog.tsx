@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { cardName, facesOf } from "../core/cards";
+import { cardName, facesOf, isBlank } from "../core/cards";
 import type { Page } from "../core/pagination";
 import { plural } from "../import/request";
 
@@ -27,7 +27,7 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [spots, setSpots] = useState<ReadonlySet<string>>(
-    () => new Set(pages.flatMap((page) => page.slots.flatMap((row, i) => (picked.has(row.entry.id) ? [spotKey(page, i)] : [])))),
+    () => new Set(pages.flatMap((page) => page.slots.flatMap((row, i) => (picked.has(row.entry.id) && !isBlank(row.card) ? [spotKey(page, i)] : [])))),
   );
   useEffect(() => {
     dialog.current?.showModal();
@@ -67,7 +67,7 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
       >
         <div className="pick-pages">
           {pages.map((page) => {
-            const keys = page.slots.map((_, i) => spotKey(page, i));
+            const keys = page.slots.flatMap((row, i) => (isBlank(row.card) ? [] : [spotKey(page, i)]));
             const all = keys.every((key) => spots.has(key));
             return (
               <div key={page.number} role="group" aria-label={`Copies on page ${page.number}`}>
@@ -87,6 +87,8 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
                 <div className="pick-sheet" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
                   {page.slots.map((row, i) => {
                     const key = spotKey(page, i);
+                    // Keeps the others where they are on paper.
+                    if (isBlank(row.card)) return <span key={key} />;
                     const art = facesOf(row.card)?.[0].previewUrl;
                     return (
                       <button

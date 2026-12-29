@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
-import { cardName, isCustom, sidesOf, type DeckCard } from "../core/cards";
+import { ADDED, cardName, sidesOf, staysPut, type DeckCard, type Printing } from "../core/cards";
 import {
   changeDeck,
   countBasicLands,
+  countCards,
   countCopies,
   printedEntries,
   roomOnPage,
+  MAX_COPIES,
   type Deck,
   type DeckAction,
   type DeckSource,
   type LeftOut,
 } from "../core/deck";
-import { applyChanges, findChanges, onlyMoves, type DeckChange } from "../core/refresh";
+import { applyChanges, findChanges, hasNewArt, onlyMoves, type DeckChange } from "../core/refresh";
 import { amend, record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
@@ -49,6 +51,7 @@ import { PanelDialog, SettingsSection } from "./PanelDialog";
 import { RefreshDialog } from "./RefreshDialog";
 import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
+import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
 import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
@@ -146,6 +149,9 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const refreshRequest = useRef<AbortController | null>(null);
   const [moving, setMoving] = useState<{ row: PageRow; page: Page } | "selected" | null>(null);
   const [addingCustom, setAddingCustom] = useState(false);
+  const [searching, setSearching] = useState(false);
+  /** The key of a card that has no picture, while the person looks for one. */
+  const [supplying, setSupplying] = useState<string | null>(null);
   const [picking, setPicking] = useState<{ cardKey: string; sharpOnly: boolean } | null>(null);
   /** Picking copies for a new print list, and the entries picked from the start. */
   const [picks, setPicks] = useState<{ kind: "correction" | "list"; entryIds: ReadonlySet<string>; fromPrint?: true } | null>(null);
@@ -272,6 +278,28 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     change(action, `${cardName(card)} added to page ${landed?.number}`);
   };
 
+  /** Adds copies of a card that was looked up by name, and says where they went. */
+  const addFound = (printing: Printing, quantity: number): string => {
+    if (!deck) return "";
+    const { name, setCode, collectorNumber } = printing;
+    const card: DeckCard = {
+      key: `${ADDED}${printing.scryfallId}`,
+      request: { name, setCode, collectorNumber },
+      version: { status: "exact", printing },
+    };
+    const action: DeckAction = { type: "add-card", card, quantity };
+    const next = changeDeck(deck, action, capacity);
+    const added = countCopies(next.entries) - countCopies(deck.entries);
+    if (added === 0) return `Your deck already has ${MAX_COPIES} added copies of ${name}`;
+    const landed = paginate(next, capacity).findLast((p) => p.rows.some((r) => r.card.key === card.key));
+    const announcement = `${added === 1 ? name : `${added} copies of ${name}`} added to page ${landed?.number}`;
+    change(action, announcement);
+    return announcement;
+  };
+
+  const addBlank = (page: Page, spot: DropSpot): void =>
+    change({ type: "add-blank", sides: page.sides, toPage: page.index, spot }, `Blank slot added to page ${page.number}`);
+
   const onSelectionKey = useEffectEvent((event: KeyboardEvent): void => {
     if ((selected.length === 0 && !selecting) || event.altKey) return;
     const command = event.metaKey || event.ctrlKey;
@@ -310,8 +338,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     setSelectedIds(new Set());
     setSelecting(false);
     focusNext.current = "list";
-    const copies = countCopies(printedEntries(loaded));
-    setMessage(`${loaded.name} loaded with ${plural(copies, "card")} to print`);
+    setMessage(`${loaded.name} loaded with ${plural(countCards(loaded), "card")} to print`);
   };
 
   /**
@@ -343,8 +370,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           setMessage(`${group.name} ${show ? "added to your pages" : "hidden"}`);
           return;
         }
-      } else if (found.length === 0 && JSON.stringify(here.source?.leftOut) !== JSON.stringify(latest.source?.leftOut)) {
-        // Nothing to look over, but the counts of hidden cards are new.
+      } else if (
+        found.length === 0 &&
+        (hasNewArt(here, latest) || JSON.stringify(here.source?.leftOut) !== JSON.stringify(latest.source?.leftOut))
+      ) {
+        // Nothing to look over, but art that did not load before is here, or the counts of hidden cards are new.
         dispatch({ type: "refresh", latest, chosen: [] });
       }
       setRefresh({ status: "found", latest });
@@ -645,7 +675,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [firstSide] = selectedSides;
   const comparedCard = comparing && deck.cards[comparing];
   const pickingCard = picking && deck.cards[picking.cardKey];
-  const copies = countCopies(printedEntries(deck));
+  const suppliedCard = supplying === null ? undefined : deck.cards[supplying];
+  const [onlySelected] = selected;
+  const onlyPage = onlySelected && pages.find((p) => p.rows.some((r) => r.entry.id === onlySelected.id));
+  const hasRoom = (page: Page): boolean => roomOnPage(deck, page.sides, page.index, capacity) > 0;
+  const copies = countCards(deck);
   const { source } = deck;
   const latest = refresh.status === "found" ? refresh.latest : null;
   const changes = latest ? findChanges(deck, latest) : [];
@@ -759,7 +793,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
                 `${cardName(row.card)} removed`,
               );
             }}
+            onSearch={() => setSearching(true)}
             onAddCustom={() => setAddingCustom(true)}
+            onSupply={(row) => setSupplying(row.card.key)}
+            canAddBlank={hasRoom}
+            onAddBlank={(page) => addBlank(page, Math.min(page.slots.length, capacity - 1))}
             onTokens={() => setChoosingTokens(true)}
             onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
             stateOf={upscaler.stateOf}
@@ -800,6 +838,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               onMove={() => setMoving("selected")}
               onRegroup={regroupSelected}
               onPickVersion={(card) => setPicking({ cardKey: card.key, sharpOnly: false })}
+              onAddBlank={
+                onlySelected && onlyPage && hasRoom(onlyPage)
+                  ? () => addBlank(onlyPage, { beside: onlySelected.id, after: false })
+                  : null
+              }
               onCorrect={() => setPicks({ kind: "correction", entryIds: new Set(selected.map((e) => e.id)) })}
               onSaveList={() => setPicks({ kind: "list", entryIds: new Set(selected.map((e) => e.id)) })}
               onRemove={removeSelected}
@@ -932,6 +975,21 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         />
       )}
       {addingCustom && <AddCustomDialog sheet={sheet} onAdd={addCustom} onClose={() => setAddingCustom(false)} />}
+      {searching && <SearchDialog onAdd={addFound} onClose={() => setSearching(false)} />}
+      {suppliedCard && (
+        <AddCustomDialog
+          sheet={sheet}
+          card={suppliedCard}
+          onClose={() => setSupplying(null)}
+          onAdd={({ version }) => {
+            setSupplying(null);
+            if (version.status !== "custom") return;
+            const action: DeckAction = { type: "use-pictures", cardKey: suppliedCard.key, faces: version.faces };
+            focusCard(action, suppliedCard.key);
+            change(action, `${cardName(suppliedCard)} now uses your picture`);
+          }}
+        />
+      )}
       {moving === "selected" && (
         <MoveDialog
           subject={plural(selectedCards.length, "selected card")}
@@ -975,7 +1033,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             place(moving.row, moving.row.quantity, page, slot);
           }}
           {...(moving.row.entry.pinnedPage !== null &&
-            !isCustom(moving.row.card) && {
+            !staysPut(moving.row.card) && {
               onUnpin: () => {
                 setMoving(null);
                 focusNext.current = "list";

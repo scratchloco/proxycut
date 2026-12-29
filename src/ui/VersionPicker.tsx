@@ -125,7 +125,7 @@ export function VersionPicker({ card, sharpOnly: startsSharp, onPick, onClose }:
               : found.length === 0
               ? "Scryfall has no picture of this card."
               : sharpOnly && !wanted
-                ? "Scryfall has no sharp scan of this card. You could add your own image with Add Custom."
+                ? "Scryfall has no sharp scan of this card. You could add your own image with Add Card, Custom Card."
                 : "No version matches. Clear the filter to see them all."}
           </p>
         )}

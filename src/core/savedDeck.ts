@@ -160,6 +160,10 @@ function readVersion(value: unknown): CardVersion {
       return { status: "custom", faces: readFaces(version["faces"], ownUrl) };
     case "missing":
       return { status: "missing", reason: text(version["reason"], "version") };
+    case "blank": {
+      const sides = version["sides"];
+      return sides === "one-sided" || sides === "two-sided" ? { status: "blank", sides } : damaged("version");
+    }
     default:
       return damaged("version");
   }

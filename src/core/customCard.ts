@@ -1,4 +1,4 @@
-import type { CardFace, DeckCard, Faces } from "./cards";
+import { OWN, type CardFace, type DeckCard, type Faces } from "./cards";
 import type { SheetSettings } from "./sheet";
 
 export interface Picture {
@@ -34,5 +34,5 @@ export function pictureWarnings(picture: Picture, bleed: number, card: SheetSett
 export function customCard(id: string, name: string, front: Picture, back: Picture | null, bleed: number): DeckCard {
   const face = ({ url }: Picture): CardFace => ({ name, previewUrl: url, printUrl: url, bleed });
   const faces: Faces = back ? [face(front), face(back)] : [face(front)];
-  return { key: `custom/${id}`, request: { name }, version: { status: "custom", faces } };
+  return { key: `${OWN}${id}`, request: { name }, version: { status: "custom", faces } };
 }

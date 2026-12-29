@@ -15,7 +15,7 @@ function deckHelper(): Plugin {
         );
         res.statusCode = response.status;
         response.headers.forEach((value, name) => res.setHeader(name, value));
-        res.end(await response.text());
+        res.end(new Uint8Array(await response.arrayBuffer()));
       });
     },
   };

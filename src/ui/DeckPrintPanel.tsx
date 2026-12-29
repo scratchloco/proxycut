@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { cardByKey, countCopies, printedEntries } from "../core/deck";
+import { cardByKey, countCards } from "../core/deck";
 import { cardsPerPage } from "../core/sheet";
-import { cardName, facesOf } from "../core/cards";
+import { cardName } from "../core/cards";
 import type { Deck } from "../core/deck";
 import { paginate, type Page } from "../core/pagination";
 import { addPrinted, notPrinted, type Printed } from "../core/printed";
@@ -35,7 +35,7 @@ const FILE_NAMES = { "one-sided": "One-sided sheets", "two-sided": "Two-sided sh
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
-const countOf = (deck: Deck): string => plural(countCopies(printedEntries(deck)), "card");
+const countOf = (deck: Deck): string => plural(countCards(deck), "card");
 
 const MOST_NAMES = 8;
 
@@ -80,7 +80,7 @@ export function DeckPrintPanel({
 
   const files = printFiles(pages, deck.cardBack);
   const blurry = blurryCards(deck).length;
-  const empty = pages.flatMap((p) => p.slots).filter((row) => !facesOf(row.card)).length;
+  const empty = pages.flatMap((p) => p.slots).filter((row) => row.card.version.status === "missing").length;
 
   const download = async (file: PrintFile): Promise<void> => {
     if (running.current) return;
@@ -216,7 +216,7 @@ export function DeckPrintPanel({
         {error}
       </p>
       {hasProblems && <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>}
-      {empty > 0 && <p className="needs-version">{plural(empty, "slot")} will print empty, because a card needs a version.</p>}
+      {empty > 0 && <p className="needs-version">{plural(empty, "slot")} will print empty, because a card has no art.</p>}
       {notUpscaled > 0 && (
         <p>
           {plural(notUpscaled, "picture is", "pictures are")} not upscaled. You can print anyway, or{" "}

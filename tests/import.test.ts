@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { archidektDeckId, readArchidektDeck } from "../src/import/archidekt";
 import { readDecklist } from "../src/import/decklist";
 import { importDeck } from "../src/import/importDeck";
-import { findVersions, matchVersion } from "../src/import/scryfall";
+import { findByName, findVersions, matchVersion } from "../src/import/scryfall";
 import { scryfallCard, twoFacedCard } from "./helpers";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -131,5 +131,83 @@ describe("importing", () => {
 
   it("explains links to other sites", async () => {
     await expect(importDeck("https://example.com/decks/1")).rejects.toThrow(/not an Archidekt deck/);
+  });
+});
+
+describe("custom cards on Archidekt", () => {
+  const url = (id: string): string =>
+    `https://storage.googleapis.com/topdekt-user/images/uploads/ab/ab000000-0000-4000-8000-00000000000${id}.png`;
+  const custom = (id: number, name: string, front: string | null, extra: object = {}) => ({
+    quantity: 1,
+    categories: [],
+    deletedAt: null,
+    card: { id, frontName: name, frontImageUrl: front, hasBack: false, backName: null, backImageUrl: null, ...extra },
+  });
+  const load = async (customCards: object[], failing = "none") => {
+    vi.stubGlobal("fetch", (address: string) => {
+      if (address.includes("/pictures/")) {
+        if (address.includes(failing)) return Promise.resolve(Response.json({}, { status: 502 }));
+        return Promise.resolve(new Response(address, { headers: { "content-type": "image/png" } }));
+      }
+      return Promise.resolve(Response.json({ name: "Mine", categories: [], cards: [], customCards }));
+    });
+    let made = 0;
+    URL.createObjectURL = () => `blob:art/${(made += 1)}`;
+    return importDeck("archidekt.com/decks/1");
+  };
+
+  it("load with their pictures, and count as part of the deck", async () => {
+    const deck = await load([
+      custom(1, "Dragon", url("1")),
+      custom(2, "Day", url("2"), { hasBack: true, backName: "Night", backImageUrl: url("3") }),
+    ]);
+    expect(Object.values(deck.cards).map((c) => c.version)).toMatchObject([
+      { status: "custom", faces: [{ bleed: 0 }] },
+      { status: "custom", faces: [{ bleed: 0 }, { bleed: 0 }] },
+    ]);
+    expect(Object.values(deck.source?.copies ?? {})).toEqual([1, 1]);
+    expect(deck.notes).toEqual([]);
+  });
+
+  it("keep their slot when a picture is missing, does not load or is somewhere else", async () => {
+    const deck = await load(
+      [custom(1, "Plain", null), custom(2, "Broken", url("2")), custom(3, "Elsewhere", "https://evil.example/a.png")],
+      "0002.png",
+    );
+    const reasons = Object.values(deck.cards).map((c) => (c.version.status === "missing" ? c.version.reason : null));
+    expect(reasons).toEqual([
+      "Archidekt has no picture of this custom card.",
+      "Its picture did not load from Archidekt. Re-sync to try again.",
+      "Archidekt has no picture of this custom card.",
+    ]);
+    // The same key once it loads, so a refresh fills the slot.
+    expect(Object.keys((await load([custom(2, "Broken", url("2"))])).cards)).toEqual([Object.keys(deck.cards)[1]]);
+  });
+
+  it("print only the front of a card whose back has no picture, and say so", async () => {
+    const deck = await load([custom(1, "Day", url("1"), { hasBack: true, backName: "Night" })]);
+    expect(Object.values(deck.cards)[0]?.version).toMatchObject({ status: "custom", faces: [{}] });
+    expect(deck.notes[0]).toMatch(/only the front prints/);
+  });
+});
+
+describe("searching by name", () => {
+  it("puts the exact name first, and only sends words", async () => {
+    const asked = vi.fn<(url: string) => Promise<Response>>(() =>
+      Promise.resolve(Response.json({ data: [scryfallCard("Opt Out", "tst", "1"), scryfallCard("Adopt", "tst", "1"), scryfallCard("Opt", "tst", "1")] })),
+    );
+    vi.stubGlobal("fetch", asked);
+    const { found, more } = await findByName('opt" or set:lea');
+    expect(new URL(asked.mock.calls[0]?.[0] ?? "").searchParams.get("q")).toBe('name:"opt" name:"or" name:"set" name:"lea"');
+    expect([found.length, more]).toEqual([3, false]);
+    expect((await findByName("opt")).found.map((c) => c.name)).toEqual(["Opt", "Opt Out", "Adopt"]);
+  });
+
+  it("asks about a typo once nothing matches", async () => {
+    vi.stubGlobal("fetch", (url: string) =>
+      Promise.resolve(url.includes("fuzzy=lightnig+bolt") ? Response.json(scryfallCard("Lightning Bolt", "tst", "1")) : Response.json({}, { status: 404 })),
+    );
+    expect((await findByName("lightnig bolt")).found.map((c) => c.name)).toEqual(["Lightning Bolt"]);
+    expect((await findByName("zzzz")).found).toEqual([]);
   });
 });

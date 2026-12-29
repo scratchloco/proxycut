@@ -370,7 +370,7 @@ it("says which art could not be loaded instead of making a PDF with gaps", async
   await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
   await user.click(screen.getByRole("button", { name: /^Two-sided sheets/ }));
   expect(await screen.findByText(/^Could not load the art for (Day|Night)\./, {}, { timeout: 4000 })).toBeTruthy();
-  expect(screen.getByText("1 slot will print empty, because a card needs a version.")).toBeTruthy();
+  expect(screen.getByText("1 slot will print empty, because a card has no art.")).toBeTruthy();
 });
 
 it("brings the deck and every change back after a reload, and lists it with the recent decks", async () => {
@@ -701,4 +701,35 @@ it("selects one card at a time until several are asked for", async () => {
   expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull();
   expect(screen.queryByRole("checkbox", { name: "Card 1" })).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Select several cards" }));
+});
+
+it("adds a card found by name, and stays open for the next one", async () => {
+  const user = await loadDeck();
+  const asked = vi.fn(() => Promise.resolve(Response.json({ data: [scryfallCard("Opt", "xln", "65"), scryfallCard("Opt Out", "xln", "66")] })));
+  vi.stubGlobal("fetch", asked);
+  await user.click(screen.getByRole("button", { name: "Add Card" }));
+  await user.click(screen.getByRole("menuitem", { name: "Search by Name" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Add a card by name" }));
+  const field = dialog.getByLabelText("Card name");
+  expect(document.activeElement).toBe(field);
+  await user.type(field, "opt");
+  await dialog.findByText("2 cards found", {}, { timeout: 3000 });
+  // One search for three key presses.
+  expect(asked).toHaveBeenCalledTimes(1);
+  await user.keyboard("{Enter}");
+  expect(dialog.getByText(/^Opt added to page \d+$/)).toBeTruthy();
+  expect(document.activeElement).toBe(field);
+  expect(bothViews().list.flat().filter((name) => name === "Opt")).toHaveLength(1);
+});
+
+it("adds a blank slot from the page menu, which is not counted as a card", async () => {
+  const user = await loadDeck();
+  const count = document.querySelector(".stats")?.textContent;
+  await user.click(screen.getByRole("button", { name: "More for page 1" }));
+  await user.click(screen.getByRole("menuitem", { name: "Add a blank slot" }));
+  const { list, previews } = bothViews();
+  expect(list[0]).toContain("Blank slot");
+  expect(previews).toEqual(list);
+  expect(document.querySelector(".stats")?.textContent).toBe(count);
+  expect(screen.queryByRole("button", { name: "Change art of Blank slot" })).toBeNull();
 });

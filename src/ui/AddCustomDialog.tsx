@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { DeckCard } from "../core/cards";
+import { cardName, type DeckCard } from "../core/cards";
 import { customCard, pictureWarnings, type Picture } from "../core/customCard";
 import { MAX_COPIES } from "../core/deck";
 import type { SheetSettings } from "../core/sheet";
@@ -8,6 +8,8 @@ import { readPicture } from "./readPicture";
 
 interface AddCustomDialogProps {
   sheet: SheetSettings;
+  /** A card in the deck that needs a picture. Without one, this adds a new card. */
+  card?: DeckCard;
   onAdd: (card: DeckCard, quantity: number) => void;
   onClose: () => void;
 }
@@ -15,13 +17,13 @@ interface AddCustomDialogProps {
 /** An eighth of an inch, which most card printers ask for. */
 const USUAL_BLEED = 3.175;
 
-export function AddCustomDialog({ sheet, onAdd, onClose }: AddCustomDialogProps) {
+export function AddCustomDialog({ sheet, card, onAdd, onClose }: AddCustomDialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const frontInput = useRef<HTMLInputElement>(null);
   const [front, setFront] = useState<Picture | null>(null);
   const [back, setBack] = useState<Picture | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(card ? cardName(card) : "");
   const [hasBleed, setHasBleed] = useState(false);
   const [bleedSize, setBleedSize] = useState(USUAL_BLEED);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,8 @@ export function AddCustomDialog({ sheet, onAdd, onClose }: AddCustomDialogProps)
 
   return (
     <dialog ref={dialog} className="move-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
-      <h2 id={`${id}-title`}>Add a custom card</h2>
+      <h2 id={`${id}-title`}>{card ? `Add a picture of ${cardName(card)}` : "Add a custom card"}</h2>
+      {card && <p>Every copy of this card uses it. A refresh from Archidekt keeps your picture.</p>}
       <form
         className="custom-form"
         onSubmit={(event) => {
@@ -126,25 +129,29 @@ export function AddCustomDialog({ sheet, onAdd, onClose }: AddCustomDialogProps)
             </div>
           )}
         </div>
-        <div className="field">
-          <label htmlFor={`${id}-name`}>Name</label>
-          <input
-            id={`${id}-name`}
-            type="text"
-            required
-            pattern=".*\S.*"
-            title="At least one letter or number"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-quantity`}>Copies</label>
-          <input id={`${id}-quantity`} name="quantity" type="number" min={1} max={MAX_COPIES} required defaultValue={1} />
-        </div>
+        {!card && (
+          <>
+            <div className="field">
+              <label htmlFor={`${id}-name`}>Name</label>
+              <input
+                id={`${id}-name`}
+                type="text"
+                required
+                pattern=".*\S.*"
+                title="At least one letter or number"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-quantity`}>Copies</label>
+              <input id={`${id}-quantity`} name="quantity" type="number" min={1} max={MAX_COPIES} required defaultValue={1} />
+            </div>
+          </>
+        )}
         <div className="dialog-actions">
           <button type="submit" className="primary">
-            Add card
+            {card ? "Use this picture" : "Add card"}
           </button>
           <button type="button" onClick={() => dialog.current?.close()}>
             Cancel

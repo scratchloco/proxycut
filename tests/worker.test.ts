@@ -21,6 +21,29 @@ describe("deck helper", () => {
     expect(fetchDeck).not.toHaveBeenCalled();
   });
 
+  const PICTURE = "ab/ab000000-0000-4000-8000-000000000000.png";
+  const picture = (headers: HeadersInit) => () => Promise.resolve(new Response("pixels", { headers }));
+
+  it("passes on a custom card's picture", async () => {
+    const fetchPicture = vi.fn<typeof fetch>(picture({ "content-type": "image/png", "content-length": "6" }));
+    const response = await handleRequest(ask(`/api/archidekt/pictures/${PICTURE}`), fetchPicture);
+    expect(await response.text()).toBe("pixels");
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(fetchPicture.mock.calls[0]?.[0]).toBe(`https://storage.googleapis.com/topdekt-user/images/uploads/${PICTURE}`);
+  });
+
+  it("passes on nothing but pictures of a sensible size", async () => {
+    const answer = async (path: string, fetchPicture: typeof fetch): Promise<number> =>
+      (await handleRequest(ask(`/api/archidekt/pictures/${path}`), fetchPicture)).status;
+    expect(await answer(PICTURE, picture({ "content-type": "image/svg+xml", "content-length": "6" }))).toBe(502);
+    expect(await answer(PICTURE, picture({ "content-type": "image/png", "content-length": "99000000" }))).toBe(502);
+    expect(await answer(PICTURE, picture({ "content-type": "image/png" }))).toBe(502);
+    const never = vi.fn<typeof fetch>();
+    expect(await answer("ab/../../secret.png", never)).toBe(404);
+    expect(await answer(PICTURE.replace("png", "svg"), never)).toBe(404);
+    expect(never).not.toHaveBeenCalled();
+  });
+
   it.each([
     [() => Promise.resolve(new Response("", { status: 404 })), 404, /not private/],
     [() => Promise.resolve(new Response("", { status: 500 })), 502, /500/],

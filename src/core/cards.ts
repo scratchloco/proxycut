@@ -45,7 +45,9 @@ export type CardVersion =
   /** The person's own picture. It has no printing, and a refresh never touches it. */
   | { status: "custom"; faces: Faces }
   /** Nothing matched. The slot stays empty. */
-  | { status: "missing"; reason: string };
+  | { status: "missing"; reason: string }
+  /** Not a card, but a slot that is left empty on purpose. */
+  | { status: "blank"; sides: Sides };
 
 export interface DeckCard {
   key: string;
@@ -72,11 +74,27 @@ export const isBlurry = (card: DeckCard): boolean => printingOf(card)?.lowResolu
 
 export const isCustom = (card: DeckCard): boolean => card.version.status === "custom";
 
+export const isBlank = (card: DeckCard): boolean => card.version.status === "blank";
+
+/** Keys of cards that did not come with the deck, so a refresh never touches them. */
+export const ADDED = "added/";
+export const OWN = "custom/";
+/** Keys of cards that somebody made on Archidekt. */
+export const MADE_ON_ARCHIDEKT = "archidekt/";
+
+/** Blank slots and cards added from a file stay on their page, whatever happens to the rest of the deck. */
+export const staysPut = (card: DeckCard): boolean => isBlank(card) || card.key.startsWith(OWN);
+
+/** Whether Scryfall could have other versions of this card. */
+export const hasVersions = (card: DeckCard): boolean =>
+  !isCustom(card) && !isBlank(card) && !card.key.startsWith(MADE_ON_ARCHIDEKT);
+
 export function facesOf(card: DeckCard): Faces | null {
   return card.version.status === "custom" ? card.version.faces : (printingOf(card)?.faces ?? null);
 }
 
 export function sidesOf(card: DeckCard): Sides {
+  if (card.version.status === "blank") return card.version.sides;
   return facesOf(card)?.length === 2 && !card.asCheckCard ? "two-sided" : "one-sided";
 }
 
@@ -92,6 +110,13 @@ export function keepChoices(from: DeckCard | undefined, to: DeckCard): DeckCard 
     ...(from?.bleedStyle && { bleedStyle: from.bleedStyle }),
   };
 }
+
+/** A slot to leave empty, on pages with this many sides. */
+export const blankCard = (sides: Sides): DeckCard => ({
+  key: `blank/${sides}`,
+  request: { name: "Blank slot" },
+  version: { status: "blank", sides },
+});
 
 export function cardName(card: DeckCard): string {
   return printingOf(card)?.name ?? card.request.name;

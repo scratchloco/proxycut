@@ -3,7 +3,7 @@ import { isCustom } from "../src/core/cards";
 import { customCard, pictureWarnings } from "../src/core/customCard";
 import { changeDeck, type Deck } from "../src/core/deck";
 import { paginate } from "../src/core/pagination";
-import { applyChanges, findChanges } from "../src/core/refresh";
+import { applyChanges, findChanges, hasNewArt } from "../src/core/refresh";
 import { LETTER_SHEET } from "../src/core/sheet";
 import { fromArchidekt, testDeck } from "./helpers";
 
@@ -132,5 +132,39 @@ describe("custom pictures", () => {
   it("allows for bleed that is already in the picture", () => {
     expect(warnings(822, 1122, 3.175)).toBe(0);
     expect(warnings(745, 1040, 3.175)).toBeGreaterThan(0);
+  });
+});
+
+describe("refreshing around cards added here", () => {
+  const face = { name: "Dragon", previewUrl: "blob:a", printUrl: "blob:a" };
+  const withVersion = (deck: Deck, version: Deck["cards"][string]["version"]): Deck => ({
+    ...deck,
+    cards: Object.fromEntries(Object.entries(deck.cards).map(([key, card]) => [key, key.startsWith("archidekt/") ? { ...card, version } : card])),
+  });
+  const plain = linked([{ key: "archidekt/1", quantity: 1 }, { key: "a", quantity: 3 }]);
+  const missing = withVersion(plain, { status: "missing", reason: "It did not load." });
+  const loaded = withVersion(plain, { status: "custom", faces: [face] });
+
+  it("leaves searched cards and blank slots alone", () => {
+    const added = testDeck([{ key: "added/a", quantity: 1 }]).cards["added/a"];
+    if (!added) throw new Error("No card");
+    let mine = changeDeck(linked([{ key: "a", quantity: 3 }]), { type: "add-card", card: added, quantity: 2 }, 8);
+    mine = changeDeck(mine, { type: "add-blank", sides: "one-sided", toPage: 0, spot: 0 }, 8);
+    expect(findChanges(mine, linked([{ key: "a", quantity: 3 }]))).toEqual([]);
+    expect(show(applyAll(mine, linked([{ key: "b", quantity: 1 }])))).toEqual(["1blank/one-sided 2added/a 1b"]);
+  });
+
+  it("fills in a picture that did not load before, and never loses one that did", () => {
+    expect([hasNewArt(missing, loaded), hasNewArt(loaded, missing), hasNewArt(loaded, loaded)]).toEqual([true, false, false]);
+    expect(applyChanges(missing, loaded, [], 8).cards["archidekt/1"]?.version.status).toBe("custom");
+    expect(applyChanges(loaded, missing, [], 8).cards["archidekt/1"]?.version.status).toBe("custom");
+  });
+
+  it("keeps the person's own picture, and asks before new art replaces it", () => {
+    const own = { ...face, printUrl: "blob:own" };
+    const mine = changeDeck(missing, { type: "use-pictures", cardKey: "archidekt/1", faces: [own] }, 8);
+    expect(applyChanges(mine, loaded, [], 8).cards["archidekt/1"]?.version).toEqual({ status: "custom", faces: [own] });
+    const next = linked([{ key: "archidekt/1 b", name: "archidekt/1", quantity: 1 }, { key: "a", quantity: 3 }]);
+    expect(findChanges(mine, next)).toMatchObject([{ kind: "version", pickedHere: true }]);
   });
 });

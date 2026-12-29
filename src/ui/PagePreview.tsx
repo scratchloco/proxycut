@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { cardName, isCustom, type CardFace } from "../core/cards";
+import { cardName, hasVersions, isBlank, type CardFace, type DeckCard } from "../core/cards";
 import { CardImage } from "./CardImage";
 import { IconButton } from "./IconButton";
 import { cutMarks } from "../core/cutMarks";
@@ -68,7 +68,7 @@ function Sheet({
   const { paper, cornerRadius } = layout;
   const { columns } = sheet;
   const placed = placeCards(page, side, columns, cardBack);
-  const forHand = side === "front" && sheet.cutMarks ? cutMarks(layout, placed.map((p) => p.slot), sheet) : null;
+  const forHand = side === "front" && sheet.cutMarks ? cutMarks(layout, placed.filter((p) => !isBlank(p.row.card)).map((p) => p.slot), sheet) : null;
   const isSelected = (row: PageRow): boolean => selected.has(row.entry.id);
 
   /** The status of what this slot prints, which on the back can be the card back. */
@@ -111,7 +111,7 @@ function Sheet({
           return (
             <g key={slot}>
               <text className="slot-name" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2}>
-                {art ? "Loading art" : side === "front" ? "Needs a version" : "Blank"}
+                {art ? "Loading art" : side === "back" ? "Blank" : emptyReason(row.card)}
               </text>
               {art && <SlotPicture art={art} rect={rect} clipPath={`url(#${id}-${slot})`} faceClip={`url(#${id}-face)`} />}
               {showStatus && status && <UpscaleMark status={status} place={{ x: rect.x + rect.width - 9, y: rect.y + rect.height - 9, width: 7, height: 7 }} />}
@@ -159,7 +159,7 @@ function Sheet({
                 onFocus={() => setFocused(i)}
                 onClick={() => onToggle(row, page)}
               />
-              {side === "front" && !isCustom(row.card) && (
+              {side === "front" && hasVersions(row.card) && (
                 <IconButton
                   icon="art"
                   label={`Change art of ${cardName(row.card)}`}
@@ -224,6 +224,9 @@ function SlotPicture({ art, rect, clipPath, faceClip }: SlotPictureProps) {
     </g>
   );
 }
+
+const emptyReason = (card: DeckCard): string =>
+  isBlank(card) ? "Blank slot" : hasVersions(card) ? "Needs a version" : "Needs a picture";
 
 const centered = ({ width, height }: Rect): Rect => ({ x: -width / 2, y: -height / 2, width, height });
 
