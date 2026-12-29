@@ -277,6 +277,28 @@ a {
   background: var(--accent-soft);
 }
 
+.account {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.account :is(p, strong) {
+  min-width: 0;
+}
+
+.account [role="status"]:empty {
+  display: none;
+}
+
+.welcome .account {
+  justify-items: center;
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .import {
   display: grid;
   gap: 8px;

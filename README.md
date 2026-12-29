@@ -4,7 +4,7 @@ ProxyMoxy turns a Magic: The Gathering decklist into sheets you can print and cu
 
 **Open it here: [proxymoxy.recasper.workers.dev](https://proxymoxy.recasper.workers.dev)**
 
-It runs in your browser. There is nothing to install and no account to make.
+It runs in your browser. There is nothing to install, and you do not need an account.
 
 ## Make a deck
 
@@ -36,7 +36,8 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 
 ## Good to know
 
-- **Decks are saved only in the browser you made them in.** They do not sync between devices, and clearing the browser's data deletes them. Safari can also delete them after 7 days of use without a visit. To move or protect them, download a backup in Settings and restore it in the other browser.
+- **Without a login, decks are saved only in the browser you made them in.** They do not sync between devices, and clearing the browser's data deletes them. Safari can also delete them after 7 days of use without a visit. To move or protect them, download a backup in Settings and restore it in the other browser.
+- **People who were invited can log in** to save decks and paper presets online and open them on any device. If two devices change the same deck, both versions are kept. Pictures you add and upscaled art stay on the device where you added or made them.
 - **Upscaling needs a browser with WebGPU.** Start with Chrome on a Mac. A computer is faster than a phone.
 - **Not tested yet:** printing and cutting on real paper, Safari, real phones, and the copy steps on the real Moxfield and MTGGoldfish sites. Testing so far has been in Chrome, at desktop and phone sizes. The sheet measurements are starting values, so rely on your own test sheet.
 
@@ -63,6 +64,16 @@ ProxyMoxy runs on Cloudflare's free plan, as a page plus a small helper that fet
 npm run deploy
 ```
 
+### Let people log in
+
+This is optional. Without it, ProxyMoxy shows nothing about accounts. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) handles the login, so ProxyMoxy never sees a password.
+
+1. In Zero Trust, add "One-time PIN" as an identity provider.
+2. Create a self-hosted application for your address with the path `api/account/*`, and a policy that allows the email addresses you invite. Without the path, the whole site needs a login.
+3. In `wrangler.jsonc`, set `ACCESS_TEAM` to `https://<your team>.cloudflareaccess.com` and `ACCESS_AUDIENCE` to the application's audience tag, then deploy. Neither one is secret.
+
+Each person's decks are in a Durable Object of their own. Someone you remove from the policy can no longer log in, but their decks stay.
+
 ### Work on it
 
 `npm run check` runs the type check, lint, tests and build.
@@ -73,8 +84,8 @@ npm run deploy
 | `src/core` | Decides what goes on each page and where everything sits on the sheet, in millimetres |
 | `src/export` | Prepares card art and writes PDFs |
 | `src/upscale` | Runs the upscaling model with WebGPU. `tools/pack-upscale-model.py` makes `model.bin` |
-| `src/storage` | Saves decks in the browser, and makes and restores backup files |
+| `src/storage` | Saves decks in the browser or an account, and makes and restores backup files |
 | `src/ui` | The screen |
-| `worker` | The helper that fetches Archidekt decks and their custom card pictures |
+| `worker` | The helper that fetches Archidekt decks and their custom card pictures, and saves the decks of people who log in |
 
 Never commit card images, decklists or print files. This repository is public.

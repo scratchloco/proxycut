@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Deck } from "../core/deck";
 import type { Papers } from "../core/papers";
 import { SavedDataError } from "../core/savedDeck";
 import { plural } from "../import/request";
 import type { Library } from "../storage/library";
 import type { PrintJob, Startup } from "./Editor";
+
+const RETRY_MS = 15_000;
 
 /**
  * Saves the open deck and the paper presets after every change. On the opening page the deck stays in
@@ -19,6 +21,8 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup, atH
   const waiting = useRef<PrintJob | null>(null);
   const busy = useRef(false);
   const lastPapers = useRef<Papers>(start.job.papers);
+  /** Goes up to try a failed save again. */
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     waiting.current = job;
@@ -47,13 +51,36 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup, atH
     const saveDeck = async (deck: Deck): Promise<void> => {
       const { id, separateCopy } = await library.save(deck);
       if (separateCopy) {
-        setNotice("This deck was also changed in another tab. Your version is now saved as a separate copy.");
+        setNotice("This deck was also changed in another tab or on another device. Your version is now saved as a separate copy.");
       }
       setSaved({ deckId: deck.id, id, at: new Date() });
       setCount((n) => n + 1);
     };
     void work();
-  }, [library, job]);
+  }, [library, job, tries]);
+
+  const hasProblem = problem !== null;
+  useEffect(() => {
+    if (!library.online) return;
+    // Saving online takes a moment, so leaving right after a change could lose it.
+    const onLeave = (event: BeforeUnloadEvent): void => {
+      if (busy.current || hasProblem) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onLeave);
+    if (!hasProblem) return () => window.removeEventListener("beforeunload", onLeave);
+    const again = (): void => {
+      if (document.visibilityState === "visible") setTries((n) => n + 1);
+    };
+    const timer = setInterval(again, RETRY_MS);
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("beforeunload", onLeave);
+      clearInterval(timer);
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [library, hasProblem]);
 
   const current = saved && saved.deckId === job.deck?.id ? saved : null;
   const savedId = current?.id ?? null;
@@ -61,7 +88,9 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup, atH
     if (atHome) history.replaceState(null, "", location.pathname + location.search);
     else if (savedId) history.replaceState(null, "", `#deck=${encodeURIComponent(savedId)}`);
   }, [atHome, savedId]);
-  return { problem, notice, setNotice, savedId, savedAt: current?.at ?? null, count };
+  /** Whether these presets are the ones that were last read or saved. */
+  const hasSavedPapers = useCallback((papers: Papers): boolean => !busy.current && lastPapers.current === papers, []);
+  return { problem, notice, setNotice, savedId, savedAt: current?.at ?? null, count, hasSavedPapers };
 }
 
 /** The deck to reopen after a reload. Each tab keeps its own in its address. */
@@ -69,10 +98,12 @@ export function deckInAddress(): string | null {
   return new URLSearchParams(location.hash.slice(1)).get("deck");
 }
 
-export const lostPicturesNotice = (count: number): string | null =>
-  count > 0
-    ? `This browser no longer has ${plural(count, "picture")} of yours that this deck uses. Restore a backup, or add the cards again.`
-    : null;
+export function lostPicturesNotice(count: number, online: boolean): string | null {
+  if (count === 0) return null;
+  return online
+    ? `This deck uses ${plural(count, "picture")} of yours that ${count === 1 ? "is" : "are"} not in this browser, because pictures you add are not saved to your account yet. Print it from the browser where you added them, or add the cards again.`
+    : `This browser no longer has ${plural(count, "picture")} of yours that this deck uses. Restore a backup, or add the cards again.`;
+}
 
 export function saveProblem(problem: unknown): string {
   if (problem instanceof SavedDataError) return problem.message;

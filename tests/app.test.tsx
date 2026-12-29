@@ -471,7 +471,7 @@ it("says so when a change cannot be saved, and saves again once it can", async (
 it("still works in a browser that blocks storage, and says that nothing is saved", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const blocked = () => Promise.reject(new DOMException("", "SecurityError"));
-  tables = { get: blocked, all: blocked, keys: blocked, put: blocked, remove: blocked, alone: (job) => job() };
+  tables = { online: false, get: blocked, all: blocked, keys: blocked, put: blocked, remove: blocked, alone: (job) => job() };
   render(<App library={createLibrary(tables)} />);
   await screen.findByText(/^Your changes are not saved/);
   // It must stay, not only flash up while the page opens.

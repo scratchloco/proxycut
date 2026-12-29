@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SavedDataError } from "../core/savedDeck";
-import type { DeckSummary, Library } from "../storage/library";
+import type { Library } from "../storage/library";
+import type { DeckSummary } from "../storage/tables";
 import { details } from "./SavedDecks";
 import { saveProblem } from "./useAutosave";
 

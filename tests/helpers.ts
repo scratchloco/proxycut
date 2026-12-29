@@ -30,6 +30,7 @@ export function memoryTables(): Tables {
   const tables = { decks: new Map<string, unknown>(), pictures: new Map<string, unknown>(), settings: new Map<string, unknown>(), upscaled: new Map<string, unknown>() };
   let last: Promise<unknown> = Promise.resolve();
   return {
+    online: false,
     get: (table, key) => Promise.resolve(structuredClone(tables[table].get(key))),
     all: (table) => Promise.resolve([...tables[table].values()].map((value) => structuredClone(value))),
     keys: (table) => Promise.resolve([...tables[table].keys()]),

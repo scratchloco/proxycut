@@ -8,6 +8,11 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // Cloudflare refuses to build pull request previews without this, even when it is empty.
+  // Holds the decks of people who log in, one place for each person.
+  "migrations": [{ "tag": "accounts", "new_sqlite_classes": ["Account"] }],
+  // Add ACCESS_TEAM and ACCESS_AUDIENCE here to turn accounts on. The readme says where they come from.
+  "vars": {},
+  // Cloudflare refuses to build pull request previews without this, even when it is empty. Previews have
+  // no accounts, because they do not get the settings above.
   "previews": {}
 }
