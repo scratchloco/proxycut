@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { addBleed, type Pixels } from "../src/core/bleed";
+import { addBleed, hasSolidEdge, type Pixels } from "../src/core/bleed";
 import { cutFileDxf, cutFileSvg } from "../src/core/cutFile";
 import { backSlot, cutArea, layOutSheet, LETTER_SHEET } from "../src/core/sheet";
 import { drawTestSheet } from "../src/core/testSheet";
@@ -15,7 +15,24 @@ function picture(alpha: (x: number, y: number) => number = () => 255): Pixels {
 
 const at = ({ width, data }: Pixels, x: number, y: number): number[] => [...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
 
+/** A one-pixel JPEG stands in for card art. */
+const PIXEL = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIgAf//Z";
+const ART = { jpeg: Uint8Array.from(atob(PIXEL), (c) => c.charCodeAt(0)).buffer, bleed: { x: 1, y: 1 } };
+
 describe("bleed", () => {
+  it("tells a plain border from art that runs to the edge", () => {
+    const options = { radius: 2, trim: 1 };
+    const bordered = picture();
+    for (let i = 0; i < 400; i += 1) {
+      const isArt = Math.min(i % 20, 19 - (i % 20), Math.floor(i / 20), 19 - Math.floor(i / 20)) > 3;
+      bordered.data.set(isArt ? [250, 120, 30] : [20 + (i % 5), 18, 16], i * 4);
+    }
+    expect(hasSolidEdge(bordered, options)).toBe(true);
+    // Art along the bottom edge alone is enough to make it borderless.
+    for (let x = 0; x < 20; x += 1) for (const y of [18, 19]) bordered.data.set([x * 12, 90, 200], (y * 20 + x) * 4);
+    expect(hasSolidEdge(bordered, options)).toBe(false);
+  });
+
   it("keeps the art and carries a solid border straight out", () => {
     const result = addBleed(picture(), { style: "extend", pad: 4, radius: 0, trim: 0 });
     expect([result.width, result.height]).toEqual([28, 28]);
@@ -92,10 +109,7 @@ describe("test sheet", () => {
   });
 
   it("makes a two-page Letter PDF", async () => {
-    // A one-pixel PNG stands in for card art.
-    const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-    const art = { png: Uint8Array.from(atob(pixel), (c) => c.charCodeAt(0)).buffer, bleed: { x: 1, y: 1 } };
-    const pdf = await PDFDocument.load(await testSheetPdf(LETTER_SHEET, { solidBorder: art, borderless: art }));
+    const pdf = await PDFDocument.load(await testSheetPdf(LETTER_SHEET, { solidBorder: ART, borderless: ART }));
     expect(pdf.getPages().map((p) => [p.getWidth(), p.getHeight()].map(Math.round))).toEqual([[792, 612], [792, 612]]);
   });
 });

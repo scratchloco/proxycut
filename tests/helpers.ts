@@ -60,7 +60,7 @@ export function testDeck(cards: TestCard[]): Deck {
     };
     return { id: `${key}/e${i}`, cardKey: key, quantity, pinnedPage: page ?? null };
   });
-  return { name: "Test deck", cards: byKey, entries, includeBasicLands: false, notes: [], source: null };
+  return { name: "Test deck", cards: byKey, entries, includeBasicLands: false, cardBack: null, notes: [], source: null };
 }
 
 /** The same deck, as if it had just been loaded from Archidekt. */

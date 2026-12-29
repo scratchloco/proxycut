@@ -19,11 +19,12 @@ import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
 import { AddCustomDialog } from "./AddCustomDialog";
 import { CardList } from "./CardList";
+import { DeckPrintPanel } from "./DeckPrintPanel";
 import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
 import { PagePreview } from "./PagePreview";
 import { RefreshDialog } from "./RefreshDialog";
-import { SelectionBar } from "./SelectionBar";
+import { SelectionBar, twoFaced } from "./SelectionBar";
 import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { VersionNotice } from "./VersionNotice";
@@ -136,6 +137,10 @@ export function App() {
   };
 
   const selected = deck ? printedEntries(deck).filter((e) => selectedIds.has(e.id)) : [];
+
+  const selectedCards = deck
+    ? [...new Set(selected.map((e) => e.cardKey))].flatMap((key) => deck.cards[key] ?? [])
+    : [];
 
   const clearSelection = (): void => {
     // The button that did this is about to go, so focus needs somewhere to be.
@@ -349,6 +354,19 @@ export function App() {
             <summary>Load another deck</summary>
             <ImportForm onLoad={load} />
           </details>
+          <DeckPrintPanel
+            deck={deck}
+            pages={pages}
+            sheet={sheet}
+            hasProblems={problems.length > 0}
+            onCardBack={(face) =>
+              change({ type: "card-back", face }, face ? "Card back added to every sheet" : "Card back removed")
+            }
+            onLabels={(labels) => {
+              dispatch({ type: "sheet", sheet: { ...sheet, labels } });
+              setMessage(labels ? "Sheet labels on" : "Sheet labels off");
+            }}
+          />
           {setup}
           {deck.notes.length > 0 && (
             <ul className="notes" aria-label="About this deck">
@@ -419,6 +437,7 @@ export function App() {
               page={page}
               layout={layout}
               columns={sheet.columns}
+              cardBack={deck.cardBack}
               showGuides={showGuides}
               selected={selectedIds}
               onToggle={(row, from) => toggle(row, from, "preview")}
@@ -444,6 +463,15 @@ export function App() {
       {selected.length > 0 && (
         <SelectionBar
           entries={selected}
+          cards={selectedCards}
+          onCheckCards={(on) => {
+            const cardKeys = twoFaced(selectedCards).map((c) => c.key);
+            const cards = plural(cardKeys.length, "card");
+            change({ type: "check-cards", cardKeys, on }, on ? `${cards} set to print as check cards` : `${cards} set to print two-sided`);
+          }}
+          onBleedStyle={(style) =>
+            change({ type: "bleed-style", cardKeys: selectedCards.map((c) => c.key), style }, "Bleed changed")
+          }
           onRegroup={regroupSelected}
           onRemove={removeSelected}
           onClear={clearSelection}

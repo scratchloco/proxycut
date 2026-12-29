@@ -1,0 +1,97 @@
+import type { BleedStyle } from "./bleed";
+import { facesOf, printingOf, sidesOf, type CardFace, type DeckCard } from "./cards";
+import type { Deck } from "./deck";
+import type { Drawing } from "./drawing";
+import type { Page, PageRow } from "./pagination";
+import { backSlot, type Rect } from "./sheet";
+
+/** What goes in one slot. The preview and the print files both draw from this. */
+export type SlotArt =
+  | { kind: "face"; face: CardFace; bleedStyle: BleedStyle | "auto" }
+  /** Both faces of a card, small, on one side. */
+  | { kind: "check"; faces: readonly [CardFace, CardFace] };
+
+export interface PlacedCard {
+  row: PageRow;
+  slot: number;
+  /** Null when the slot prints empty. */
+  art: SlotArt | null;
+}
+
+export type Side = "front" | "back";
+
+/** Where each card on a page goes, and what it shows, on one side of the sheet. */
+export function placeCards(page: Page, side: Side, columns: number, cardBack: CardFace | null): PlacedCard[] {
+  // On the back, each card sits behind its own front once the sheet is turned over.
+  return page.slots.map((row, i) => ({
+    row,
+    slot: side === "front" ? i : backSlot(i, columns),
+    art: side === "front" ? frontArt(row.card) : backArt(row.card, cardBack),
+  }));
+}
+
+function frontArt(card: DeckCard): SlotArt | null {
+  const faces = facesOf(card);
+  if (!faces) return null;
+  return card.asCheckCard && faces.length === 2 ? { kind: "check", faces } : faceArt(card, faces[0]);
+}
+
+function backArt(card: DeckCard, cardBack: CardFace | null): SlotArt | null {
+  const faces = facesOf(card);
+  if (!faces) return null;
+  if (sidesOf(card) === "two-sided" && faces[1]) return faceArt(card, faces[1]);
+  return cardBack && { kind: "face", face: cardBack, bleedStyle: "auto" };
+}
+
+const faceArt = (card: DeckCard, face: CardFace): SlotArt => ({
+  kind: "face",
+  face,
+  bleedStyle: card.bleedStyle ?? (printingOf(card)?.borderColor === "borderless" ? "mirror" : "auto"),
+});
+
+/** The same for every slot that prints the same picture, so each one is only prepared once. */
+export const artKey = (art: SlotArt): string =>
+  art.kind === "face" ? `${art.bleedStyle} ${art.face.printUrl}` : `check ${art.faces.map((f) => f.printUrl).join(" ")}`;
+
+/** How each face sits on a check card: turned a quarter to the right and shrunk, front face on top. */
+export function checkCardPlaces(card: Rect): { x: number; y: number; scale: number }[] {
+  const margin = 2;
+  const scale = (card.height - 3 * margin) / 2 / card.width;
+  const reach = (card.width * scale) / 2 + margin / 2;
+  const x = card.x + card.width / 2;
+  const y = card.y + card.height / 2;
+  return [
+    { x, y: y - reach, scale },
+    { x, y: y + reach, scale },
+  ];
+}
+
+export const hasBack = (page: Page, cardBack: CardFace | null): boolean => cardBack !== null || page.sides === "two-sided";
+
+export interface PrintFile {
+  sides: "one-sided" | "two-sided";
+  pages: Page[];
+}
+
+/** One file for sheets fed once and one for sheets fed twice, leaving out a file with no pages. */
+export function printFiles(pages: readonly Page[], cardBack: CardFace | null): PrintFile[] {
+  const fedTwice = (page: Page): boolean => hasBack(page, cardBack);
+  const files: PrintFile[] = [
+    { sides: "one-sided", pages: pages.filter((p) => !fedTwice(p)) },
+    { sides: "two-sided", pages: pages.filter(fedTwice) },
+  ];
+  return files.filter((file) => file.pages.length > 0);
+}
+
+const LONGEST_NAME = 70;
+
+/** The deck name and page number, in the bottom margin between the marks. */
+export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side, paper: Rect): Drawing["texts"][number] {
+  const name = deck.name.length > LONGEST_NAME ? `${deck.name.slice(0, LONGEST_NAME).trimEnd()}...` : deck.name;
+  return {
+    x: paper.width / 2,
+    y: paper.height - 7,
+    size: 3,
+    value: `${name}, page ${page.number} of ${pageCount}${side === "back" ? ", back" : ""}`,
+  };
+}

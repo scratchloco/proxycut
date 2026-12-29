@@ -21,6 +21,8 @@ export interface SheetSettings {
   };
   /** Moves every back page to line up with its front. Measured from a printed test sheet. */
   back: { right: number; down: number; clockwiseDegrees: number };
+  /** Prints the deck name and page number in the bottom margin. */
+  labels: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export const LETTER_SHEET: SheetSettings = {
   outerBleed: 0.625,
   marks: { inset: 10, squareSize: 5, armLength: 8, lineThickness: 1 },
   back: { right: 0, down: 0, clockwiseDegrees: 0 },
+  labels: true,
 };
 
 export interface Rect {

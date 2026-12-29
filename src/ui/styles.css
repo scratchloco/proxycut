@@ -275,6 +275,39 @@ input[type="range"] {
   gap: 8px;
 }
 
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.print-files {
+  display: grid;
+  gap: 10px;
+}
+
+.print-files input[type="file"] {
+  max-width: 100%;
+}
+
+.print-files .field {
+  display: grid;
+  gap: 4px;
+}
+
+.print-files .field > label {
+  font-weight: 600;
+}
+
+select {
+  min-height: 32px;
+  padding: 2px 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
 .steps {
   display: grid;
   gap: 8px;
@@ -512,6 +545,10 @@ input[type="range"] {
 
 .slot {
   fill: #f1f3f2;
+}
+
+.check-card {
+  fill: #000000;
 }
 
 .slot-name {

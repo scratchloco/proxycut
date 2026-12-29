@@ -81,6 +81,10 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
             </a>
           )}
           {entry.pinnedPage !== null && !page.ownSheet && !isCustom(card) && <span className="tag">Placed by hand</span>}
+          {card.asCheckCard && <span className="tag">Check card</span>}
+          {card.bleedStyle && (
+            <span className="tag">{card.bleedStyle === "extend" ? "Border extended" : "Art mirrored"}</span>
+          )}
           {quantity < entry.quantity && (
             <span className="tag">
               {quantity} of {entry.quantity} on this page
