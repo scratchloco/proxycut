@@ -72,68 +72,65 @@ export function DeckPrintPanel({ deck, pages, paper, hasProblems, onSettings }: 
   };
 
   return (
-    <details className="panel" open>
-      <summary>Print this deck</summary>
-      <div className="print-files">
-        <div className="downloads">
-          {files.map((file, i) => (
-            <button
-              key={file.sides}
-              ref={i === 0 ? firstButton : undefined}
-              type="button"
-              className="primary"
-              aria-disabled={progress !== null}
-              onClick={() => void download(file)}
-            >
-              {FILE_NAMES[file.sides]} (PDF, {plural(file.pages.length, "sheet")})
-            </button>
-          ))}
-          {progress && (
-            <button
-              type="button"
-              onClick={() => {
-                running.current?.abort();
-                // This button is about to go, so focus needs somewhere to be.
-                firstButton.current?.focus();
-              }}
-            >
-              Cancel
-            </button>
-          )}
-        </div>
-        {progress && (
-          <div>
-            <progress
-              aria-label="Card art prepared"
-              value={progress.total ? progress.done : undefined}
-              max={progress.total || undefined}
-            />
-            <p className="hint">
-              {progress.done} of {progress.total} pictures
-            </p>
-          </div>
-        )}
-        <p role="status">{status}</p>
-        <p role="alert" className="error">
-          {error}
-        </p>
-        {hasProblems && <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>}
-        {empty > 0 && <p className="needs-version">{plural(empty, "slot")} will print empty, because a card needs a version.</p>}
-        {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
-        <p>
-          Paper: <strong>{paper.name}</strong>{" "}
-          <button type="button" className="link" onClick={onSettings}>
-            Change<span className="visually-hidden"> paper in settings</span>
+    <div className="print-files">
+      <div className="downloads">
+        {files.map((file, i) => (
+          <button
+            key={file.sides}
+            ref={i === 0 ? firstButton : undefined}
+            type="button"
+            className="primary"
+            aria-disabled={progress !== null}
+            onClick={() => void download(file)}
+          >
+            {FILE_NAMES[file.sides]} (PDF, {plural(file.pages.length, "sheet")})
           </button>
-        </p>
-        {paper.notes && <p className="paper-notes">{paper.notes}</p>}
-        <p className="hint">
-          Print at 100% with borderless off.
-          {files.some((f) => f.sides === "two-sided") &&
-            " For two-sided sheets, turn each sheet like a book page, so the top stays at the top, and match the page numbers in the margin."}
-        </p>
+        ))}
+        {progress && (
+          <button
+            type="button"
+            onClick={() => {
+              running.current?.abort();
+              // This button is about to go, so focus needs somewhere to be.
+              firstButton.current?.focus();
+            }}
+          >
+            Cancel
+          </button>
+        )}
       </div>
-    </details>
+      {progress && (
+        <div>
+          <progress
+            aria-label="Card art prepared"
+            value={progress.total ? progress.done : undefined}
+            max={progress.total || undefined}
+          />
+          <p className="hint">
+            {progress.done} of {progress.total} pictures. Keep this open until the download starts.
+          </p>
+        </div>
+      )}
+      <p role="status">{status}</p>
+      <p role="alert" className="error">
+        {error}
+      </p>
+      {hasProblems && <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>}
+      {empty > 0 && <p className="needs-version">{plural(empty, "slot")} will print empty, because a card needs a version.</p>}
+      {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
+      <p>
+        Paper: <strong>{paper.name}</strong>{" "}
+        <button type="button" className="link" aria-label="Change paper in settings" onClick={onSettings}>
+          Change
+        </button>
+      </p>
+      {paper.notes && <p className="paper-notes">{paper.notes}</p>}
+      <p className="hint">
+        Print at 100% with borderless off.
+        {files.some((f) => f.sides === "two-sided") &&
+          " For two-sided sheets, turn each sheet like a book page, so the top stays at the top, and match the page numbers in the margin."}
+      </p>
+    </div>
   );
 }
 

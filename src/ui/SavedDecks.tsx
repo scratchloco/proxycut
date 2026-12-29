@@ -65,9 +65,9 @@ export function SavedDecks({ library, openId, savedCount, onOpen }: SavedDecksPr
 
   return (
     <section className="saved-decks" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>
+      <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>
         Recent decks
-      </h2>
+      </h3>
       {decks.length === 0 ? (
         <p className="hint">Decks you load are saved here as you work.</p>
       ) : (
