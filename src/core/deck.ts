@@ -11,6 +11,7 @@ import {
   type Sides,
 } from "./cards";
 import { paginate } from "./pagination";
+import { placeCopies, type Placing } from "./place";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
 export interface Entry {
@@ -83,6 +84,8 @@ export type DeckAction =
   | { type: "set-quantity"; entryId: string; quantity: number }
   | { type: "remove-copies"; entryId: string; count: number }
   | { type: "move-copies"; entryId: string; count: number; toPage: number }
+  /** Puts copies in one spot on a page. */
+  | ({ type: "place-copies" } & Placing)
   | { type: "move-entries"; entryIds: readonly string[]; toPage: number }
   /** Removes the copies on one page. */
   | { type: "clear-page"; rows: readonly { entryId: string; count: number }[] }
@@ -117,6 +120,8 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
     }
     case "move-copies":
       return tidy(moveCopies(deck, action.entryId, action.count, action.toPage, capacity), capacity);
+    case "place-copies":
+      return tidy(placeCopies(deck, action, capacity)?.deck ?? deck, capacity);
     case "move-entries": {
       const moved = action.entryIds.reduce((next, id) => {
         const entry = next.entries.find((e) => e.id === id);
@@ -370,6 +375,18 @@ export function setTotalCopies(deck: Deck, cardKey: string, total: number): Deck
     extra -= removed;
   }
   return next;
+}
+
+/** Joins entries that sit side by side with the same card on the same page. */
+export function joinNeighbours(entries: readonly Entry[]): Entry[] {
+  const joined: Entry[] = [];
+  for (const entry of entries) {
+    const last = joined.at(-1);
+    if (last?.cardKey === entry.cardKey && last.pinnedPage === entry.pinnedPage && last.ownSheet === entry.ownSheet) {
+      joined[joined.length - 1] = { ...last, quantity: last.quantity + entry.quantity };
+    } else joined.push(entry);
+  }
+  return joined;
 }
 
 /** Closes up pages that a change left empty, so page numbers never skip. */

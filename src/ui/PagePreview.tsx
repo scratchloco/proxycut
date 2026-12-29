@@ -1,7 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { cardName, isCustom, type CardFace } from "../core/cards";
 import { CardImage } from "./CardImage";
-import { dragSource, dropTarget, type Dragged } from "./drag";
 import { IconButton } from "./IconButton";
 import type { Page, PageRow } from "../core/pagination";
 import { checkCardPlaces, hasBack, placeCards, type SlotArt } from "../core/printPlan";
@@ -21,9 +20,6 @@ interface PagePreviewProps {
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
   onToggle: (row: PageRow, page: Page) => void;
-  /** Whether a dragged card may land here. */
-  canDrop: (dragged: Dragged) => boolean;
-  onDrop: (dragged: Dragged) => void;
   onPickVersion: (row: PageRow) => void;
 }
 
@@ -58,13 +54,10 @@ function Sheet({
   stateOf,
   selected,
   onToggle,
-  canDrop,
-  onDrop,
   onPickVersion,
   side,
 }: PagePreviewProps & { side: "front" | "back" }) {
   const id = useId();
-  const [isOver, setIsOver] = useState(false);
   const [focused, setFocused] = useState(0);
   const cards = useRef<HTMLDivElement>(null);
   const { paper, cornerRadius } = layout;
@@ -87,11 +80,9 @@ function Sheet({
     cards.current?.querySelectorAll<HTMLElement>(".slot-button").item(next).focus();
   };
 
-  const dropHandlers = side === "front" ? dropTarget({ canDrop, onDrop, setOver: setIsOver }) : {};
-
   const label = `Cards on page ${page.number}${side === "back" ? ", back" : ""}`;
   return (
-    <div className="sheet" data-over={isOver} style={{ aspectRatio: `${paper.width} / ${paper.height}` }} {...dropHandlers}>
+    <div className="sheet" data-side={side} style={{ aspectRatio: `${paper.width} / ${paper.height}` }}>
       <svg viewBox={`0 0 ${paper.width} ${paper.height}`} aria-hidden="true">
         <defs>
           {layout.slots.map((slot, i) => (
@@ -158,7 +149,6 @@ function Sheet({
                 onKeyDown={onKeyDown}
                 onFocus={() => setFocused(i)}
                 onClick={() => onToggle(row, page)}
-                {...(side === "front" && dragSource(row, 1))}
               />
               {side === "front" && !isCustom(row.card) && (
                 <IconButton

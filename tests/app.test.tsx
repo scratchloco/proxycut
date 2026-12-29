@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(document, "elementFromPoint");
 });
 
 async function loadDeck() {
@@ -90,6 +91,48 @@ it("moves a card to another page and keeps focus on it", async () => {
   expect(list[1]).toContain("Card 1");
   expect(previews).toEqual(list);
   expect(document.activeElement?.textContent).toContain("Card 1");
+});
+
+it("drops a dragged card where it is let go, on its own page or another, and undoes it", async () => {
+  const user = await loadDeck();
+  const row = (name: string): HTMLElement => {
+    const found = screen.getByText(name, { selector: ".card-name" }).closest<HTMLElement>(".card-row");
+    if (!found) throw new Error(`No row for ${name}`);
+    return found;
+  };
+  const drag = async (from: string, to: string): Promise<void> => {
+    const target = row(to);
+    // jsdom has no layout, so it cannot tell what is under the pointer.
+    Object.defineProperty(document, "elementFromPoint", { value: () => target, configurable: true });
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: row(from), coords: { clientX: 0, clientY: 0 } },
+      { target, coords: { clientX: 0, clientY: 40 } },
+      { keys: "[/MouseLeft]", target, coords: { clientX: 0, clientY: 40 } },
+    ]);
+  };
+  const before = bothViews();
+  await drag("Card 1", "Card 3");
+  expect(bothViews().list[0]?.slice(0, 4)).toEqual(["Card 2", "Card 3", "Card 1", "Card 4"]);
+  expect(bothViews().previews).toEqual(bothViews().list);
+  await user.keyboard("{Control>}z{/Control}");
+  expect(bothViews()).toEqual(before);
+
+  await drag("Card 9", "Card 2");
+  expect(bothViews().list[0]?.slice(0, 3)).toEqual(["Card 1", "Card 9", "Card 2"]);
+  expect(bothViews().list[1]?.[0]).toBe("Card 8");
+
+  await drag("Card 1", "Day // Night");
+  expect(screen.getAllByText("Page 3 is only for double-faced cards")).toHaveLength(2);
+  expect(bothViews().list[0]?.[0]).toBe("Card 1");
+});
+
+it("moves a card to a chosen spot without dragging", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Move Card 1 to another page" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.selectOptions(dialog.getByLabelText("Spot on the page"), "4");
+  await user.click(dialog.getByRole("button", { name: "Page 1 (this page)" }));
+  expect(bothViews().list[0]?.[3]).toBe("Card 1");
 });
 
 it("adds copies, and basic lands only when asked", async () => {
