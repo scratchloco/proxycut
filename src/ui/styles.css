@@ -950,6 +950,11 @@ select {
   scroll-margin: 60px 0;
 }
 
+/* Keeps the first name clear of the page heading. */
+.card-row:first-child {
+  margin-top: 3px;
+}
+
 .card-row:is(:hover, [data-linked]) {
   --row: var(--canvas);
   background: var(--row);
@@ -965,9 +970,21 @@ select {
   box-shadow: inset 3px 0 var(--accent);
 }
 
-.card-row > input {
-  flex: none;
-  margin: 0;
+label.thumbnail {
+  position: relative;
+  /* Leaves room for the outline around the checkbox. */
+  overflow: visible;
+  cursor: pointer;
+}
+
+label.thumbnail img {
+  border-radius: inherit;
+}
+
+label.thumbnail input {
+  position: absolute;
+  inset: 0;
+  margin: auto;
 }
 
 .thumbnail {
@@ -1000,13 +1017,29 @@ button.thumbnail:hover {
 
 .card-name {
   display: block;
+  /* Easier to tap, without taking up more of the row. */
+  margin-top: -5px;
+  padding-block: 5px 0;
   overflow: hidden;
   font-size: 0.875rem;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.36;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+button.card-name {
+  max-width: 100%;
+  min-height: 0;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 4px;
+  text-align: start;
+}
+
+.card-row button.card-name:is(*, :hover):not(:disabled, [aria-disabled="true"]) {
+  background: none;
 }
 
 .card-version {
@@ -1636,9 +1669,24 @@ button.upscale-status {
   background: none;
 }
 
-.only-unsettled {
+.card-list-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 6px;
   font-size: 0.875rem;
+}
+
+.select-toggle {
+  flex: none;
+  min-width: 68px;
+}
+
+.card-list .select-toggle[data-on="true"] {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .upscale-status svg {
