@@ -8,6 +8,9 @@ interface SelectionBarProps {
   entries: readonly Entry[];
   /** The cards those entries are copies of. */
   cards: readonly DeckCard[];
+  /** Not one of the cards has art left to upscale, or it is all waiting already. */
+  isUpscaled: boolean;
+  onUpscale: () => void;
   onMove: () => void;
   onRegroup: () => void;
   onPickVersion: (card: DeckCard) => void;
@@ -24,6 +27,8 @@ export const twoFaced = (cards: readonly DeckCard[]): DeckCard[] => cards.filter
 export function SelectionBar({
   entries,
   cards,
+  isUpscaled,
+  onUpscale,
   onMove,
   onRegroup,
   onPickVersion,
@@ -46,8 +51,16 @@ export function SelectionBar({
           <strong>{cards.length} selected</strong>
           {copies > cards.length && <span className="hint"> ({plural(copies, "copy", "copies")})</span>}
         </p>
-        <button type="button" onClick={onMove}>
-          Move to page
+        <button
+          type="button"
+          aria-disabled={isUpscaled}
+          title={isUpscaled ? "Nothing left to upscale" : undefined}
+          onClick={() => !isUpscaled && onUpscale()}
+        >
+          Upscale
+        </button>
+        <button type="button" aria-label="Move to page" title="Move to page" onClick={onMove}>
+          Move
         </button>
         <button type="button" aria-keyshortcuts="Delete" title="Delete" onClick={onRemove}>
           Remove

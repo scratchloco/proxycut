@@ -16,12 +16,13 @@ import { record, redo, startHistory, undo, type History } from "../core/history"
 import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
-import { isSettled, picturesToUpscale } from "../core/upscale";
+import { isSettled, picturesOf, picturesToUpscale, type DeckPicture } from "../core/upscale";
 import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
 import type { Library } from "../storage/library";
+import { canUpscale } from "../upscale/engine";
 import { AddCustomDialog } from "./AddCustomDialog";
 import { BackupPanel } from "./BackupPanel";
 import { BlurryNotice } from "./BlurryNotice";
@@ -383,6 +384,19 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     );
   };
 
+  /** The art of these cards that is not upscaled, and not waiting to be. */
+  const toUpscale = (cards: readonly DeckCard[]): DeckPicture[] =>
+    picturesOf(cards).filter(({ face }) => ["none", "failed"].includes(upscaler.stateOf(face)));
+
+  const upscaleCards = async (cards: readonly DeckCard[]): Promise<void> => {
+    // The dialog says why this browser cannot, and offers another way.
+    if (!canUpscale()) return setDialog("upscale");
+    const pictures = toUpscale(cards);
+    setMessage(`${plural(pictures.length, "picture")} waiting to be upscaled`);
+    const finished = await upscaler.start(pictures);
+    if (finished !== null) setMessage(`${plural(finished, "picture")} upscaled`);
+  };
+
   const moveSelected = (toPage: number): void => {
     focusNext.current = "list";
     change(
@@ -658,6 +672,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           <p role="alert" className="error">
             {refresh.status === "failed" && refresh.reason}
           </p>
+          {/* The dialogs that start this show the problem themselves. */}
+          <p role="alert" className="error">
+            {!dialog && !comparing && upscaler.problem}
+          </p>
           {problems.length > 0 && (
             <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>
           )}
@@ -733,6 +751,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               onBleedStyle={(style) =>
                 change({ type: "bleed-style", cardKeys: selectedCards.map((c) => c.key), style }, "Bleed changed")
               }
+              isUpscaled={toUpscale(selectedCards).length === 0}
+              onUpscale={() => void upscaleCards(selectedCards)}
               onMove={() => setMoving("selected")}
               onRegroup={regroupSelected}
               onPickVersion={(card) => setPicking({ cardKey: card.key, sharpOnly: false })}
@@ -754,7 +774,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
                 cardBack={deck.cardBack}
                 showCuts={showCuts}
                 showBleed={showBleed}
-                stateOf={showStatus ? upscaler.stateOf : null}
+                stateOf={upscaler.stateOf}
+                showStatus={showStatus}
+                upscaleShare={upscaler.share}
+                onUpscale={(row) => void upscaleCards([row.card])}
                 selected={selectedIds}
                 onToggle={(row, from) => toggle(row, from, "preview")}
                 onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}

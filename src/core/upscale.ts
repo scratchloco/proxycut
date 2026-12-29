@@ -29,11 +29,15 @@ export interface DeckPicture {
 
 /** Every picture that will print, once each, in page order. Leaves out cards that keep their standard art. */
 export function picturesToUpscale(pages: readonly Page[], cardBack: Deck["cardBack"]): DeckPicture[] {
+  return picturesOf(pages.flatMap((page) => page.rows.map((row) => row.card)), cardBack);
+}
+
+export function picturesOf(cards: readonly DeckCard[], cardBack: Deck["cardBack"] = null): DeckPicture[] {
   const found = new Map<string, DeckPicture>();
   const add = (face: CardFace, name: string): void => {
     if (!found.has(face.printUrl)) found.set(face.printUrl, { face, name });
   };
-  for (const { card } of pages.flatMap((page) => page.rows)) {
+  for (const card of cards) {
     if (card.keepOriginal) continue;
     for (const face of facesOf(card) ?? []) add(face, face.name || cardName(card));
   }

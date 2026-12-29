@@ -23,7 +23,9 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
   const [states, setStates] = useState<ReadonlyMap<string, PictureState>>(new Map());
   const [progress, setProgress] = useState<UpscaleProgress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const running = useRef<AbortController | null>(null);
+  /** The share of the current picture that is finished, from 0 to 1. */
+  const [share, setShare] = useState(0);
+  const running = useRef<{ controller: AbortController; add: (faces: readonly CardFace[]) => void } | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -36,7 +38,7 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
     );
     return () => {
       current = false;
-      running.current?.abort();
+      running.current?.controller.abort();
     };
   }, [store]);
 
@@ -53,11 +55,30 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
     setState([face], "upscaled");
   };
 
-  const start = async (pictures: readonly DeckPicture[]): Promise<void> => {
-    if (running.current || pictures.length === 0) return;
+  /** Upscales pictures, after any that are already waiting. Returns how many got finished, or null if they joined the queue. */
+  const start = async (pictures: readonly DeckPicture[]): Promise<number | null> => {
+    if (running.current) {
+      running.current.add(pictures.map((p) => p.face));
+      return null;
+    }
+    if (pictures.length === 0) return 0;
     const controller = new AbortController();
     const { signal } = controller;
-    running.current = controller;
+    let finished = 0;
+    running.current = {
+      controller,
+      add: (more) => {
+        const queued = new Set([...waiting].map(pictureKey));
+        const added = more.filter((face) => !queued.has(pictureKey(face)));
+        for (const face of added) {
+          before.set(face, stateOf(face));
+          waiting.add(face);
+        }
+        faces.push(...added);
+        setState(added, "waiting");
+        setProgress((now) => now && { ...now, total: faces.length });
+      },
+    };
     const faces = pictures.map((p) => p.face);
     const before = new Map(faces.map((face) => [face, stateOf(face)]));
     const waiting = new Set(faces);
@@ -77,19 +98,22 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
       for (const face of faces) {
         signal.throwIfAborted();
         setState([face], "working");
+        setShare(0);
         try {
           const pixels = await readyToUpscale(await loadOriginal(face, signal), face, card);
           if (pixels) {
-            const larger = await engine.upscale(pixels, signal).catch(async (reason: unknown) => {
+            const larger = await engine.upscale(pixels, signal, setShare).catch(async (reason: unknown) => {
               if (signal.aborted) throw reason;
               // Some graphics drivers only manage the slower, simpler numbers.
               console.error(reason);
               engine?.close();
               engine = await startEngine(["f32"]);
-              return engine.upscale(pixels, signal);
+              setShare(0);
+              return engine.upscale(pixels, signal, setShare);
             });
             await finish(face, await toJpeg(larger));
             worked += 1;
+            finished += 1;
           } else {
             await store.markSharp(face);
             setState([face], "sharp");
@@ -131,6 +155,7 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
       setProgress(null);
       running.current = null;
     }
+    return finished;
   };
 
   /** Takes pictures back from another app. Each comes with the file it was matched to. */
@@ -149,7 +174,7 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
     return added;
   };
 
-  return { stateOf, progress, problem, start, stop: () => running.current?.abort(), addFinished };
+  return { stateOf, progress, share, problem, start, stop: () => running.current?.controller.abort(), addFinished };
 }
 
 export type Upscaler = ReturnType<typeof useUpscaler>;

@@ -101,6 +101,43 @@ describe("upscaling a deck", () => {
     expect(screen.getByRole("button", { name: "Original kept, compare art of Card 1" })).toBeTruthy();
   });
 
+  it("upscales one card from its page, and lines up selected cards behind it", async () => {
+    let finish = (): void => undefined;
+    vi.mocked(startEngine).mockResolvedValue({
+      upscale: (picture, _, onProgress) => {
+        onProgress?.(0.5);
+        return new Promise((resolve) => (finish = () => resolve(picture)));
+      },
+      close: () => undefined,
+    });
+    const user = await loadDeck();
+    const preview = within(screen.getByRole("group", { name: "Cards on page 1" }));
+    await user.click(preview.getByRole("button", { name: "Upscale Card 1" }));
+    expect(await preview.findByText("50%")).toBeTruthy();
+    expect(preview.queryByRole("button", { name: "Upscale Card 1" })).toBeNull();
+    expect(document.activeElement).toBe(preview.getByRole("button", { name: "Card 1" }));
+
+    await user.click(screen.getByRole("checkbox", { name: "Card 1" }));
+    await user.click(screen.getByRole("checkbox", { name: "Card 2" }));
+    const bar = within(screen.getByRole("region", { name: "Selected cards" }));
+    await user.click(bar.getByRole("button", { name: "Upscale" }));
+    expect(preview.getByText("Waiting")).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Upscale" }).getAttribute("aria-disabled")).toBe("true");
+
+    finish();
+    await screen.findByText("3/8 slots, 2 upscaled");
+    expect(vi.mocked(startEngine)).toHaveBeenCalledTimes(1);
+    expect(preview.getByRole("button", { name: "Upscale Card 3" })).toBeTruthy();
+  });
+
+  it("says why on the main screen when a single card cannot be upscaled", async () => {
+    vi.mocked(startEngine).mockRejectedValue(new EngineError("This browser cannot upscale."));
+    const user = await loadDeck();
+    await user.click(screen.getByRole("button", { name: "Upscale Card 1" }));
+    expect((await screen.findByText("This browser cannot upscale.")).getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("button", { name: "Upscale Card 1" })).toBeTruthy();
+  });
+
   it("says why it cannot upscale and leaves the cards as they were", async () => {
     vi.mocked(startEngine).mockRejectedValue(new EngineError("This browser cannot upscale."));
     const user = await loadDeck();
