@@ -192,7 +192,7 @@ function addCopies(deck: Deck, cardKey: string, pinnedPage: number | null, count
   return { ...deck, entries: deck.entries.toSpliced(at, 0, entry) };
 }
 
-function freshId(deck: Deck, cardKey: string): string {
+export function freshId(deck: Deck, cardKey: string): string {
   const taken = new Set(deck.entries.map((e) => e.id));
   let n = 1;
   while (taken.has(`${cardKey}/${n}`)) n += 1;
@@ -264,13 +264,32 @@ function regroup(deck: Deck, entryIds: readonly string[], capacity: number): Dec
   return { ...deck, entries };
 }
 
-/** Changes how many copies of a card there are in all, leaving cards placed by hand alone if it can. */
+/** Adds copies after everything else, so nothing already in the deck moves to make room. */
+export function appendCopies(deck: Deck, cardKey: string, count: number): Deck {
+  if (count <= 0) return deck;
+  const last = deck.entries.at(-1);
+  if (last?.cardKey === cardKey && last.pinnedPage === null) return withQuantity(deck, last.id, last.quantity + count);
+  const entry: Entry = { id: freshId(deck, cardKey), cardKey, quantity: count, pinnedPage: null };
+  return { ...deck, entries: [...deck.entries, entry] };
+}
+
+/** A card's entries in the order they give up copies: the last ones first, and those placed by hand after that. */
+export const lastToKeep = (deck: Deck, cardKey: string): Entry[] =>
+  deck.entries
+    .filter((e) => e.cardKey === cardKey)
+    .reverse()
+    .sort((a, b) => Number(a.pinnedPage !== null) - Number(b.pinnedPage !== null));
+
+/**
+ * Changes how many copies of a card there are in all. Extra copies go at the end, and cards placed by
+ * hand are left alone if possible.
+ */
 export function setTotalCopies(deck: Deck, cardKey: string, total: number): Deck {
-  const own = deck.entries.filter((e) => e.cardKey === cardKey);
+  const own = lastToKeep(deck, cardKey);
   let extra = countCopies(own) - total;
-  if (extra <= 0) return addCopies(deck, cardKey, null, -extra);
+  if (extra <= 0) return appendCopies(deck, cardKey, -extra);
   let next = deck;
-  for (const entry of [...own].reverse().sort((a, b) => Number(a.pinnedPage !== null) - Number(b.pinnedPage !== null))) {
+  for (const entry of own) {
     const removed = Math.min(extra, entry.quantity);
     next = withQuantity(next, entry.id, entry.quantity - removed);
     extra -= removed;

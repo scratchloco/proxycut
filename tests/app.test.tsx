@@ -181,7 +181,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   expect(bothViews().list).toEqual([["Card 1", "Card 2", "Card 3"]]);
   await user.click(dialog.getByRole("checkbox", { name: /Remove Card 2/ }));
   await user.click(dialog.getByRole("button", { name: "Apply 2 changes" }));
-  expect(bothViews().previews).toEqual([["Card 1", "Card 1", "Card 2", "Card 3", "Card 5"]]);
+  expect(bothViews().previews).toEqual([["Card 1", "Card 2", "Card 3", "Card 1", "Card 5"]]);
   await user.click(refresh);
   await screen.findByText("Up to date with Archidekt");
 

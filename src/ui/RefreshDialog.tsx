@@ -25,6 +25,7 @@ export function RefreshDialog({ changes, onApply, onClose }: RefreshDialogProps)
   return (
     <dialog ref={dialog} className="move-dialog refresh-dialog" aria-labelledby="refresh-title" onClose={onClose}>
       <h2 id="refresh-title">{plural(changes.length, "change")} on Archidekt</h2>
+      <p>New cards go at the end, and new art goes where the old art was. Everything else keeps its order.</p>
       <p>Untick anything you do not want. It will not be offered again unless it changes on Archidekt.</p>
       <ul>
         {changes.map((change) => (
