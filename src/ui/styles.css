@@ -1,9 +1,10 @@
 :root {
   color-scheme: light dark;
   /*
-   * One orange, with red only for errors and deleting. Dark mode is orange on pure black, and its
-   * weaker shades are the same orange (#ff9f0a) at 75, 60, 35 and 16% strength over black. That orange
-   * is too faint to read on white (2.06:1), so light mode writes and draws in deeper ones.
+   * One orange, with red only for errors, deleting and art that is not upscaled, and green only for
+   * art that is. Dark mode is orange on pure black, and its weaker shades are the same orange
+   * (#ff9f0a) at 75, 60, 35 and 16% strength over black. That orange is too faint to read on white
+   * (2.06:1), so light mode writes and draws in deeper ones.
    */
   --surface: light-dark(#ffffff, #000000);
   --canvas: light-dark(#ffffff, #000000);
@@ -25,6 +26,7 @@
   --saved: light-dark(#c46a00, #ff9f0a);
   --logo-moxy: light-dark(#b45c00, #d98200);
   --danger: light-dark(#c4261d, #ff453a);
+  --good: light-dark(#15803d, #30d158);
   --warning-soft: light-dark(#fff0d9, #291902);
   --focus: light-dark(#a35c00, #ff9f0a);
   /* What lies over a whole window, and the progress on top of card art. Both are the same in either mode. */
@@ -49,6 +51,7 @@
   /* At least 3:1 on both white paper and black card borders. */
   --paper-select: #d17a00;
   --paper-danger: #c4261d;
+  --paper-good: #15803d;
   /* Rounded like the card in the logo. Menus and dialogs curve more, so what is inside them fits. */
   --radius-control: 12px;
   --radius-panel: 18px;
@@ -2141,7 +2144,7 @@ button.upscale-status {
 
 .upscale-status svg {
   flex: none;
-  width: 16px;
+  width: 20px;
 }
 
 .upscale-mark circle {
@@ -2158,8 +2161,44 @@ button.upscale-status {
   stroke-linejoin: round;
 }
 
-.upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) circle {
-  fill: var(--paper-accent);
+.upscale-mark .wand {
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.upscale-mark .verdict {
+  stroke: var(--good);
+  stroke-width: 3;
+}
+
+.upscale-mark[data-status="none"] .verdict {
+  stroke: var(--danger);
+}
+
+/* Only card art needs the white edge. */
+.upscale-mark .halo {
+  display: none;
+}
+
+.sheet .upscale-mark {
+  overflow: visible;
+}
+
+.sheet .upscale-mark .halo {
+  display: inline;
+  stroke-width: 6;
+}
+
+.sheet .upscale-mark .wand {
+  stroke: var(--ink);
+}
+
+.sheet .upscale-mark .verdict {
+  stroke: var(--paper-good);
+}
+
+.sheet .upscale-mark[data-status="none"] .verdict {
+  stroke: var(--paper-danger);
 }
 
 .upscale-mark[data-status="working"] circle {

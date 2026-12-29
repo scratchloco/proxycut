@@ -11,6 +11,7 @@ import { crc32, makeZip } from "../src/core/zip";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
+import { UpscaleMark } from "../src/ui/UpscaleMark";
 import { EngineError, halvesToFloats, looksAlike, startEngine } from "../src/upscale/engine";
 import { memoryTables, scryfallCard, testDeck } from "./helpers";
 
@@ -214,6 +215,19 @@ it("prints the original of a card that keeps it, and drops that choice with the 
   const swapped = changeDeck(kept, { type: "pick-version", cardKey: "a", printing: other }, 8);
   expect(swapped.cards["a"]?.keepOriginal).toBeUndefined();
   expect(changeDeck(kept, { type: "keep-original", cardKey: "a", on: false }, 8).cards["a"]?.keepOriginal).toBeUndefined();
+});
+
+it("marks art with a wand and a check or an x, and keeps the wand off a failure", () => {
+  const { container } = render(
+    <>
+      <UpscaleMark status="upscaled" />
+      <UpscaleMark status="none" />
+      <UpscaleMark status="failed" />
+    </>,
+  );
+  const marks = [...container.querySelectorAll(".upscale-mark")];
+  expect(marks.map((mark) => mark.querySelector(".wand") !== null)).toEqual([true, true, false]);
+  expect(new Set(marks.map((mark) => mark.lastElementChild?.getAttribute("d"))).size).toBe(3);
 });
 
 describe("engine checks", () => {

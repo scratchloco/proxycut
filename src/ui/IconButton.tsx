@@ -1,5 +1,8 @@
 import { useTooltip } from "./useTooltip";
 
+/** The wand without its lower sparkle, where the upscale marks put a check or an x. */
+export const WAND = "M4 20l9-9M11 9l4 4M17 3v6M14 6h6M7 3v4M5 5h4";
+
 const ICONS = {
   refresh: "M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5",
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
@@ -9,7 +12,7 @@ const ICONS = {
   art: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",
   move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
   remove: "M6 6l12 12M18 6L6 18",
-  upscale: "M4 20l9-9M11 9l4 4M17 3v6M14 6h6M20 14v4M18 16h4M7 3v4M5 5h4",
+  upscale: `${WAND}M20 14v4M18 16h4`,
   settings:
     "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1",
 } as const;

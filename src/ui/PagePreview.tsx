@@ -117,7 +117,7 @@ function Sheet({
                 {art ? "Loading art" : side === "back" ? "Blank" : emptyReason(row.card)}
               </text>
               {art && <SlotPicture art={art} rect={rect} clipPath={`url(#${id}-${slot})`} faceClip={`url(#${id}-face)`} />}
-              {showStatus && status && <UpscaleMark status={status} place={{ x: rect.x + rect.width - 9, y: rect.y + rect.height - 9, width: 7, height: 7 }} />}
+              {showStatus && status && <UpscaleMark status={status} place={{ x: rect.x + rect.width - 14, y: rect.y + rect.height - 14, width: 12, height: 12 }} />}
               {isSelected(row) && <rect className="selected" {...rect} rx={cornerRadius} />}
             </g>
           );
