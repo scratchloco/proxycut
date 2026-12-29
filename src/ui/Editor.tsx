@@ -15,6 +15,7 @@ import { applyChanges, findChanges, onlyMoves, type DeckChange } from "../core/r
 import { record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
+import { placeCopies, type Spot as DropSpot } from "../core/place";
 import { isSettled, picturesToUpscale } from "../core/upscale";
 import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
 import { ImportError } from "../import/errors";
@@ -29,7 +30,7 @@ import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
 import { CompareDialog } from "./CompareDialog";
 import { DeckPrintPanel } from "./DeckPrintPanel";
-import type { Dragged } from "./drag";
+import { DragLayer, type Dragged, type Landing } from "./DragLayer";
 import { DeckSwitcher } from "./DeckSwitcher";
 import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
@@ -351,20 +352,35 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     focusNext.current = next;
   };
 
-  const canDrop = (page: Page, { entryId, count }: Dragged): boolean => {
-    const entry = deck?.entries.find((e) => e.id === entryId);
-    return (
-      deck !== null &&
-      entry !== undefined &&
-      entry.pinnedPage !== page.index &&
-      pages.some((p) => p.sides === page.sides && p.rows.some((r) => r.entry.id === entryId)) &&
-      roomOnPage(deck, page.sides, page.index, capacity) >= count
-    );
+  const planDrop = ({ row, from, count }: Dragged, page: Page, spot: DropSpot): Landing => {
+    if (!deck) return { stays: true };
+    const isTarget = typeof spot === "number" ? page.slots[spot] === row : spot.beside === row.entry.id;
+    if (page.number === from.number && isTarget) return { stays: true };
+    if (page.sides !== from.sides) {
+      const only = from.sides === "two-sided" ? "Double-faced cards only go on two-sided pages" : `Page ${page.number} is only for double-faced cards`;
+      return { refused: only };
+    }
+    const placed = placeCopies(deck, { entryId: row.entry.id, count, toPage: page.index, spot }, capacity);
+    if (placed) return { slot: placed.slot };
+    const room = roomOnPage(deck, page.sides, page.index, capacity);
+    return {
+      refused:
+        room === 0
+          ? `Page ${page.number} is full of cards that were placed there by hand`
+          : `Page ${page.number} only has room for ${room} more, because the rest were placed by hand`,
+    };
   };
 
-  const drop = (page: Page, { entryId, count }: Dragged): void => {
-    const row = pages.flatMap((p) => p.rows).find((r) => r.entry.id === entryId);
-    if (row) moveTo(row, count, page.index);
+  const place = (row: PageRow, count: number, page: Page, spot: DropSpot): void => {
+    if (!deck) return;
+    const placing = { entryId: row.entry.id, count, toPage: page.index, spot };
+    const placed = placeCopies(deck, placing, capacity);
+    if (!placed) return;
+    const landed = paginate(placed.deck, capacity).find((p) => p.sides === page.sides && p.index === page.index);
+    change(
+      { type: "place-copies", ...placing },
+      `${cardName(row.card)} moved to page ${landed?.number}, spot ${placed.slot + 1}`,
+    );
   };
 
   const moveSelected = (toPage: number): void => {
@@ -697,8 +713,6 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               const rows = page.rows.map((r) => ({ entryId: r.entry.id, count: r.quantity }));
               change({ type: "clear-page", rows }, `Page ${page.number} cleared`);
             }}
-            canDrop={canDrop}
-            onDrop={drop}
             onConfirm={(row) => {
               changedCard.current = row.card.key;
               change(
@@ -743,8 +757,6 @@ export function Editor({ library, start }: { library: Library; start: Startup })
                 stateOf={showStatus ? upscaler.stateOf : null}
                 selected={selectedIds}
                 onToggle={(row, from) => toggle(row, from, "preview")}
-                canDrop={(dragged) => canDrop(page, dragged)}
-                onDrop={(dragged) => drop(page, dragged)}
                 onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
               />
             ))}
@@ -763,6 +775,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         </main>
       </div>
 
+      <DragLayer
+        root={workspace}
+        pages={pages}
+        layout={layout}
+        plan={planDrop}
+        onDrop={(dragged, page, spot) => place(dragged.row, dragged.count, page, spot)}
+        onRefused={setMessage}
+      />
       {dialogs}
       {latest && changes.length > 0 && (
         <RefreshDialog
@@ -828,6 +848,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           sides={selectedSides.size === 1 ? firstSide : undefined}
           from={null}
           pages={pages}
+          capacity={capacity}
           roomOn={(page) =>
             roomOnPage(deck, page.sides, page.index, capacity) +
             countCopies(selected.filter((e) => e.pinnedPage === page.index))
@@ -850,11 +871,17 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           sides={moving.page.sides}
           from={moving.page}
           pages={pages}
+          capacity={capacity}
           roomOn={(page) => roomOnPage(deck, page.sides, page.index, capacity)}
           onClose={() => setMoving(null)}
           onMove={(toPage) => {
             setMoving(null);
             moveTo(moving.row, moving.row.quantity, toPage);
+          }}
+          onPlace={(page, slot) => {
+            setMoving(null);
+            changedCard.current = moving.row.card.key;
+            place(moving.row, moving.row.quantity, page, slot);
           }}
           {...(moving.row.entry.pinnedPage !== null &&
             !isCustom(moving.row.card) && {

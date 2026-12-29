@@ -4,7 +4,6 @@ import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
 import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
 import { plural } from "../import/request";
-import { dragSource, dropTarget, type Dragged } from "./drag";
 import { IconButton } from "./IconButton";
 import { Menu } from "./Menu";
 import { mainStatus, statusWords, UpscaleMark } from "./UpscaleMark";
@@ -25,8 +24,6 @@ interface CardListProps {
   onPickVersion: (row: PageRow) => void;
   onSelectPage: (page: Page) => void;
   onClearPage: (page: Page) => void;
-  canDrop: (page: Page, dragged: Dragged) => boolean;
-  onDrop: (page: Page, dragged: Dragged) => void;
   stateOf: StateOf;
   onCompare: (row: PageRow) => void;
 }
@@ -111,15 +108,13 @@ interface PageSectionProps extends Actions {
   isFiltered: boolean;
 }
 
-function PageSection({ page, rows, capacity, isFiltered, canDrop, onDrop, onSelectPage, onClearPage, ...actions }: PageSectionProps) {
+function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPage, ...actions }: PageSectionProps) {
   const [closed, setClosed] = useState(false);
-  const [over, setOver] = useState(false);
   const open = isFiltered || !closed;
   const settled = page.slots.filter(({ card }) => facesOf(card) && isCardSettled(card, actions.stateOf)).length;
   const free = capacity - page.slots.length;
-  const drop = dropTarget({ canDrop: (d) => canDrop(page, d), onDrop: (d) => onDrop(page, d), setOver });
   return (
-    <section aria-label={`Page ${page.number} cards`} data-over={over} {...drop}>
+    <section aria-label={`Page ${page.number} cards`} data-list-page={page.number}>
       <div className="page-heading">
         <h3>
           <button type="button" aria-expanded={open} onClick={() => setClosed(open)}>
@@ -159,7 +154,7 @@ function PageSection({ page, rows, capacity, isFiltered, canDrop, onDrop, onSele
   );
 }
 
-type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "canDrop" | "onDrop"> & { row: PageRow; page: Page };
+type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage"> & { row: PageRow; page: Page };
 
 function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
   const { card, entry, quantity } = row;
@@ -255,9 +250,7 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
           {!isCustom(card) && (
             <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" onClick={() => onPickVersion(row)} />
           )}
-          <span {...dragSource(row, quantity)}>
-            <IconButton icon="move" label={`Move ${name} to another page`} tip="Move, or drag to a page" onClick={() => onMove(row, page)} />
-          </span>
+          <IconButton icon="move" label={`Move ${name} to another page`} tip="Move, or drag the card" onClick={() => onMove(row, page)} />
           <IconButton icon="remove" label={`Remove ${name} from page ${page.number}`} tip="Remove" onClick={() => onRemove(row)} />
         </div>
         <Menu

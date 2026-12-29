@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { changeDeck, countCopies, printedEntries, roomOnPage, type Deck } from "../src/core/deck";
+import { cardFor, changeDeck, countCopies, printedEntries, roomOnPage, type Deck } from "../src/core/deck";
+import { sidesOf } from "../src/core/cards";
 import { record, redo, startHistory, undo } from "../src/core/history";
 import { paginate } from "../src/core/pagination";
+import { placeCopies, type Spot } from "../src/core/place";
 import { backSlot, layOutSheet, LETTER_SHEET, sheetProblems } from "../src/core/sheet";
 import { testDeck } from "./helpers";
 
 const show = (deck: Deck, capacity = 8): string[] =>
   paginate(deck, capacity).map((p) => p.rows.map((r) => `${r.quantity}${r.card.key}`).join(" "));
+
+/** Adds up rows like "a 2 0", which a split can divide. */
+const copiesByCard = (rows: string[]): Record<string, number> => {
+  const sums: Record<string, number> = {};
+  for (const row of rows) {
+    const [card, copies, page] = row.split(" ");
+    sums[`${card} ${page}`] = (sums[`${card} ${page}`] ?? 0) + Number(copies);
+  }
+  return sums;
+};
 
 describe("pages", () => {
   it("fills pages in deck order and splits copies across a page edge", () => {
@@ -56,6 +68,47 @@ describe("deck changes", () => {
     expect(paginate(more, 8).map((p) => p.slots.length)).toEqual([8, 2]);
   });
 
+  describe("dropping a card in a spot", () => {
+    const letters = testDeck([..."abcdefghij"].map((key) => ({ key, quantity: 1 })));
+    const ids = letters.entries.map((e) => e.id);
+    const spots = (d: Deck): string[] => paginate(d, 8).map((p) => p.slots.map((r) => r.card.key).join(""));
+    const place = (d: Deck, from: number, toPage: number, spot: Spot): Deck =>
+      changeDeck(d, { type: "place-copies", entryId: d.entries[from]?.id ?? "", count: 1, toPage, spot }, 8);
+
+    it("reorders cards on one page, in both directions", () => {
+      expect(spots(place(letters, 0, 0, 3))).toEqual(["bcdaefgh", "ij"]);
+      expect(spots(place(letters, 6, 0, 1))).toEqual(["agbcdefh", "ij"]);
+    });
+
+    it("shifts the rest along in order when the page is full, and pins nothing", () => {
+      const moved = place(letters, 9, 0, 2);
+      expect(spots(moved)).toEqual(["abjcdefg", "hi"]);
+      expect(moved.entries.every((e) => e.pinnedPage === null)).toBe(true);
+      expect(spots(place(letters, 0, 1, 1))).toEqual(["bcdefghi", "ja"]);
+    });
+
+    it("lands beside a card in the list, or in the next free slot", () => {
+      expect(spots(place(letters, 0, 0, { beside: ids[4] ?? "", after: true }))).toEqual(["bcdeafgh", "ij"]);
+      expect(spots(place(letters, 9, 0, { beside: ids[4] ?? "", after: false }))).toEqual(["abcdjefg", "hi"]);
+      expect(spots(place(letters, 0, 1, 7))).toEqual(["bcdefghi", "ja"]);
+    });
+
+    it("keeps cards placed by hand on their page, and refuses a page full of them", () => {
+      const mixed = testDeck([{ key: "a", quantity: 9 }, { key: "p", quantity: 1, page: 0 }, { key: "z", quantity: 1 }]);
+      const moved = place(mixed, 2, 0, 0);
+      expect(spots(moved)).toEqual(["zaaaaaap", "aaa"]);
+      expect(moved.entries.find((e) => e.cardKey === "p")?.pinnedPage).toBe(0);
+      const full = testDeck([{ key: "a", quantity: 8, page: 0 }, { key: "b", quantity: 1 }]);
+      expect(placeCopies(full, { entryId: "b/e1", count: 1, toPage: 0, spot: 0 }, 8)).toBeNull();
+    });
+
+    it("splits a run of copies to land between them", () => {
+      const runs = testDeck([{ key: "a", quantity: 4 }, { key: "b", quantity: 1 }]);
+      expect(show(place(runs, 1, 0, 2))).toEqual(["2a 1b 2a"]);
+      expect(show(place(place(runs, 1, 0, 2), 1, 0, 4))).toEqual(["4a 1b"]);
+    });
+  });
+
   it("puts a card placed by hand back into the automatic order", () => {
     const placed = testDeck([{ key: "a", quantity: 1, page: 0 }]);
     const freed = changeDeck(placed, { type: "unpin", entryId: "a/e0" }, 8);
@@ -100,7 +153,7 @@ describe("deck changes", () => {
       if (!entry) break;
       const before = countCopies(current.entries);
       let expected = before;
-      const roll = random(4);
+      const roll = random(5);
       if (roll === 0) {
         const quantity = 1 + random(12);
         expected += quantity - entry.quantity;
@@ -108,6 +161,27 @@ describe("deck changes", () => {
       } else if (roll === 1) {
         current = changeDeck(current, { type: "unpin", entryId: entry.id }, 8);
       } else if (roll === 2) {
+        const pages = paginate(current, 8).filter((p) => p.sides === sidesOf(cardFor(current, entry)));
+        const page = pages[random(pages.length)];
+        const spot = random(8);
+        const count = 1 + random(entry.quantity);
+        const pins = (d: Deck): string[] =>
+          paginate(d, 8, { keepEmpty: true })
+            .flatMap((p) => p.rows.filter((r) => r.entry.pinnedPage !== null && r.entry.cardKey !== entry.cardKey))
+            .map((r) => `${r.card.key} ${r.quantity} ${r.entry.pinnedPage}`)
+            .sort();
+        const placing = { entryId: entry.id, count, toPage: page?.index ?? 0, spot };
+        const placed = placeCopies(current, placing, 8);
+        if (placed) {
+          const there = paginate(placed.deck, 8, { keepEmpty: true }).find(
+            (p) => p.sides === page?.sides && p.index === page.index,
+          );
+          const landed = there?.slots.slice(placed.slot, placed.slot + count).map((r) => r.card.key);
+          expect(landed).toEqual(Array.from({ length: count }, () => entry.cardKey));
+          expect(copiesByCard(pins(placed.deck))).toEqual(copiesByCard(pins(current)));
+        }
+        current = changeDeck(current, { type: "place-copies", ...placing }, 8);
+      } else if (roll === 3) {
         const other = current.entries[random(current.entries.length)] ?? entry;
         current = changeDeck(current, { type: "regroup", entryIds: [entry.id, other.id] }, 8);
       } else {

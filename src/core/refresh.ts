@@ -4,6 +4,7 @@ import {
   cardByKey,
   countCopies,
   freshId,
+  joinNeighbours,
   lastToKeep,
   setTotalCopies,
   tidy,
@@ -137,16 +138,4 @@ function swapCopies(deck: Deck, fromKey: string, toKey: string, count: number): 
     next = { ...next, entries: next.entries.flatMap((e) => (e.id === entry.id ? [...kept, ...swapped] : [e])) };
   }
   return sameSides ? next : appendCopies(next, toKey, count);
-}
-
-/** Joins entries that sit side by side with the same card on the same page. */
-function joinNeighbours(entries: readonly Entry[]): Entry[] {
-  const joined: Entry[] = [];
-  for (const entry of entries) {
-    const last = joined.at(-1);
-    if (last?.cardKey === entry.cardKey && last.pinnedPage === entry.pinnedPage) {
-      joined[joined.length - 1] = { ...last, quantity: last.quantity + entry.quantity };
-    } else joined.push(entry);
-  }
-  return joined;
 }
