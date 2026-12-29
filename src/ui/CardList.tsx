@@ -25,6 +25,8 @@ interface CardListProps {
   onSearch: () => void;
   onAddCustom: () => void;
   onTokens: () => void;
+  /** Shows the switches for cards that are not on the pages. Null when the deck has none. */
+  onHidden: (() => void) | null;
   onPickVersion: (row: PageRow) => void;
   /** Asks for the person's own picture of a card that has none. */
   onSupply: (row: PageRow) => void;
@@ -46,7 +48,7 @@ const matches = ({ card }: PageRow, filter: string): boolean => {
     .every((word) => text.includes(word));
 };
 
-export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onTokens, onSelecting, ...actions }: CardListProps) {
+export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onTokens, onHidden, onSelecting, ...actions }: CardListProps) {
   const id = useId();
   const [filter, setFilter] = useState("");
   const [onlyUnsettled, setOnlyUnsettled] = useState(false);
@@ -81,6 +83,7 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onTokens
             { label: "Search by Name", onSelect: onSearch },
             { label: "Custom Card", onSelect: onAddCustom },
             { label: "Token", onSelect: onTokens },
+            ...(onHidden ? [{ label: "Hidden Cards", onSelect: onHidden }] : []),
           ]}
         >
           <span aria-hidden="true">+ </span>Add Card
@@ -120,7 +123,7 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onTokens
   );
 }
 
-type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onSearch" | "onAddCustom" | "onTokens" | "onSelecting">;
+type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onSearch" | "onAddCustom" | "onTokens" | "onHidden" | "onSelecting">;
 
 interface PageSectionProps extends Actions {
   page: Page;

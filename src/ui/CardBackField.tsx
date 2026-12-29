@@ -25,7 +25,9 @@ export function CardBackField({ cardBack, onChange }: CardBackFieldProps) {
   return (
     <>
       <div className="field">
-        <label htmlFor={id}>Card back image (optional)</label>
+        <label htmlFor={id} className="visually-hidden">
+          Card back image (optional)
+        </label>
         <input
           ref={input}
           id={id}

@@ -9,27 +9,27 @@ interface DeckNameFieldProps {
 /** For decks that did not come from a link, whose names a refresh would bring back. */
 export function DeckNameField({ name, onRename, onDuplicate }: DeckNameFieldProps) {
   const id = useId();
+  const commit = (input: HTMLInputElement): void => {
+    const wanted = input.value.trim();
+    if (wanted && wanted !== name) onRename(wanted);
+    input.value = wanted || name;
+  };
   return (
-    <div className="field">
+    <form
+      className="field"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const input = event.currentTarget.querySelector("input");
+        if (input) commit(input);
+      }}
+    >
       <label htmlFor={id}>Deck name</label>
       <div className="name-field">
-        <input
-          key={name}
-          id={id}
-          type="text"
-          defaultValue={name}
-          autoComplete="off"
-          onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-          onBlur={({ target }) => {
-            const wanted = target.value.trim();
-            if (wanted && wanted !== name) onRename(wanted);
-            else target.value = name;
-          }}
-        />
+        <input id={id} type="text" defaultValue={name} autoComplete="off" onBlur={({ target }) => commit(target)} />
         <button type="button" onClick={onDuplicate}>
           Duplicate
         </button>
       </div>
-    </div>
+    </form>
   );
 }
