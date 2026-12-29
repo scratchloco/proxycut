@@ -1,4 +1,4 @@
-import { countCopies, printedEntries, type Deck } from "../core/deck";
+import { countCards, type Deck } from "../core/deck";
 import {
   FORMAT,
   mapOwnPictures,
@@ -127,7 +127,7 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
         (await tables.keys("decks")).map(async (id): Promise<DeckSummary> => {
           try {
             const { deck, updatedAt } = readSavedDeck(await tables.get("decks", id));
-            return { id, name: deck.name, copies: countCopies(printedEntries({ ...deck, id })), updatedAt, isList: deck.isList ?? false };
+            return { id, name: deck.name, copies: countCards({ ...deck, id }), updatedAt, isList: deck.isList ?? false };
           } catch (problem) {
             if (!(problem instanceof SavedDataError)) throw problem;
             return { id, name: "Deck that cannot be opened", copies: null, updatedAt: "", isList: false };

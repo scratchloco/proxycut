@@ -1,17 +1,22 @@
 import type { BleedStyle } from "./bleed";
 import {
+  ADDED,
+  blankCard,
   facesOf,
-  isCustom,
+  hasVersions,
+  isBlank,
   keepChoices,
   printingOf,
   sidesOf,
+  staysPut,
   type CardFace,
   type DeckCard,
+  type Faces,
   type Printing,
   type Sides,
 } from "./cards";
 import { paginate } from "./pagination";
-import { placeCopies, type Placing } from "./place";
+import { placeCopies, type Placing, type Spot } from "./place";
 import type { Printed } from "./printed";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
@@ -73,7 +78,8 @@ export function cardByKey(deck: Deck, key: string): DeckCard {
 export const cardFor = (deck: Deck, entry: Entry): DeckCard => cardByKey(deck, entry.cardKey);
 
 const isBasicLand = (deck: Deck, entry: Entry): boolean =>
-  printingOf(cardFor(deck, entry))?.isBasicLand ?? false;
+  // One that was added by name was asked for, so it always prints.
+  !entry.cardKey.startsWith(ADDED) && (printingOf(cardFor(deck, entry))?.isBasicLand ?? false);
 
 export function printedEntries(deck: Deck): readonly Entry[] {
   return deck.includeBasicLands ? deck.entries : deck.entries.filter((e) => !isBasicLand(deck, e));
@@ -81,6 +87,10 @@ export function printedEntries(deck: Deck): readonly Entry[] {
 
 export const countCopies = (entries: readonly Entry[]): number =>
   entries.reduce((sum, entry) => sum + entry.quantity, 0);
+
+/** Cards that print. A blank slot is not a card. */
+export const countCards = (deck: Deck): number =>
+  countCopies(printedEntries(deck).filter((e) => !isBlank(cardFor(deck, e))));
 
 export const countBasicLands = (deck: Deck): number =>
   countCopies(deck.entries.filter((e) => isBasicLand(deck, e)));
@@ -96,6 +106,12 @@ export type DeckAction =
   | { type: "clear-page"; rows: readonly { entryId: string; count: number }[] }
   | { type: "unpin"; entryId: string }
   | { type: "add-custom"; card: DeckCard; quantity: number }
+  /** Adds copies of a card that was looked up by name. */
+  | { type: "add-card"; card: DeckCard; quantity: number }
+  /** Leaves one slot of a page empty. The cards after it shift along. */
+  | { type: "add-blank"; sides: Sides; toPage: number; spot: Spot }
+  /** Prints the person's own picture for a card that has none. */
+  | { type: "use-pictures"; cardKey: string; faces: Faces }
   | { type: "remove-entries"; entryIds: readonly string[] }
   /** Puts cards on new pages that nothing else flows into. */
   | { type: "regroup"; entryIds: readonly string[] }
@@ -151,6 +167,20 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
       const { card, quantity } = action;
       const cards = { ...deck.cards, [card.key]: card };
       return tidy(placeCustom({ ...deck, cards }, card.key, quantity, capacity), capacity);
+    }
+    case "add-card": {
+      const { card, quantity } = action;
+      const here = countCopies(deck.entries.filter((e) => e.cardKey === card.key));
+      const cards = deck.cards[card.key] ? deck.cards : { ...deck.cards, [card.key]: card };
+      return tidy(addCopies({ ...deck, cards }, card.key, null, Math.min(quantity, MAX_COPIES - here)), capacity);
+    }
+    case "add-blank":
+      return tidy(addBlank(deck, action, capacity), capacity);
+    case "use-pictures": {
+      const card = cardByKey(deck, action.cardKey);
+      const pictured: DeckCard = { ...card, version: { status: "custom", faces: action.faces }, picked: true };
+      const next = { ...deck, cards: { ...deck.cards, [card.key]: pictured } };
+      return tidy(sidesOf(card) === sidesOf(pictured) ? next : placeAfresh(next, card.key), capacity);
     }
     case "remove-entries":
       return tidy({ ...deck, entries: deck.entries.filter((e) => !action.entryIds.includes(e.id)) }, capacity);
@@ -230,7 +260,7 @@ function setQuantity(deck: Deck, entryId: string, wanted: number, capacity: numb
   const room = roomOnPage(deck, sidesOf(cardFor(deck, entry)), entry.pinnedPage, capacity);
   const pinned = Math.min(quantity, entry.quantity + room);
   const next = withQuantity(deck, entryId, pinned);
-  return isCustom(cardFor(deck, entry))
+  return staysPut(cardFor(deck, entry))
     ? placeCustom(next, entry.cardKey, quantity - pinned, capacity)
     : addCopies(next, entry.cardKey, null, quantity - pinned);
 }
@@ -251,6 +281,13 @@ function placeCustom(deck: Deck, cardKey: string, count: number, capacity: numbe
     left -= adding;
   }
   return next;
+}
+
+function addBlank(deck: Deck, { sides, toPage, spot }: { sides: Sides; toPage: number; spot: Spot }, capacity: number): Deck {
+  const card = blankCard(sides);
+  const entry: Entry = { id: freshId(deck, card.key), cardKey: card.key, quantity: 1, pinnedPage: null };
+  const added = { ...deck, cards: { ...deck.cards, [card.key]: card }, entries: [...deck.entries, entry] };
+  return placeCopies(added, { entryId: entry.id, count: 1, toPage, spot }, capacity)?.deck ?? deck;
 }
 
 /** Adds copies beside the card's others, joining an entry for the same page if there is one. */
@@ -288,7 +325,7 @@ function setCheckCard(deck: Deck, cardKey: string, on: boolean, capacity: number
   if (facesOf(card)?.length !== 2 || (card.asCheckCard ?? false) === on) return deck;
   const next = { ...deck, cards: { ...deck.cards, [cardKey]: { ...card, asCheckCard: on } } };
   const copies = countCopies(deck.entries.filter((e) => e.cardKey === cardKey));
-  if (isCustom(card)) {
+  if (staysPut(card)) {
     const others = next.entries.filter((e) => e.cardKey !== cardKey);
     return placeCustom({ ...next, entries: others }, cardKey, copies, capacity);
   }
@@ -311,7 +348,7 @@ function placeAfresh(deck: Deck, cardKey: string): Deck {
 /** The card keeps its key, so a refresh still knows which card on Archidekt it stands for. */
 function pickVersion(deck: Deck, cardKey: string, printing: Printing): Deck {
   const card = cardByKey(deck, cardKey);
-  if (isCustom(card)) return deck;
+  if (!hasVersions(card)) return deck;
   const version = { status: "exact", printing } as const;
   const picked = keepChoices(card, { key: cardKey, request: card.request, version, picked: true });
   const next = { ...deck, cards: { ...deck.cards, [cardKey]: picked } };
@@ -397,15 +434,19 @@ export function joinNeighbours(entries: readonly Entry[]): Entry[] {
   return joined;
 }
 
-/** Closes up pages that a change left empty, so page numbers never skip. */
+/** Closes up pages that a change left with no cards, so page numbers never skip. */
 export function tidy(deck: Deck, capacity: number): Deck {
   const newIndex = new Map<string, number>();
+  const blanks = new Set<string>();
   for (const page of paginate(deck, capacity, { keepEmpty: true })) {
-    if (page.rows.length === 0) continue;
+    if (page.rows.every((row) => isBlank(row.card))) {
+      for (const row of page.rows) blanks.add(row.entry.id);
+      continue;
+    }
     const used = [...newIndex.keys()].filter((k) => k.startsWith(page.sides)).length;
     newIndex.set(`${page.sides}:${page.index}`, used);
   }
-  const entries = deck.entries.map((entry) => {
+  const entries = deck.entries.filter((e) => !blanks.has(e.id)).map((entry) => {
     if (entry.pinnedPage === null) return entry;
     const pinnedPage = newIndex.get(`${sidesOf(cardFor(deck, entry))}:${entry.pinnedPage}`) ?? null;
     return pinnedPage === entry.pinnedPage ? entry : { ...entry, pinnedPage };

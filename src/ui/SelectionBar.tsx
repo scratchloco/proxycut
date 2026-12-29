@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { BleedStyle } from "../core/bleed";
-import { facesOf, isCustom, type DeckCard } from "../core/cards";
+import { facesOf, hasVersions, isBlank, type DeckCard } from "../core/cards";
 import { countCopies, type Entry } from "../core/deck";
 import { plural } from "../import/request";
 
@@ -17,6 +17,8 @@ interface SelectionBarProps {
   onCheckCards: (on: boolean) => void;
   /** Null lets the app decide. */
   onBleedStyle: (style: BleedStyle | null) => void;
+  /** Null when the card's page has no room for one. */
+  onAddBlank: (() => void) | null;
   onCorrect: () => void;
   onSaveList: () => void;
   onRemove: () => void;
@@ -36,6 +38,7 @@ export function SelectionBar({
   onPickVersion,
   onCheckCards,
   onBleedStyle,
+  onAddBlank,
   onCorrect,
   onSaveList,
   onRemove,
@@ -87,9 +90,19 @@ export function SelectionBar({
           <button type="button" onClick={onSaveList}>
             Save as print list
           </button>
-          {only && others.length === 0 && !isCustom(only) && (
+          {only && others.length === 0 && hasVersions(only) && (
             <button type="button" onClick={() => onPickVersion(only)}>
               Change art
+            </button>
+          )}
+          {entries.length === 1 && (
+            <button
+              type="button"
+              aria-disabled={!onAddBlank}
+              title={onAddBlank ? undefined : "This page is full of cards that were placed by hand"}
+              onClick={() => onAddBlank?.()}
+            >
+              Leave a blank slot before it
             </button>
           )}
           {doubleFaced.length > 0 && (
@@ -97,7 +110,7 @@ export function SelectionBar({
               {allCheckCards ? "Print two-sided" : "Print both faces on one side"}
             </button>
           )}
-          <label className="field-inline">
+          {!cards.every(isBlank) && <label className="field-inline">
             Bleed
             <select
               value={styles.size === 1 ? style : "mixed"}
@@ -112,7 +125,7 @@ export function SelectionBar({
               <option value="extend">Extend border</option>
               <option value="mirror">Mirror art</option>
             </select>
-          </label>
+          </label>}
         </div>
       )}
     </section>

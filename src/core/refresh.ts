@@ -1,4 +1,4 @@
-import { keepChoices, printingOf, sidesOf, type DeckCard } from "./cards";
+import { isCustom, keepChoices, printingOf, sidesOf, type DeckCard } from "./cards";
 import {
   appendCopies,
   cardByKey,
@@ -53,7 +53,7 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
     if (here(key) === copies && (previousKey === undefined || counted === 0)) continue;
     const had = previousKey === undefined ? 0 : (before[previousKey] ?? 0);
     const previous = previousKey === undefined ? null : cardByKey(deck, previousKey);
-    const pickedHere = previous?.picked === true && printingOf(previous)?.scryfallId !== printingOf(card)?.scryfallId;
+    const pickedHere = previous?.picked === true && (isCustom(previous) || printingOf(previous)?.scryfallId !== printingOf(card)?.scryfallId);
     changes.push({
       id: key,
       kind: previousKey === undefined ? "added" : "version",
@@ -79,6 +79,12 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
 export const onlyMoves = (changes: readonly DeckChange[], copies: number): boolean =>
   changes.every((c) => !c.changedHere && c.kind !== "version" && Math.sign(c.after - c.before) === Math.sign(copies)) &&
   changes.reduce((sum, c) => sum + c.after - c.before, 0) === copies;
+
+/** Whether a card that had no art here has some now, which is not a change on Archidekt. */
+export const hasNewArt = (deck: Deck, latest: Deck): boolean =>
+  Object.values(latest.cards).some(
+    ({ key, version }) => version.status !== "missing" && deck.cards[key]?.version.status === "missing",
+  );
 
 /**
  * Applies the chosen changes and remembers the rest as seen, so they are not offered again. New art
@@ -117,7 +123,9 @@ export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChan
 /** A card that is still in the deck keeps the version picked for it here. */
 function refreshed(here: DeckCard | undefined, latest: DeckCard): DeckCard {
   const card = keepChoices(here, latest);
-  return here?.picked ? { ...card, version: here.version, picked: true } : card;
+  if (here?.picked) return { ...card, version: here.version, picked: true };
+  // Art that loaded before is still good if it did not load this time.
+  return here && latest.version.status === "missing" ? { ...card, version: here.version } : card;
 }
 
 const copiesOf = (deck: Deck, cardKey: string): number => countCopies(deck.entries.filter((e) => e.cardKey === cardKey));

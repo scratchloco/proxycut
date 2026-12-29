@@ -136,6 +136,31 @@ export async function moreChoices(url: string, signal?: AbortSignal): Promise<Ch
   return { found, next };
 }
 
+/** Search results are long lists of big pictures, and the right card is nearly always near the top. */
+const MOST_FOUND = 40;
+
+/** Cards whose names have every word of the search, the best known ones first. */
+export async function findByName(search: string, signal?: AbortSignal): Promise<{ found: Printing[]; more: boolean }> {
+  const words = search.match(/[\p{L}\p{N}'’,.-]*[\p{L}\p{N}][\p{L}\p{N}'’,.-]*/gu) ?? [];
+  if (words.length === 0) return { found: [], more: false };
+  const q = words.map((word) => `name:"${word}"`).join(" ");
+  const params = new URLSearchParams({ q, unique: "cards", order: "edhrec" });
+  const { data, next } = await readList(await ask(`${API}cards/search?${params}`, signal));
+  if (data.length === 0) {
+    // Scryfall can still recognize a name with a typo.
+    await wait(PAUSE_MS);
+    signal?.throwIfAborted();
+    const response = await ask(`${API}cards/named?${new URLSearchParams({ fuzzy: words.join(" ") })}`, signal);
+    const printing = response.ok ? printingFrom((await response.json()) as ScryfallCard) : null;
+    return { found: printing ? [printing] : [], more: false };
+  }
+  const wanted = plain(search);
+  const rank = ({ name }: ScryfallCard): number =>
+    sameName(search, { name }) ? 0 : plain(name).startsWith(wanted) ? 1 : 2;
+  const found = data.sort((a, b) => rank(a) - rank(b)).flatMap((card) => printingFrom(card) ?? []);
+  return { found: found.slice(0, MOST_FOUND), more: next !== null || found.length > MOST_FOUND };
+}
+
 export interface FoundToken {
   card: DeckCard;
   /** Names of the cards in the deck that make it. */
@@ -230,7 +255,7 @@ const plain = (name: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, "")
     .toLowerCase();
 
-const sameName = (wanted: string, card: ScryfallCard): boolean =>
+const sameName = (wanted: string, card: Pick<ScryfallCard, "name">): boolean =>
   plain(wanted) === plain(card.name) || plain(frontName(wanted)) === plain(frontName(card.name));
 
 function withArt(card: ScryfallCard, status: "exact" | "unconfirmed"): CardVersion {

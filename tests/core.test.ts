@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFor, changeDeck, countCopies, printedEntries, roomOnPage, type Deck } from "../src/core/deck";
+import { cardFor, changeDeck, countCards, countCopies, printedEntries, roomOnPage, type Deck } from "../src/core/deck";
 import { sidesOf } from "../src/core/cards";
 import { record, redo, startHistory, undo } from "../src/core/history";
 import { paginate } from "../src/core/pagination";
@@ -120,6 +120,26 @@ describe("deck changes", () => {
     expect(countCopies(printedEntries(lands))).toBe(1);
     const all = changeDeck(lands, { type: "include-basic-lands", include: true }, 8);
     expect(countCopies(printedEntries(all))).toBe(10);
+  });
+
+  it("leaves a slot blank on a page, and shifts the cards after it along", () => {
+    const blank = (toPage: number, spot: Spot) => ({ type: "add-blank", sides: "one-sided", toPage, spot }) as const;
+    expect(show(changeDeck(deck, blank(0, 7), 8))).toEqual(["7a 1blank/one-sided", "1a 2b"]);
+    const before = changeDeck(deck, blank(1, { beside: "b/e1", after: false }), 8);
+    expect(show(before)).toEqual(["8a", "1blank/one-sided 2b"]);
+    expect([countCards(before), countCopies(before.entries)]).toEqual([10, 11]);
+    // Nothing is left on that page to print, so the blank slot goes too.
+    expect(show(changeDeck(before, { type: "remove-copies", entryId: "b/e1", count: 2 }, 8))).toEqual(["8a"]);
+    const full = testDeck([{ key: "a", quantity: 8, page: 0 }]);
+    expect(changeDeck(full, blank(0, 0), 8)).toEqual(full);
+  });
+
+  it("adds a card by name again to the copies already added", () => {
+    const card = testDeck([{ key: "added/x", quantity: 1, basic: true }]).cards["added/x"];
+    if (!card) throw new Error("No card");
+    const once = changeDeck(deck, { type: "add-card", card, quantity: 2 }, 8);
+    // Basic lands are left out here, but this one was asked for.
+    expect(show(changeDeck(once, { type: "add-card", card, quantity: 1 }, 8))).toEqual(["8a", "2b 3added/x"]);
   });
 
   it("regroups cards onto sheets of their own that nothing else fills", () => {

@@ -552,7 +552,7 @@ input[type="checkbox"] {
 
 .paper textarea,
 .paper input,
-.picker input:is([type="text"], [type="number"]) {
+.picker input:is([type="text"], [type="search"], [type="number"]) {
   min-height: 36px;
   padding: 4px 10px;
   border: 1px solid var(--control-line);
@@ -758,6 +758,10 @@ input[type="checkbox"] {
 
 .print-choice input {
   accent-color: var(--accent-core);
+}
+
+.picker form > .copies {
+  width: 96px;
 }
 
 .picker .tokens {
@@ -1119,6 +1123,11 @@ label.thumbnail input {
   border: 0;
   border-radius: 3px;
   background: var(--line);
+}
+
+.thumbnail:has([data-blank="true"]) {
+  border: 1px dashed var(--control-line);
+  background: none;
 }
 
 .thumbnail img {

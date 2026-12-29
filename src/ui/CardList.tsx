@@ -1,5 +1,5 @@
 import { useId, useState, type Ref } from "react";
-import { cardName, facesOf, isBlurry, isCustom, printingOf } from "../core/cards";
+import { cardName, facesOf, hasVersions, isBlank, isBlurry, isCustom, printingOf, staysPut } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
 import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
@@ -22,11 +22,17 @@ interface CardListProps {
   onRemove: (row: PageRow) => void;
   onMove: (row: PageRow, page: Page) => void;
   onConfirm: (row: PageRow) => void;
+  onSearch: () => void;
   onAddCustom: () => void;
   onTokens: () => void;
   onPickVersion: (row: PageRow) => void;
+  /** Asks for the person's own picture of a card that has none. */
+  onSupply: (row: PageRow) => void;
   onSelectPage: (page: Page) => void;
   onClearPage: (page: Page) => void;
+  /** Cards placed by hand never leave their page, so a page can be too full. */
+  canAddBlank: (page: Page) => boolean;
+  onAddBlank: (page: Page) => void;
   stateOf: StateOf;
   onCompare: (row: PageRow) => void;
 }
@@ -40,7 +46,7 @@ const matches = ({ card }: PageRow, filter: string): boolean => {
     .every((word) => text.includes(word));
 };
 
-export function CardList({ ref, pages, capacity, onAddCustom, onTokens, onSelecting, ...actions }: CardListProps) {
+export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onTokens, onSelecting, ...actions }: CardListProps) {
   const id = useId();
   const [filter, setFilter] = useState("");
   const [onlyUnsettled, setOnlyUnsettled] = useState(false);
@@ -72,6 +78,7 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, onSelect
         <Menu
           label="Add Card"
           items={[
+            { label: "Search by Name", onSelect: onSearch },
             { label: "Custom Card", onSelect: onAddCustom },
             { label: "Token", onSelect: onTokens },
           ]}
@@ -113,7 +120,7 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, onSelect
   );
 }
 
-type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom" | "onTokens" | "onSelecting">;
+type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onSearch" | "onAddCustom" | "onTokens" | "onSelecting">;
 
 interface PageSectionProps extends Actions {
   page: Page;
@@ -123,7 +130,7 @@ interface PageSectionProps extends Actions {
   isFiltered: boolean;
 }
 
-function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPage, ...actions }: PageSectionProps) {
+function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPage, canAddBlank, onAddBlank, ...actions }: PageSectionProps) {
   const [closed, setClosed] = useState(false);
   const open = isFiltered || !closed;
   const settled = page.slots.filter(({ card }) => facesOf(card) && isCardSettled(card, actions.stateOf)).length;
@@ -150,6 +157,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
           className="more"
           items={[
             ...(actions.selecting ? [{ label: "Select page", onSelect: () => onSelectPage(page) }] : []),
+            { label: "Add a blank slot", disabled: !canAddBlank(page), onSelect: () => onAddBlank(page) },
             { label: "Clear page", onSelect: () => onClearPage(page) },
           ]}
         >
@@ -169,21 +177,21 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
   );
 }
 
-type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage"> & {
+type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "canAddBlank" | "onAddBlank"> & {
   row: PageRow;
   page: Page;
   /** Empty slots on the page. */
   free: number;
 };
 
-function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
+function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, onCompare }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
   const isSelected = selected.has(entry.id);
   const checkbox = `select-${page.number}-${entry.id}`;
   const art = facesOf(card)?.[0].previewUrl;
-  const thumbnail = art ? <img src={art} alt="" width={24} height={34} loading="lazy" /> : <span className="no-art" />;
+  const thumbnail = art ? <img src={art} alt="" width={24} height={34} loading="lazy" /> : <span className="no-art" data-blank={isBlank(card)} />;
   const status = mainStatus(cardStatuses(card, stateOf));
   return (
     <li
@@ -199,7 +207,7 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
           {thumbnail}
           <input type="checkbox" id={checkbox} checked={isSelected} onChange={() => onToggle(row, page)} />
         </label>
-      ) : isCustom(card) ? (
+      ) : !hasVersions(card) ? (
         <span className="thumbnail">{thumbnail}</span>
       ) : (
         // The same action has a named button beside it, so the keyboard and screen readers skip this one.
@@ -243,7 +251,7 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
             </button>
           )}
           {isBlurry(card) && <span className="tag blurry">Blurry scan</span>}
-          {entry.pinnedPage !== null && !page.ownSheet && !isCustom(card) && <span className="tag">Placed by hand</span>}
+          {entry.pinnedPage !== null && !page.ownSheet && !staysPut(card) && <span className="tag">Placed by hand</span>}
           {card.asCheckCard && <span className="tag">Check card</span>}
           {card.bleedStyle && (
             <span className="tag">{card.bleedStyle === "extend" ? "Border extended" : "Art mirrored"}</span>
@@ -256,9 +264,17 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
         </p>
         {card.version.status === "missing" && (
           <p className="needs-version">
-            Needs a version. {card.version.reason}{" "}
-            <button type="button" className="link" aria-label={`Choose a version of ${name}`} onClick={() => onPickVersion(row)}>
-              Choose a version
+            {hasVersions(card) ? "Needs a version." : "Needs a picture."} {card.version.reason}{" "}
+            {hasVersions(card) && (
+              <>
+                <button type="button" className="link" aria-label={`Choose a version of ${name}`} onClick={() => onPickVersion(row)}>
+                  Choose a version
+                </button>{" "}
+                or{" "}
+              </>
+            )}
+            <button type="button" className="link" aria-label={`Add your own picture of ${name}`} onClick={() => onSupply(row)}>
+              {hasVersions(card) ? "add your own picture" : "Add your own picture"}
             </button>
           </p>
         )}
@@ -274,7 +290,7 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
       <div className="row-cluster">
         {/* Kept in reach of the keyboard and screen readers while they are out of sight. */}
         <div className="card-row-actions">
-          {!isCustom(card) && (
+          {hasVersions(card) && (
             <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" onClick={() => onPickVersion(row)} />
           )}
           <IconButton icon="move" label={`Move ${name} to another page`} tip="Move, or drag the card" onClick={() => onMove(row, page)} />

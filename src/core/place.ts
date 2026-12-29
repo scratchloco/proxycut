@@ -1,4 +1,4 @@
-import { isCustom, sidesOf } from "./cards";
+import { staysPut, sidesOf } from "./cards";
 import { cardFor, freshId, joinNeighbours, roomOnPage, type Deck, type Entry } from "./deck";
 import { paginate, type Page } from "./pagination";
 
@@ -79,7 +79,7 @@ export function placeCopies(deck: Deck, { entryId, count, toPage, spot }: Placin
     return there.length === count && there.every((row) => row.entry.id === pinned.id);
   };
 
-  const flows = entry.pinnedPage === null && !isCustom(cardFor(deck, entry));
+  const flows = entry.pinnedPage === null && !staysPut(cardFor(deck, entry));
   const flowing: Entry = { ...pinned, pinnedPage: null };
   const found = [
     ...(flows ? [insert(flowing, slot, false), insert(flowing, slot, true)] : []),

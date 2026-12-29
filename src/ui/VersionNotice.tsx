@@ -1,3 +1,4 @@
+import { hasVersions } from "../core/cards";
 import { cardFor, printedEntries, type Deck } from "../core/deck";
 import { plural } from "../import/request";
 
@@ -11,7 +12,7 @@ export function VersionNotice({ deck, onConfirm }: { deck: Deck; onConfirm: (car
     <div className="notice">
       {missing.length > 0 && (
         <p>
-          {plural(missing.length, "card needs", "cards need")} a version. Their slots stay empty.
+          {plural(missing.length, "card needs", "cards need")} {missing.some(hasVersions) ? "a version" : "a picture"}. Their slots stay empty.
         </p>
       )}
       {unconfirmed.length > 0 && (

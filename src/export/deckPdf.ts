@@ -1,5 +1,6 @@
 import type { PDFImage } from "pdf-lib";
 import type { Deck } from "../core/deck";
+import { isBlank } from "../core/cards";
 import { cutMarks } from "../core/cutMarks";
 import { artKey, placeCards, sheetLabel, type PrintFile, type Side } from "../core/printPlan";
 import { layOutSheet, type SheetSettings } from "../core/sheet";
@@ -36,7 +37,7 @@ export async function deckPdf({ deck, file, pageCount, settings, art }: DeckPdfO
           drawCard(sheet, layout, card.slot, image, prepared.bleed);
         }
         const isFront = side === "front";
-        const forHand = isFront && settings.cutMarks ? cutMarks(layout, cards.map((c) => c.slot), settings) : null;
+        const forHand = isFront && settings.cutMarks ? cutMarks(layout, cards.filter((c) => !isBlank(c.row.card)).map((c) => c.slot), settings) : null;
         drawInk(sheet, font, layout, {
           rects: [...(isFront && settings.cameoMarks ? layout.marks : []), ...(forHand?.black ?? [])],
           whiteRects: forHand?.white ?? [],

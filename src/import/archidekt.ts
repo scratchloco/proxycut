@@ -1,5 +1,6 @@
+import { MADE_ON_ARCHIDEKT } from "../core/cards";
 import { ImportError } from "./errors";
-import { plural, type RequestedCard, type RequestedDeck } from "./request";
+import { plural, type RequestedCard, type RequestedCustom, type RequestedDeck } from "./request";
 
 const DECK_LINK = /^(?:https?:\/\/)?(?:www\.)?archidekt\.com\/(?:api\/)?decks\/(\d{1,12})(?:[/?#]\S*)?$/i;
 
@@ -39,23 +40,30 @@ export function readArchidektDeck(data: unknown, include: readonly string[] = []
     inDeck.set(text(category["name"]), category["includedInDeck"] !== false);
   }
 
-  const cards: RequestedCard[] = [];
   const leftOut = new Map<string, number>();
-  for (const item of list(deck["cards"])) {
+  /** The card in a row and its copies, or null if it does not count in the deck. */
+  const readRow = (item: unknown): { card: Record<string, unknown>; quantity: number } | null => {
     const row = record(item);
-    if (row["deletedAt"]) continue;
+    if (row["deletedAt"]) return null;
     const quantity = row["quantity"];
     if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 0) throw unreadable();
-    if (quantity === 0) continue;
+    if (quantity === 0) return null;
     // A card belongs to its first category. The others are only labels.
     const category = list(row["categories"] ?? [])[0];
     if (typeof category === "string" && inDeck.get(category) === false) {
       leftOut.set(category, (leftOut.get(category) ?? 0) + quantity);
-      if (!include.includes(category)) continue;
+      if (!include.includes(category)) return null;
     }
-    const card = record(row["card"]);
+    return { card: record(row["card"]), quantity };
+  };
+
+  const cards: RequestedCard[] = [];
+  for (const item of list(deck["cards"])) {
+    const row = readRow(item);
+    if (!row) continue;
+    const { card } = row;
     cards.push({
-      quantity,
+      quantity: row.quantity,
       request: {
         name: text(record(card["oracleCard"])["name"]),
         scryfallId: text(card["uid"]),
@@ -66,16 +74,41 @@ export function readArchidektDeck(data: unknown, include: readonly string[] = []
   }
 
   const notes: string[] = [];
-  const custom = list(deck["customCards"] ?? []).length;
-  if (custom > 0) {
-    notes.push(`${plural(custom, "custom card")} left out. Archidekt custom art cannot be loaded yet.`);
+  const custom: RequestedCustom[] = [];
+  let backless = 0;
+  for (const item of list(deck["customCards"] ?? [])) {
+    const row = readRow(item);
+    if (!row) continue;
+    const { card } = row;
+    const [front, back] = [picturePath(card["frontImageUrl"]), picturePath(card["backImageUrl"])];
+    const hasBack = card["hasBack"] === true;
+    if (hasBack && front && !back) backless += 1;
+    const names = [text(card["frontName"]), ...(hasBack && typeof card["backName"] === "string" ? [card["backName"]] : [])];
+    custom.push({
+      key: [`${MADE_ON_ARCHIDEKT}${String(card["id"])}`, front, hasBack && back].filter(Boolean).join(" "),
+      name: names.join(" // "),
+      quantity: row.quantity,
+      pictures: front ? { front, back: hasBack ? back : null } : null,
+    });
+  }
+  if (backless > 0) {
+    notes.push(`${plural(backless, "custom card has", "custom cards have")} a back with no picture on Archidekt, so only the front prints.`);
   }
   return {
     name: text(deck["name"]) || "Untitled deck",
     cards,
+    custom,
     leftOut: [...leftOut].map(([name, count]) => ({ name, count, included: include.includes(name) })),
     notes,
   };
+}
+
+const PICTURE = /^https:\/\/storage\.googleapis\.com\/topdekt-user\/images\/uploads\/([0-9a-f]{2}\/[0-9a-f-]{36}\.(?:png|jpe?g|webp))$/;
+
+/** Archidekt does not let other pages read its pictures, so the helper passes them on. */
+function picturePath(url: unknown): string | null {
+  const match = typeof url === "string" ? PICTURE.exec(url) : null;
+  return match ? `/api/archidekt/pictures/${match[1]}` : null;
 }
 
 const unreadable = (): ImportError =>
