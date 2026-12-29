@@ -1,9 +1,10 @@
 :root {
   color-scheme: light dark;
   /*
-   * One orange, with red only for errors and deleting. Dark mode is orange on pure black, and its
-   * weaker shades are the same orange (#ff9f0a) at 75, 60, 35 and 16% strength over black. That orange
-   * is too faint to read on white (2.06:1), so light mode writes and draws in deeper ones.
+   * One orange, with red only for errors, deleting and art that is not upscaled, and green only for
+   * art that is. Dark mode is orange on pure black, and its weaker shades are the same orange
+   * (#ff9f0a) at 75, 60, 35 and 16% strength over black. That orange is too faint to read on white
+   * (2.06:1), so light mode writes and draws in deeper ones.
    */
   --surface: light-dark(#ffffff, #000000);
   --canvas: light-dark(#ffffff, #000000);
@@ -49,6 +50,7 @@
   /* At least 3:1 on both white paper and black card borders. */
   --paper-select: #d17a00;
   --paper-danger: #c4261d;
+  --paper-good: #15803d;
   /* Rounded like the card in the logo. Menus and dialogs curve more, so what is inside them fits. */
   --radius-control: 12px;
   --radius-panel: 18px;
@@ -2158,17 +2160,22 @@ button.upscale-status {
   stroke-linejoin: round;
 }
 
-/* A thinner line leaves room inside the eye. */
-.upscale-mark:is([data-status="none"], [data-status="upscaled"], [data-status="sharp"]) path {
-  stroke-width: 2;
+/* The eyes have no disk behind them. Their white keeps them readable on any art. */
+.upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) {
+  --eye: var(--paper-good);
+}
+
+.upscale-mark[data-status="none"] {
+  --eye: var(--paper-danger);
+}
+
+.upscale-mark:has(.pupil) path {
+  fill: var(--paper);
+  stroke: var(--eye);
 }
 
 .upscale-mark .pupil {
-  fill: var(--paper);
-}
-
-.upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) > circle {
-  fill: var(--paper-accent);
+  fill: var(--eye);
 }
 
 .upscale-mark[data-status="working"] > circle {

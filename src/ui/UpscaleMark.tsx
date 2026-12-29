@@ -12,7 +12,7 @@ export const STATUS_WORDS: Record<UpscaleStatus, string> = {
   failed: "Upscaling failed",
 };
 
-const EYE = "M4 12C6 8.3 8.8 6.6 12 6.6S18 8.3 20 12C18 15.7 15.2 17.4 12 17.4S6 15.7 4 12z";
+const EYE = "M2 12C4.6 7.2 8 5 12 5S19.4 7.2 22 12C19.4 16.8 16 19 12 19S4.6 16.8 2 12z";
 
 /** Each status has its own shape, so nobody has to tell the colors apart. The eye of `none` is blurry. */
 const SHAPES: Record<UpscaleStatus, string> = {
@@ -48,6 +48,7 @@ interface UpscaleMarkProps {
 export function UpscaleMark({ status, place }: UpscaleMarkProps) {
   const blur = useId();
   const isBlurry = status === "none";
+  const isEye = SHAPES[status] === EYE;
   return (
     <svg className="upscale-mark" data-status={status} viewBox="0 0 24 24" aria-hidden="true" {...place}>
       {isBlurry && (
@@ -55,10 +56,10 @@ export function UpscaleMark({ status, place }: UpscaleMarkProps) {
           <feGaussianBlur stdDeviation="0.75" />
         </filter>
       )}
-      <circle cx="12" cy="12" r="11" />
+      {!isEye && <circle cx="12" cy="12" r="11" />}
       <g filter={isBlurry ? `url(#${blur})` : undefined}>
         <path d={SHAPES[status]} />
-        {SHAPES[status] === EYE && <circle className="pupil" cx="12" cy="12" r="2.8" />}
+        {isEye && <circle className="pupil" cx="12" cy="12" r="3.4" />}
       </g>
     </svg>
   );
