@@ -1,0 +1,167 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { customCard } from "../src/core/customCard";
+import { changeDeck, type Deck } from "../src/core/deck";
+import { ownFaces, readSavedDeck } from "../src/core/savedDeck";
+import { cardsPerPage, LETTER_SHEET } from "../src/core/sheet";
+import { createLibrary } from "../src/storage/library";
+import { keepPicture } from "../src/storage/pictures";
+import type { Tables } from "../src/storage/tables";
+import { fromArchidekt, memoryTables, testDeck } from "./helpers";
+
+const CAPACITY = cardsPerPage(LETTER_SHEET);
+const bytes = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer as ArrayBuffer;
+
+let tables: Tables;
+beforeEach(() => {
+  tables = memoryTables();
+  let made = 0;
+  URL.createObjectURL = () => `blob:test/${(made += 1)}-${Math.random()}`;
+});
+
+/** A deck that uses every choice a person can make. */
+async function richDeck(): Promise<Deck> {
+  const front = { url: await keepPicture(bytes(`front ${Math.random()}`), "image/png"), width: 1, height: 1 };
+  const back = { url: await keepPicture(bytes("back"), "image/jpeg"), width: 1, height: 1 };
+  const steps: Parameters<typeof changeDeck>[1][] = [
+    { type: "add-custom", card: customCard("dragon", "My Dragon", front, back, 3), quantity: 2 },
+    { type: "check-cards", cardKeys: ["b"], on: true },
+    { type: "bleed-style", cardKeys: ["a"], style: "mirror" },
+    { type: "regroup", entryIds: ["a/e0"] },
+    { type: "card-back", face: { name: "back", previewUrl: back.url, printUrl: back.url, bleed: 0 } },
+    { type: "include-basic-lands", include: true },
+  ];
+  const deck = fromArchidekt(testDeck([{ key: "a", quantity: 12 }, { key: "b", quantity: 2, twoSided: true }]));
+  return steps.reduce((next, step) => changeDeck(next, step, CAPACITY), deck);
+}
+
+describe("saved decks", () => {
+  it("come back exactly as they were, with the person's own pictures", async () => {
+    const deck = await richDeck();
+    const { id } = await createLibrary(tables).save(deck);
+    const { deck: opened, lostPictures } = await createLibrary(tables).open(id);
+    expect(opened).toEqual(deck);
+    expect(lostPictures).toBe(0);
+    // Nothing that only works in one tab may be written down.
+    expect(JSON.stringify(await tables.all("decks"))).not.toContain("blob:");
+  });
+
+  it("keep both versions when two tabs change the same deck", async () => {
+    const first = createLibrary(tables);
+    const second = createLibrary(tables);
+    const { id } = await first.save(testDeck([{ key: "a", quantity: 1 }]));
+    const { deck } = await second.open(id);
+    await second.save({ ...deck, name: "From the second tab" });
+    const mine = (await first.open(id)).deck;
+    await second.save({ ...deck, name: "Second again" });
+    const split = await first.save({ ...mine, name: "From the first tab" });
+    expect(split.separateCopy).toBe(true);
+    expect((await first.recent()).map((d) => d.name).sort()).toEqual(["From the first tab", "Second again"]);
+    // Later saves go to the copy, and opening the other version does not mix them up.
+    await first.save({ ...mine, name: "First, later" });
+    const other = (await first.open(id)).deck;
+    expect(other.id).not.toBe(mine.id);
+    await first.save({ ...other, name: "Second, later" });
+    expect((await first.recent()).map((d) => d.name).sort()).toEqual(["First, later", "Second, later"]);
+  });
+
+  it("do not save again when nothing changed", async () => {
+    const library = createLibrary(tables);
+    const { id } = await library.save(testDeck([{ key: "a", quantity: 1 }]));
+    const { deck } = await library.open(id);
+    await library.save(deck);
+    expect(await tables.get("decks", id)).toMatchObject({ revision: 1 });
+  });
+
+  it("drop pictures only once no deck uses them", async () => {
+    const library = createLibrary(tables);
+    const { id } = await library.save(await richDeck());
+    await library.tidy();
+    expect(await tables.keys("pictures")).toHaveLength(2);
+    await library.remove(id);
+    await library.tidy();
+    expect(await tables.keys("pictures")).toEqual([]);
+  });
+
+  it("open without a lost picture, and say how many are gone", async () => {
+    const deck = await richDeck();
+    const { id } = await createLibrary(tables).save(deck);
+    const saved = readSavedDeck(await tables.get("decks", id));
+    const missing = `picture:${"0".repeat(64)}`;
+    const cardBack = saved.deck.cardBack && { ...saved.deck.cardBack, previewUrl: missing, printUrl: missing };
+    await tables.put("decks", id, { ...saved, deck: { ...saved.deck, cardBack } });
+    const library = createLibrary(tables);
+    const opened = await library.open(id);
+    expect(opened.lostPictures).toBe(1);
+    // Saving it again must not fail.
+    await library.save({ ...opened.deck, name: "Renamed" });
+  });
+
+  it("list a damaged deck so it can be deleted, without hiding the others", async () => {
+    const library = createLibrary(tables);
+    await library.save(testDeck([{ key: "a", quantity: 1 }]));
+    await tables.put("decks", "broken", { format: 1 });
+    expect((await library.recent()).map((d) => d.copies)).toEqual([1, null]);
+    await expect(library.open("broken")).rejects.toThrow("The saved data is damaged");
+  });
+});
+
+describe("sheet measurements", () => {
+  it("come back, and use the starting value for anything newer than the save", async () => {
+    const library = createLibrary(tables);
+    await library.saveSheet({ ...LETTER_SHEET, gap: 2 }, LETTER_SHEET);
+    const older = { ...((await tables.get("settings", "sheet")) as Partial<typeof LETTER_SHEET>) };
+    delete older.labels;
+    await tables.put("settings", "sheet", older);
+    expect(await library.sheet(LETTER_SHEET)).toEqual({ ...LETTER_SHEET, gap: 2 });
+    await library.saveSheet(LETTER_SHEET, LETTER_SHEET);
+    expect(await tables.keys("settings")).toEqual([]);
+  });
+});
+
+describe("backup file", () => {
+  it("moves every deck, picture and measurement to another browser", async () => {
+    const deck = await richDeck();
+    const here = createLibrary(tables);
+    const { id } = await here.save(deck);
+    const file = await here.backup({ ...LETTER_SHEET, gap: 2 });
+
+    const otherTables = memoryTables();
+    const there = createLibrary(otherTables);
+    expect(await there.restore(file, LETTER_SHEET)).toEqual({ added: 1, alreadyHere: 0, sheet: { ...LETTER_SHEET, gap: 2 } });
+    expect(await otherTables.get("decks", id)).toEqual(await tables.get("decks", id));
+    expect((await otherTables.keys("pictures")).sort()).toEqual((await tables.keys("pictures")).sort());
+    expect(await there.restore(file, LETTER_SHEET)).toMatchObject({ added: 0, alreadyHere: 1 });
+  });
+
+  it("never replaces a deck that changed since", async () => {
+    const library = createLibrary(tables);
+    const deck = testDeck([{ key: "a", quantity: 1 }]);
+    await library.save(deck);
+    const file = await library.backup(null);
+    await library.save({ ...deck, name: "Newer" });
+    await library.restore(file, LETTER_SHEET);
+    expect((await library.recent()).map((d) => d.name).sort()).toEqual(["Newer", "Test deck"]);
+  });
+
+  it("refuses files that are damaged, newer or not a backup, and changes nothing", async () => {
+    const library = createLibrary(tables);
+    await library.save(await richDeck());
+    const file = await library.backup(null);
+    const target = memoryTables();
+    const restore = (json: string) => createLibrary(target).restore(json, LETTER_SHEET);
+    await expect(restore("not json")).rejects.toThrow("not a ProxyMoxy backup");
+    await expect(restore(JSON.stringify({ ...JSON.parse(file), format: 2 }))).rejects.toThrow("newer version");
+    await expect(restore(file.replaceAll("https://cards.scryfall.io", "https://example.com"))).rejects.toThrow("damaged");
+    await expect(restore(file.replace(/"data":"..../, '"data":"AAAA'))).rejects.toThrow("damaged");
+    await expect(restore(file.replace(/"quantity":\d+/, '"quantity":-1'))).rejects.toThrow("damaged");
+    expect([await target.keys("decks"), await target.keys("pictures")]).toEqual([[], []]);
+  });
+
+  it("holds only pictures the decks use", async () => {
+    const library = createLibrary(tables);
+    const deck = await richDeck();
+    await library.save(deck);
+    const backup = JSON.parse(await library.backup(null)) as { pictures: object };
+    expect(Object.keys(backup.pictures)).toHaveLength(new Set(ownFaces(deck).map((f) => f.printUrl)).size);
+  });
+});

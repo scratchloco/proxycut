@@ -44,6 +44,7 @@ export async function importDeck(text: string, options: ImportOptions = {}): Pro
     entries.push({ id: `${key}/0`, cardKey: key, quantity, pinnedPage: null });
   });
   return {
+    id: crypto.randomUUID(),
     name: requested.name,
     cards,
     entries,

@@ -275,6 +275,70 @@ input[type="range"] {
   gap: 8px;
 }
 
+/* Always on the page so that screen readers announce it, so it gives back its gap when empty. */
+.sidebar > .save-problem:empty {
+  margin-bottom: -12px;
+}
+
+.saved-decks {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.welcome .saved-decks {
+  margin-top: 8px;
+}
+
+.saved-decks h2:focus {
+  outline: none;
+}
+
+.panel .saved-decks h2,
+.saved-decks h3 {
+  font-size: 1rem;
+}
+
+.saved-decks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.saved-decks li > div:first-child {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.saved-deck-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-decks .field {
+  display: grid;
+  gap: 4px;
+}
+
+.saved-decks .field > label {
+  font-weight: 600;
+}
+
+.saved-decks input[type="file"] {
+  max-width: 100%;
+}
+
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 progress {
   width: 100%;
   accent-color: var(--accent);

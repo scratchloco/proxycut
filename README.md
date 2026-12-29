@@ -6,6 +6,8 @@ Paste an Archidekt link or a decklist. ProxyMoxy finds the exact versions on Scr
 
 Download the deck as PDFs, with bleed and Silhouette Cameo registration marks: one file for one-sided sheets and one for two-sided sheets, where every back lines up behind its front. Double-faced cards can also print with both faces on one side. Your own card back image is optional.
 
+Decks save in your browser as you work, with your own images and sheet measurements. Reopen recent decks, or move them to another browser with a backup file.
+
 A two-sided test sheet and matching cut file check your printer and cutter. Upscaling is not built yet.
 
 ## Run it on your computer
@@ -36,6 +38,7 @@ npm run deploy
 | `src/import` | Reads Archidekt decks and pasted lists, and finds each version on Scryfall |
 | `src/core` | Decides what goes on each page and where everything sits on the sheet, in millimetres |
 | `src/export` | Prepares card art and writes PDFs |
+| `src/storage` | Saves decks in the browser, and makes and restores backup files |
 | `src/ui` | The screen |
 | `worker` | The helper that fetches Archidekt decks |
 
