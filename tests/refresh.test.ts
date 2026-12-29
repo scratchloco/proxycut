@@ -28,6 +28,39 @@ describe("refreshing", () => {
     expect(findChanges(refreshed, latest)).toEqual([]);
   });
 
+  it("puts extra copies and new cards at the end, and closes gaps without reordering", () => {
+    const mine = linked(["a", "b", "c", "d"].map((key) => ({ key, quantity: 1 })));
+    // Archidekt lists them in another order, which must not matter.
+    const theirs = linked([{ key: "n", quantity: 1 }, { key: "d", quantity: 1 }, { key: "a", quantity: 3 }, { key: "c", quantity: 1 }]);
+    expect(show(applyAll(mine, theirs))).toEqual(["1a 1c 1d 1n 2a"]);
+    const again = linked([{ key: "a", quantity: 4 }, { key: "c", quantity: 1 }, { key: "d", quantity: 1 }, { key: "n", quantity: 1 }]);
+    expect(show(applyAll(applyAll(mine, theirs), again))).toEqual(["1a 1c 1d 1n 3a"]);
+  });
+
+  it("swaps art in place when only some copies change, or the new art is already in the deck", () => {
+    const forest = (key: string, quantity: number) => ({ key, name: "Forest", quantity });
+    const mine = linked([forest("f1", 4), { key: "x", quantity: 1 }, forest("f2", 2), { key: "y", quantity: 1 }]);
+    expect(show(applyAll(mine, linked([forest("f1", 6), { key: "x", quantity: 1 }, { key: "y", quantity: 1 }])))).toEqual(["4f1 1x 2f1 1y"]);
+    const some = linked([forest("f1", 1), { key: "x", quantity: 1 }, forest("f2", 2), forest("f3", 3), { key: "y", quantity: 1 }]);
+    expect(show(applyAll(mine, some))).toEqual(["1f1 3f3 1x 2f2 1y"]);
+    const split = linked([forest("f1", 4), { key: "x", quantity: 1 }, forest("f3", 1), forest("f4", 1), { key: "y", quantity: 1 }]);
+    expect(show(applyAll(mine, split))).toEqual(["4f1 1x 1f3 1f4 1y"]);
+  });
+
+  it("swaps nothing that was not ticked", () => {
+    const forest = (key: string, quantity: number) => ({ key, name: "Forest", quantity });
+    const mine = linked([forest("f1", 2), { key: "x", quantity: 1 }]);
+    const theirs = linked([forest("f1", 1), forest("f3", 1), { key: "x", quantity: 1 }]);
+    const added = findChanges(mine, theirs).filter((c) => c.kind === "added");
+    expect(show(applyChanges(mine, theirs, added, 8))).toEqual(["2f1 1x 1f3"]);
+  });
+
+  it("puts a card whose number of sides changed at the end of its new pages", () => {
+    const mine = linked([{ key: "old", name: "Opt", quantity: 1 }, { key: "a", quantity: 1 }, { key: "t", quantity: 1, twoSided: true }]);
+    const theirs = linked([{ key: "new", name: "Opt", quantity: 1, twoSided: true }, { key: "a", quantity: 1 }, { key: "t", quantity: 1, twoSided: true }]);
+    expect(show(applyAll(mine, theirs))).toEqual(["1a", "1t 1new"]);
+  });
+
   it("keeps new art on the page the old version was placed on", () => {
     const grouped = changeDeck(deck, { type: "regroup", entryIds: ["old/e0"] }, 8);
     const pages = paginate(applyAll(grouped, latest), 8);

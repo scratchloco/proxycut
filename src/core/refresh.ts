@@ -1,5 +1,15 @@
 import { keepChoices, sidesOf, type DeckCard } from "./cards";
-import { cardByKey, countCopies, setTotalCopies, tidy, type Deck, type Entry } from "./deck";
+import {
+  appendCopies,
+  cardByKey,
+  countCopies,
+  freshId,
+  lastToKeep,
+  setTotalCopies,
+  tidy,
+  type Deck,
+  type Entry,
+} from "./deck";
 
 /** One difference between the last time a deck was loaded and what Archidekt has now. */
 export interface DeckChange {
@@ -59,7 +69,10 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
   return changes;
 }
 
-/** Applies the chosen changes and remembers the rest as seen, so they are not offered again. */
+/**
+ * Applies the chosen changes and remembers the rest as seen, so they are not offered again. New art
+ * goes where the old art was, new copies go at the end, and nothing else changes order.
+ */
 export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChange[], capacity: number): Deck {
   const latestCards = Object.fromEntries(
     Object.entries(latest.cards).map(([key, card]) => [key, keepChoices(deck.cards[key], card)]),
@@ -71,30 +84,53 @@ export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChan
     source: latest.source,
     cards: { ...deck.cards, ...latestCards },
   };
-  for (const change of chosen) {
-    if (change.previous) next = swapVersion(next, change.previous, change.card);
-    next = setTotalCopies(next, change.card.key, change.after);
+  for (const { previous, card } of chosen) {
+    if (!previous) continue;
+    const current = cardByKey(next, previous.key);
+    next = { ...next, cards: { ...next.cards, [card.key]: keepChoices(current, card) } };
+    next = swapCopies(next, current.key, card.key, copiesOf(next, current.key));
   }
-  return tidy(next, capacity);
+  // When one version of a card gains copies and another loses them, those copies changed art.
+  for (const gaining of chosen) {
+    for (const losing of chosen) {
+      if (losing.card.request.name !== gaining.card.request.name) continue;
+      const gain = gaining.after - copiesOf(next, gaining.card.key);
+      const loss = copiesOf(next, losing.card.key) - losing.after;
+      next = swapCopies(next, losing.card.key, gaining.card.key, Math.min(gain, loss));
+    }
+  }
+  for (const { card, after } of chosen) next = setTotalCopies(next, card.key, after);
+  return tidy({ ...next, entries: joinNeighbours(next.entries) }, capacity);
 }
 
-/** Puts a new version where the old one was, on the same page if it has the same number of sides. */
-function swapVersion(deck: Deck, from: DeckCard, version: DeckCard): Deck {
-  const current = deck.cards[from.key] ?? from;
-  const to = keepChoices(current, version);
-  const sameSides = sidesOf(current) === sidesOf(to);
-  const entries: Entry[] = [];
-  for (const entry of deck.entries) {
-    const moved: Entry =
-      entry.cardKey !== from.key
-        ? entry
-        : sameSides
-          ? { ...entry, cardKey: to.key }
-          : { id: entry.id, cardKey: to.key, quantity: entry.quantity, pinnedPage: null };
-    const twin = entries.findIndex((e) => e.cardKey === moved.cardKey && e.pinnedPage === moved.pinnedPage);
-    const existing = entries[twin];
-    if (existing) entries[twin] = { ...existing, quantity: existing.quantity + moved.quantity };
-    else entries.push(moved);
+const copiesOf = (deck: Deck, cardKey: string): number => countCopies(deck.entries.filter((e) => e.cardKey === cardKey));
+
+/** Turns copies of one version into another, right where they are if both have the same number of sides. */
+function swapCopies(deck: Deck, fromKey: string, toKey: string, count: number): Deck {
+  if (count <= 0) return deck;
+  const sameSides = sidesOf(cardByKey(deck, fromKey)) === sidesOf(cardByKey(deck, toKey));
+  let next = deck;
+  let left = count;
+  for (const entry of lastToKeep(deck, fromKey)) {
+    const quantity = Math.min(left, entry.quantity);
+    if (quantity === 0) break;
+    left -= quantity;
+    const kept: Entry[] = quantity < entry.quantity ? [{ ...entry, quantity: entry.quantity - quantity }] : [];
+    const id = kept.length > 0 ? freshId(next, toKey) : entry.id;
+    const swapped: Entry[] = sameSides ? [{ ...entry, id, cardKey: toKey, quantity }] : [];
+    next = { ...next, entries: next.entries.flatMap((e) => (e.id === entry.id ? [...kept, ...swapped] : [e])) };
   }
-  return { ...deck, cards: { ...deck.cards, [to.key]: to }, entries };
+  return sameSides ? next : appendCopies(next, toKey, count);
+}
+
+/** Joins entries that sit side by side with the same card on the same page. */
+function joinNeighbours(entries: readonly Entry[]): Entry[] {
+  const joined: Entry[] = [];
+  for (const entry of entries) {
+    const last = joined.at(-1);
+    if (last?.cardKey === entry.cardKey && last.pinnedPage === entry.pinnedPage) {
+      joined[joined.length - 1] = { ...last, quantity: last.quantity + entry.quantity };
+    } else joined.push(entry);
+  }
+  return joined;
 }
