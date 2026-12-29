@@ -139,11 +139,6 @@ a {
   line-height: 1.1;
 }
 
-.welcome h2 {
-  margin-top: 24px;
-  font-size: 1.125rem;
-}
-
 .import {
   display: grid;
   gap: 8px;
@@ -186,6 +181,10 @@ a {
   padding: 10px 20px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
+}
+
+.toolbar-title {
+  flex: 1;
 }
 
 .toolbar-title,
@@ -448,15 +447,11 @@ input[type="range"] {
   min-width: 0;
 }
 
-.welcome .saved-decks {
-  margin-top: 8px;
-}
-
-.saved-decks h2:focus {
+.saved-decks h3:focus {
   outline: none;
 }
 
-.panel .saved-decks h2 {
+.saved-decks h3 {
   font-size: 1rem;
 }
 
@@ -667,10 +662,44 @@ select {
 }
 
 .icon-button {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 32px;
+  width: 44px;
+  height: 44px;
   padding: 0;
+}
+
+.icon-button svg {
+  width: 22px;
+}
+
+.menu {
+  display: flex;
+  gap: 8px;
+}
+
+.welcome .menu {
+  position: absolute;
+  top: 10px;
+  right: 20px;
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* The menu is at the edge of the screen, so its labels grow inward. */
+.menu .tooltip {
+  right: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -824,13 +853,13 @@ select {
 }
 
 /* Room for the title, which stays in view and must not cover what has keyboard focus. */
-.move-dialog.settings {
+.move-dialog.panel-dialog {
   width: min(640px, calc(100vw - 32px));
   padding: 0 20px 20px;
   scroll-padding-top: 72px;
 }
 
-.settings-title {
+.panel-dialog-title {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -841,6 +870,22 @@ select {
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
+}
+
+.panel-dialog ul {
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.panel-dialog li button {
+  width: auto;
+  min-height: 32px;
+}
+
+.panel-dialog > :is(.saved-decks, .print-files) {
+  margin-top: 20px;
 }
 
 .settings-section {
@@ -856,6 +901,7 @@ select {
 
 .settings-section > .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 
@@ -950,6 +996,21 @@ select {
     height: auto;
   }
 
+  /* Keeps the menu at the top right. */
+  .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .toolbar .menu {
+    grid-area: 1 / 2;
+  }
+
+  .toolbar-actions {
+    grid-column: 1 / -1;
+  }
+
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -968,7 +1029,7 @@ select {
     top: 0;
   }
 
-  .move-dialog.settings {
+  .move-dialog.panel-dialog {
     width: 100vw;
     max-width: none;
     height: 100dvh;

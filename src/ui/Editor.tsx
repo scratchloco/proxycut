@@ -25,14 +25,15 @@ import { BlurryNotice } from "./BlurryNotice";
 import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
 import { DeckPrintPanel } from "./DeckPrintPanel";
+import { IconButton } from "./IconButton";
 import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
 import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
+import { PanelDialog, SettingsSection } from "./PanelDialog";
 import { RefreshDialog } from "./RefreshDialog";
 import { SavedDecks } from "./SavedDecks";
 import { SelectionBar, twoFaced } from "./SelectionBar";
-import { SettingsDialog, SettingsSection } from "./SettingsDialog";
 import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
@@ -95,6 +96,8 @@ interface Spot {
   page: number;
 }
 
+type MenuDialog = "decks" | "print" | "settings";
+
 type RefreshState =
   | { status: "idle" | "checking" }
   | { status: "found"; latest: Deck }
@@ -118,7 +121,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
   const saving = useAutosave(library, history.present, start);
-  const [showSettings, setShowSettings] = useState(false);
+  const [dialog, setDialog] = useState<MenuDialog | null>(null);
+  /** Settings were opened from the print dialog, so closing them goes back there. */
+  const [backToPrint, setBackToPrint] = useState(false);
+  const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
   const [showGuides, setShowGuides] = useState(true);
@@ -149,6 +155,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       if (page) findRow({ cardKey: changed, page: page.number })?.focus();
     }
   }, [pages]);
+
+  useEffect(() => {
+    // The browser returns focus by itself, unless one dialog opened another.
+    if (!dialog && lastDialog.current && document.activeElement === document.body) {
+      document.querySelector<HTMLElement>(`[data-icon="${lastDialog.current}"]`)?.focus();
+    }
+    lastDialog.current = dialog;
+  }, [dialog]);
 
   const step = useCallback(
     (direction: "undo" | "redo"): void => {
@@ -239,6 +253,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     refreshRequest.current?.abort();
     saving.setNotice(null);
     setRefresh({ status: "idle" });
+    setDialog(null);
     dispatch({ type: "load", deck: loaded });
     setSelectedIds(new Set());
     focusNext.current = "list";
@@ -305,15 +320,17 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     </div>
   );
 
-  const settingsButton = (
-    <button type="button" onClick={() => setShowSettings(true)}>
-      Settings
-    </button>
-  );
-
   const basics = deck ? countBasicLands(deck) : 0;
-  const settings = showSettings && (
-    <SettingsDialog message={message} onClose={() => setShowSettings(false)}>
+  const settings = (
+    <PanelDialog
+      key="settings"
+      title="Settings"
+      message={message}
+      onClose={() => {
+        setDialog(backToPrint ? "print" : null);
+        setBackToPrint(false);
+      }}
+    >
       {deck && (
         <SettingsSection title="Page previews">
           <label className="field-inline">
@@ -384,7 +401,40 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           onRestored={() => setRestores((n) => n + 1)}
         />
       </SettingsSection>
-    </SettingsDialog>
+    </PanelDialog>
+  );
+
+  const decksDialog = (
+    <PanelDialog key="decks" title="Decks" message={message} onClose={() => setDialog(null)}>
+      <SettingsSection title="Open a new deck">
+        <ImportForm onLoad={load} />
+      </SettingsSection>
+      {savedDecks}
+    </PanelDialog>
+  );
+
+  const printDialog = deck && (
+    <PanelDialog key="print" title="Print this deck" message={message} onClose={() => setDialog(null)}>
+      <DeckPrintPanel
+        deck={deck}
+        pages={pages}
+        paper={paper}
+        hasProblems={problems.length > 0}
+        onSettings={() => {
+          setBackToPrint(true);
+          setDialog("settings");
+        }}
+      />
+    </PanelDialog>
+  );
+  const dialogs = dialog && { decks: decksDialog, print: printDialog, settings }[dialog];
+
+  const menu = (
+    <nav className="menu" aria-label="Menu">
+      <IconButton icon="decks" label="Decks" opensDialog onClick={() => setDialog("decks")} />
+      {deck && <IconButton icon="print" label="Print this deck" opensDialog onClick={() => setDialog("print")} />}
+      <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />
+    </nav>
   );
 
   if (!deck) {
@@ -393,12 +443,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         <h1>ProxyMoxy</h1>
         <p>Turn a decklist into sheets you can print and cut.</p>
         {saveProblem}
-        <ImportForm onLoad={load} />
-        {savedDecks}
-        <h2>Printer and cutter setup</h2>
-        <p className="hint">Paper, sheet measurements, a test sheet and backups are in Settings.</p>
-        <div>{settingsButton}</div>
-        {settings}
+        <div>
+          <button type="button" className="primary" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
+            Open a deck
+          </button>
+        </div>
+        {menu}
+        {dialogs}
       </main>
     );
   }
@@ -429,18 +480,12 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             <strong>{deck.name}</strong>
           </p>
           {source && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Refresh from Archidekt"
-              title="Refresh from Archidekt"
-              aria-disabled={refresh.status === "checking"}
+            <IconButton
+              icon="refresh"
+              label="Refresh from Archidekt"
+              busy={refresh.status === "checking"}
               onClick={() => void checkArchidekt(source.archidektId)}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" />
-              </svg>
-            </button>
+            />
           )}
           <p>
             {plural(copies, "card")} on {plural(pages.length, "page")}
@@ -471,25 +516,16 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           <button type="button" aria-disabled={history.future.length === 0} onClick={() => step("redo")}>
             Redo
           </button>
-          {settingsButton}
         </div>
+        {menu}
       </header>
 
       <div className="workspace">
         <aside className="sidebar" aria-label="Deck">
           {saveProblem}
-          <details className="panel">
-            <summary>Open another deck</summary>
-            <ImportForm onLoad={load} />
-            {savedDecks}
-          </details>
-          <DeckPrintPanel
-            deck={deck}
-            pages={pages}
-            paper={paper}
-            hasProblems={problems.length > 0}
-            onSettings={() => setShowSettings(true)}
-          />
+          {problems.length > 0 && (
+            <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>
+          )}
           {deck.notes.length > 0 && (
             <ul className="notes" aria-label="About this deck">
               {deck.notes.map((note) => (
@@ -591,7 +627,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           onClear={clearSelection}
         />
       )}
-      {settings}
+      {dialogs}
       {latest && changes.length > 0 && (
         <RefreshDialog
           changes={changes}

@@ -1,23 +1,26 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
-interface SettingsDialogProps {
+interface PanelDialogProps {
+  title: string;
   /** The latest change. Screen readers cannot reach the page behind the dialog, so it is announced here. */
   message: string;
   onClose: () => void;
   children: ReactNode;
 }
 
-export function SettingsDialog({ message, onClose, children }: SettingsDialogProps) {
+/** A dialog with a title that stays in view. It fills the screen on a phone. */
+export function PanelDialog({ title, message, onClose, children }: PanelDialogProps) {
+  const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
   return (
-    <dialog ref={dialog} className="move-dialog settings" aria-labelledby="settings-title" onClose={onClose}>
-      <div className="settings-title">
-        <h2 id="settings-title">Settings</h2>
-        <button type="button" onClick={() => dialog.current?.close()}>
-          Close<span className="visually-hidden"> settings</span>
+    <dialog ref={dialog} className="move-dialog panel-dialog" aria-labelledby={id} onClose={onClose}>
+      <div className="panel-dialog-title">
+        <h2 id={id}>{title}</h2>
+        <button type="button" aria-label={`Close ${title}`} onClick={() => dialog.current?.close()}>
+          Close
         </button>
       </div>
       {children}

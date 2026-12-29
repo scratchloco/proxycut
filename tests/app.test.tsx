@@ -33,7 +33,7 @@ afterEach(() => {
 async function loadDeck() {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  await screen.findByRole("heading", { level: 1 });
+  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
   await user.click(screen.getByLabelText("Archidekt link or decklist"));
   await user.paste(LIST);
   await user.click(screen.getByRole("button", { name: "Load deck" }));
@@ -169,7 +169,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   });
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  await screen.findByRole("heading", { level: 1 });
+  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
   await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   const refresh = await screen.findByRole("button", { name: "Refresh from Archidekt" });
@@ -242,10 +242,32 @@ it("keeps every option in Settings, and deck actions on the main screen", async 
   expect(bothViews().list.flat()).toContain("Forest");
 });
 
+it("opens decks, printing and settings from the menu, and names each icon", async () => {
+  const user = await loadDeck();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const menu = within(screen.getByRole("navigation", { name: "Menu" }));
+  expect(names(menu.getAllByRole("button"))).toEqual(["Decks", "Print this deck", "Settings"]);
+
+  await user.hover(menu.getByRole("button", { name: "Decks" }));
+  expect(menu.getByText("Decks").className).toBe("tooltip");
+  await user.keyboard("{Escape}");
+  expect(menu.queryByText("Decks")).toBeNull();
+
+  await user.click(menu.getByRole("button", { name: "Decks" }));
+  expect(within(screen.getByRole("dialog", { name: "Decks" })).getByLabelText("Archidekt link or decklist")).toBeTruthy();
+  screen.getByRole("dialog").dispatchEvent(new Event("close"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await user.click(menu.getByRole("button", { name: "Print this deck" }));
+  await user.click(screen.getByRole("button", { name: "Change paper in settings" }));
+  screen.getByRole("dialog", { name: "Settings" }).dispatchEvent(new Event("close"));
+  await screen.findByRole("dialog", { name: "Print this deck" });
+});
+
 it("explains a failed load and puts focus back in the box", async () => {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  await screen.findByRole("heading", { level: 1 });
+  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   expect((await screen.findByText(/Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
   expect(document.activeElement).toBe(screen.getByLabelText("Archidekt link or decklist"));
@@ -260,6 +282,7 @@ it("has no accessibility problems axe can find", async () => {
 
 it("prints a double-faced card on one side, and changes the bleed of a selection", async () => {
   const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Print this deck" }));
   expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
   await user.click(screen.getByRole("checkbox", { name: "Day // Night" }));
   await user.click(screen.getByRole("button", { name: "Print both faces on one side" }));
@@ -277,6 +300,7 @@ it("prints a double-faced card on one side, and changes the bleed of a selection
 it("says which art could not be loaded instead of making a PDF with gaps", async () => {
   const user = await loadDeck();
   vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 500 })));
+  await user.click(screen.getByRole("button", { name: "Print this deck" }));
   await user.click(screen.getByRole("button", { name: /^Two-sided sheets/ }));
   expect(await screen.findByText(/^Could not load the art for (Day|Night)\./, {}, { timeout: 4000 })).toBeTruthy();
   expect(screen.getByText("1 slot will print empty, because a card needs a version.")).toBeTruthy();
@@ -291,11 +315,13 @@ it("brings the deck and every change back after a reload, and lists it with the 
   render(<App library={createLibrary(tables)} />);
   await screen.findByRole("heading", { name: "Cards by page" });
   expect(bothViews()).toEqual(before);
+  await user.click(screen.getByRole("button", { name: "Decks" }));
   await waitFor(() => expect(screen.getByText("Open now")).toBeTruthy());
 
   cleanup();
   history.replaceState(null, "", "/");
   render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
   await user.click(await screen.findByRole("button", { name: "Open Pasted decklist" }));
   await screen.findByRole("heading", { name: "Cards by page" });
   expect(bothViews()).toEqual(before);
@@ -307,6 +333,7 @@ it("deletes a saved deck only after a second click", async () => {
   cleanup();
   history.replaceState(null, "", "/");
   render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
   await user.click(await screen.findByRole("button", { name: "Delete Pasted decklist" }));
   expect(document.activeElement?.textContent).toBe("Keep");
   await user.click(screen.getByRole("button", { name: "Delete for good" }));
