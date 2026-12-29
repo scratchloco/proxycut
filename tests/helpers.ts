@@ -85,5 +85,5 @@ export function testDeck(cards: TestCard[]): Deck {
 /** The same deck, as if it had just been loaded from Archidekt. */
 export function fromArchidekt(deck: Deck): Deck {
   const copies = Object.fromEntries(deck.entries.map((e) => [e.cardKey, e.quantity]));
-  return { ...deck, source: { archidektId: "1", copies } };
+  return { ...deck, source: { site: "archidekt", id: "1", copies } };
 }

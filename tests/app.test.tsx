@@ -15,6 +15,8 @@ const CARDS = [
 ];
 const LIST = [...CARDS.map((c) => `1 ${c.name} (tst) ${c.collector_number}`), "1 Nobody (tst) 99"].join("\n");
 
+const LINK_FIELD = "Archidekt, Moxfield or MTGGoldfish link";
+
 let tables: Tables;
 beforeEach(() => {
   tables = memoryTables();
@@ -36,7 +38,7 @@ async function loadDeck() {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
   await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
-  await user.click(screen.getByLabelText("Archidekt link or decklist"));
+  await user.click(screen.getByLabelText("Deck link or decklist"));
   await user.paste(LIST);
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   await screen.findByRole("heading", { name: "Cards by page" });
@@ -233,7 +235,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
   await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
-  await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
+  await user.type(screen.getByLabelText("Deck link or decklist"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   const refresh = await screen.findByRole("button", { name: "Re-sync from Archidekt" });
   await user.click(refresh);
@@ -319,7 +321,7 @@ it("opens decks, printing and settings from the menu, and names the icons", asyn
   await user.click(menu.getByRole("button", { name: "Pasted decklist, switch decks" }));
   await user.click(screen.getByRole("button", { name: "Open new deck" }));
   await user.click(screen.getByRole("button", { name: "Paste a decklist instead" }));
-  expect(within(screen.getByRole("dialog", { name: "Decks" })).getByLabelText("Archidekt link or decklist")).toBeTruthy();
+  expect(within(screen.getByRole("dialog", { name: "Decks" })).getByLabelText("Deck link or decklist")).toBeTruthy();
   screen.getByRole("dialog").dispatchEvent(new Event("close"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -334,8 +336,8 @@ it("explains a failed load and puts focus back in the box", async () => {
   render(<App library={createLibrary(tables)} />);
   await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
   await user.click(screen.getByRole("button", { name: "Load deck" }));
-  expect((await screen.findByText(/Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
-  expect(document.activeElement).toBe(screen.getByLabelText("Archidekt link or decklist"));
+  expect((await screen.findByText(/Paste a deck link from Archidekt/)).getAttribute("role")).toBe("alert");
+  expect(document.activeElement).toBe(screen.getByLabelText("Deck link or decklist"));
 });
 
 it("has no accessibility problems axe can find", async () => {
@@ -537,7 +539,7 @@ it("brings maybeboard cards and basic lands back from the notice", async () => {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
   await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
-  await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
+  await user.type(screen.getByLabelText("Deck link or decklist"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
 
   expect(await screen.findByText("2 maybeboard & 1 basic land hidden")).toBeTruthy();
@@ -607,10 +609,10 @@ it("switches decks and opens a new link from the deck title", async () => {
 
   await user.click(title());
   await user.click(screen.getByRole("button", { name: "Open new deck" }));
-  const link = screen.getByLabelText("Archidekt link");
+  const link = screen.getByLabelText(LINK_FIELD);
   expect(document.activeElement).toBe(link);
   await user.keyboard("1 Sol Ring{Enter}");
-  expect((await screen.findByText(/^Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
+  expect((await screen.findByText(/^Paste a deck link from Archidekt/)).getAttribute("role")).toBe("alert");
 
   const cards = [{
     quantity: 2,
@@ -739,12 +741,12 @@ it("adds a blank slot from the page menu, which is not counted as a card", async
 it("opens on one field for a deck link, and explains anything else", async () => {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  const field = await screen.findByLabelText("Archidekt deck link");
+  const field = await screen.findByLabelText(LINK_FIELD);
   expect(document.activeElement).toBe(field);
   expect(screen.queryByText("Recent decks")).toBeNull();
   expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   await user.type(field, "not a link{Enter}");
-  expect((await screen.findByText(/^Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
+  expect((await screen.findByText(/^Paste a deck link from Archidekt/)).getAttribute("role")).toBe("alert");
 
   vi.stubGlobal("fetch", (url: string) =>
     Promise.resolve(
@@ -761,13 +763,61 @@ it("opens on one field for a deck link, and explains anything else", async () =>
   await screen.findByRole("button", { name: "Linked deck, switch decks" });
 });
 
+it("recognizes a Moxfield link, walks through copying it, and compares a later copy", async () => {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.type(await screen.findByLabelText(LINK_FIELD), "moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt{Enter}");
+  const dialog = within(await screen.findByRole("dialog", { name: "Get this deck from Moxfield" }));
+  expect(dialog.getByRole("link", { name: /Open the deck on Moxfield/ }).getAttribute("href")).toBe(
+    "https://moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt",
+  );
+  const { violations } = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await user.click(dialog.getByRole("button", { name: "Load deck" }));
+  expect((await dialog.findByText("Add the list from Moxfield first.")).getAttribute("role")).toBe("alert");
+  await user.click(dialog.getByLabelText("Decklist"));
+  await user.paste("1 Card 1 (TST) 1\n1 Card 2 (TST) 2");
+  await user.click(dialog.getByRole("button", { name: "Load deck" }));
+
+  await user.click(await screen.findByRole("button", { name: "Re-sync from Moxfield" }));
+  const again = within(await screen.findByRole("dialog", { name: "Re-sync from Moxfield" }));
+  await user.click(again.getByLabelText("Decklist"));
+  await user.paste("1 Card 1 (TST) 1\n1 Card 3 (TST) 3");
+  await user.click(again.getByRole("button", { name: "Compare" }));
+  const changes = within(await screen.findByRole("dialog", { name: "2 changes on Moxfield" }));
+  await user.click(changes.getByRole("button", { name: "Apply 2 changes" }));
+  expect(bothViews().list).toEqual([["Card 1", "Card 3"]]);
+  expect(screen.getByRole("button", { name: "Moxfield deck, switch decks" })).toBeTruthy();
+});
+
+it("opens the file that MTGGoldfish saves", async () => {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.type(await screen.findByLabelText(LINK_FIELD), "https://www.mtggoldfish.com/deck/123#paper{Enter}");
+  const dialog = within(await screen.findByRole("dialog", { name: "Get this deck from MTGGoldfish" }));
+  expect(dialog.getByRole("link").getAttribute("href")).toBe(
+    "https://www.mtggoldfish.com/deck/download/123?output=mtggoldfish&type=tabletop",
+  );
+  await user.upload(dialog.getByLabelText("File from MTGGoldfish"), new File(["1 Card 1 <1> [TST]\n2 Card 2 <2> [TST]"], "deck.txt", { type: "text/plain" }));
+  await screen.findByRole("button", { name: "MTGGoldfish deck, switch decks" });
+  expect(bothViews().list).toEqual([["Card 1", "Card 2"]]);
+});
+
+it("loads a decklist pasted into the link field", async () => {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByLabelText(LINK_FIELD));
+  await user.paste(LIST);
+  await screen.findByRole("button", { name: "Pasted decklist, switch decks" });
+});
+
 it("goes back to the opening page from the logo without losing anything", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Remove Card 1 from page 1" }));
   const before = bothViews();
   // Right away, while the change may still be saving.
   await user.click(screen.getByRole("button", { name: "ProxyMoxy, go to the opening page" }));
-  expect(document.activeElement).toBe(screen.getByLabelText("Archidekt deck link"));
+  expect(document.activeElement).toBe(screen.getByLabelText(LINK_FIELD));
   await waitFor(() => expect(location.hash).toBe(""));
   await user.keyboard("{Control>}z{/Control}");
   await user.click(await screen.findByRole("button", { name: /^Open Pasted decklist/ }));

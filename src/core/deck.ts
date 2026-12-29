@@ -18,6 +18,7 @@ import {
 import { paginate } from "./pagination";
 import { placeCopies, type Placing, type Spot } from "./place";
 import type { Printed } from "./printed";
+import type { DeckLink } from "./sites";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
 export interface Entry {
@@ -30,7 +31,7 @@ export interface Entry {
   ownSheet?: boolean;
 }
 
-/** A group of cards that Archidekt does not count in the deck, such as a maybeboard. */
+/** A group of cards that the deck site does not count in the deck, such as a maybeboard. */
 export interface LeftOut {
   name: string;
   count: number;
@@ -39,8 +40,7 @@ export interface LeftOut {
 }
 
 /** Where a deck came from, and what it held when it was last loaded or refreshed. */
-export interface DeckSource {
-  archidektId: string;
+export interface DeckSource extends DeckLink {
   /** Copies of each card, by card key. */
   copies: Readonly<Record<string, number>>;
   /** Decks saved by an earlier version do not have this until they are refreshed. */
@@ -345,7 +345,7 @@ function placeAfresh(deck: Deck, cardKey: string): Deck {
   return { ...deck, entries };
 }
 
-/** The card keeps its key, so a refresh still knows which card on Archidekt it stands for. */
+/** The card keeps its key, so a refresh still knows which card on the deck site it stands for. */
 function pickVersion(deck: Deck, cardKey: string, printing: Printing): Deck {
   const card = cardByKey(deck, cardKey);
   if (!hasVersions(card)) return deck;

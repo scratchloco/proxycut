@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { archidektDeckId, readArchidektDeck } from "../src/import/archidekt";
+import { readDeckLink } from "../src/core/sites";
+import { readArchidektDeck } from "../src/import/archidekt";
 import { readDecklist } from "../src/import/decklist";
 import { importDeck } from "../src/import/importDeck";
 import { findByName, findVersions, matchVersion } from "../src/import/scryfall";
@@ -15,14 +16,25 @@ const row = (name: string, set: string, number: string, extra: object = {}) => (
   ...extra,
 });
 
-describe("Archidekt links", () => {
+describe("deck links", () => {
   it.each([
-    ["https://archidekt.com/decks/365563/my_deck", "365563"],
-    ["www.archidekt.com/decks/12", "12"],
-    ["https://archidekt.com/decks/12?view=table#top", "12"],
-    ["https://archidekt.com.evil.example/decks/12", null],
-    ["1 Sol Ring", null],
-  ])("reads %s", (text, id) => expect(archidektDeckId(text)).toBe(id));
+    ["https://archidekt.com/decks/365563/my_deck", "archidekt", "365563"],
+    [" www.archidekt.com/decks/12 ", "archidekt", "12"],
+    ["https://archidekt.com/decks/12?view=table#top", "archidekt", "12"],
+    ["https://moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt", "moxfield", "AbC_d-EfGhIjKlMnOpQrSt"],
+    ["www.moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt/primer", "moxfield", "AbC_d-EfGhIjKlMnOpQrSt"],
+    ["https://www.mtggoldfish.com/deck/123456#paper", "mtggoldfish", "deck/123456"],
+    ["mtggoldfish.com/deck/visual/123456", "mtggoldfish", "deck/123456"],
+    ["https://www.mtggoldfish.com/archetype/modern-living-end#paper", "mtggoldfish", "archetype/modern-living-end"],
+  ])("recognizes %s", (text, site, id) => expect(readDeckLink(text)).toEqual({ site, id }));
+
+  it.each([
+    "https://archidekt.com.evil.example/decks/12",
+    "https://moxfield.com/decks/public",
+    "https://moxfield.com/users/somebody",
+    "https://www.mtggoldfish.com/metagame/modern",
+    "1 Sol Ring",
+  ])("does not take %s for a deck", (text) => expect(readDeckLink(text)).toBeNull());
 });
 
 describe("Archidekt decks", () => {
@@ -72,6 +84,29 @@ describe("pasted lists", () => {
     const deck = readDecklist("Deck\n1 Opt\n900 Shock\n\nSideboard:\n2 Duress");
     expect(deck.cards).toHaveLength(1);
     expect(deck.notes).toEqual([expect.stringContaining("2 cards left out"), expect.stringContaining("900 Shock")]);
+  });
+});
+
+describe("lists from other sites", () => {
+  it("reads Moxfield's sections, foil marks and tags", () => {
+    const { cards, notes } = readDecklist("1 Sol Ring (CMM) 217 *F* #Ramp\n1 Opt (XLN) 65 *E*\n\nSIDEBOARD:\n2 Duress (M21) 96");
+    expect(cards.map((c) => c.request)).toEqual([
+      { name: "Sol Ring", setCode: "cmm", collectorNumber: "217" },
+      { name: "Opt", setCode: "xln", collectorNumber: "65" },
+    ]);
+    expect(notes).toEqual([expect.stringContaining("2 cards left out")]);
+  });
+
+  it("reads MTGGoldfish's versions, and says that a second group prints too", () => {
+    const { cards, notes } = readDecklist("4 Plains <251> [THB] (F)\n1 Opt <extended> [XLN]\n2 Shock [M21]\nIsland\n\n3 Duress [M21]\n");
+    expect(cards.map((c) => c.request)).toEqual([
+      { name: "Plains", setCode: "thb", collectorNumber: "251" },
+      { name: "Opt", setCode: "xln" },
+      { name: "Shock", setCode: "m21" },
+      { name: "Island" },
+      { name: "Duress", setCode: "m21" },
+    ]);
+    expect(notes).toEqual([expect.stringContaining("3 cards after a blank line")]);
   });
 });
 
@@ -130,7 +165,17 @@ describe("importing", () => {
   });
 
   it("explains links to other sites", async () => {
-    await expect(importDeck("https://example.com/decks/1")).rejects.toThrow(/not an Archidekt deck/);
+    await expect(importDeck("https://example.com/decks/1")).rejects.toThrow(/not a deck ProxyMoxy can open/);
+    await expect(importDeck("example.com/decks/1")).rejects.toThrow(/not a deck ProxyMoxy can open/);
+  });
+
+  it("remembers where a pasted list was copied from", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: [scryfallCard("Sol Ring", "cmm", "217")] })));
+    const copiedFrom = { site: "moxfield", id: "AbC_d-EfGhIjKlMnOpQrSt" } as const;
+    const deck = await importDeck("2 Sol Ring (CMM) 217", { copiedFrom });
+    expect(deck.name).toBe("Moxfield deck");
+    expect(deck.source).toEqual({ ...copiedFrom, copies: { "cmm-217": 2 }, leftOut: [] });
+    await expect(importDeck("moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt", { copiedFrom })).rejects.toThrow(/That is a link/);
   });
 });
 

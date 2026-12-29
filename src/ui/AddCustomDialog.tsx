@@ -47,7 +47,7 @@ export function AddCustomDialog({ sheet, card, onAdd, onClose }: AddCustomDialog
   return (
     <dialog ref={dialog} className="move-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>{card ? `Add a picture of ${cardName(card)}` : "Add a custom card"}</h2>
-      {card && <p>Every copy of this card uses it. A refresh from Archidekt keeps your picture.</p>}
+      {card && <p>Every copy of this card uses it. A re-sync keeps your picture.</p>}
       <form
         className="custom-form"
         onSubmit={(event) => {

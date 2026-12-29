@@ -5,7 +5,7 @@ import { plural } from "../import/request";
 interface HiddenCardsProps {
   deck: Deck;
   basics: number;
-  /** Archidekt is being asked for the cards. */
+  /** The deck site is being asked for the cards. */
   busy: boolean;
   onBasics: (show: boolean) => void;
   onLeftOut: (group: LeftOut, show: boolean) => void;

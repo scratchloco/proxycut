@@ -13,6 +13,7 @@ import {
   type DeckSource,
   type LeftOut,
 } from "../core/deck";
+import { SITES, type DeckLink } from "../core/sites";
 import { applyChanges, findChanges, hasNewArt, onlyMoves, type DeckChange } from "../core/refresh";
 import { amend, record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, withSheet, type Papers } from "../core/papers";
@@ -37,6 +38,7 @@ import { DeckPrintPanel } from "./DeckPrintPanel";
 import { DragLayer, type Dragged, type Landing } from "./DragLayer";
 import { DeckNameField } from "./DeckNameField";
 import { DeckSwitcher } from "./DeckSwitcher";
+import { CopyDeckForm } from "./CopyDeckForm";
 import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
@@ -127,7 +129,7 @@ interface Spot {
   page: number;
 }
 
-type MenuDialog = "decks" | "upscale" | "print" | "settings";
+type MenuDialog = "decks" | "copy" | "upscale" | "print" | "settings";
 
 type RefreshState =
   | { status: "idle" | "checking" }
@@ -163,6 +165,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const isEditing = deck !== null && !atHome;
   const saving = useAutosave(library, history.present, start, atHome);
   const [dialog, setDialog] = useState<MenuDialog | null>(null);
+  /** The deck being copied by hand, to open it or to compare it with the open deck. */
+  const [copying, setCopying] = useState<{ link: DeckLink; resync: boolean } | null>(null);
   /** This dialog was opened from the print dialog, so closing it goes back there. */
   const [backToPrint, setBackToPrint] = useState(false);
   const lastDialog = useRef<MenuDialog | null>(null);
@@ -177,7 +181,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const listRef = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   useLinkedHover(workspace, isEditing);
-  /** The deck as it is now, for work that waits on Archidekt. */
+  /** The deck as it is now, for work that waits on a deck site. */
   const deckNow = useRef(deck);
   useEffect(() => {
     deckNow.current = deck;
@@ -211,7 +215,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   useEffect(() => {
     // The browser returns focus by itself, unless one dialog opened another.
     if (!dialog && lastDialog.current && document.activeElement === document.body) {
-      document.querySelector<HTMLElement>(`[data-icon="${lastDialog.current}"]`)?.focus();
+      const opener = lastDialog.current === "copy" ? '[data-icon="decks"], .get-deck input' : `[data-icon="${lastDialog.current}"]`;
+      document.querySelector<HTMLElement>(opener)?.focus();
     }
     lastDialog.current = dialog;
   }, [dialog]);
@@ -347,12 +352,33 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     setMessage(`${loaded.name} loaded with ${plural(countCards(loaded), "card")} to print`);
   };
 
+  const startCopying = ({ site, id }: DeckLink, resync: boolean): void => {
+    setCopying({ link: { site, id }, resync });
+    setDialog("copy");
+  };
+
+  const showFound = (here: Deck, latest: Deck): void => {
+    if (
+      findChanges(here, latest).length === 0 &&
+      (hasNewArt(here, latest) || JSON.stringify(here.source?.leftOut) !== JSON.stringify(latest.source?.leftOut))
+    ) {
+      // Nothing to look over, but art that did not load before is here, or the counts of hidden cards are new.
+      dispatch({ type: "refresh", latest, chosen: [] });
+    }
+    setRefresh({ status: "found", latest });
+  };
+
   /**
-   * Asks Archidekt for the deck again. `toggled` shows or hides a group it leaves out, which happens
-   * at once unless Archidekt has other changes to look over.
+   * Asks the deck site for the deck again, or the person if the site does not allow that. `toggled` shows or hides a group it leaves out, which happens
+   * at once unless the site has other changes to look over.
    */
-  const checkArchidekt = async (source: DeckSource, toggled?: { group: LeftOut; show: boolean }): Promise<void> => {
+  const checkSite = async (source: DeckSource, toggled?: { group: LeftOut; show: boolean }): Promise<void> => {
     if (refresh.status === "checking") return;
+    if (SITES[source.site].copySteps) {
+      setRefresh({ status: "idle" });
+      startCopying(source, true);
+      return;
+    }
     const shown = new Set((source.leftOut ?? []).filter((g) => g.included).map((g) => g.name));
     if (toggled?.show) shown.add(toggled.group.name);
     else if (toggled) shown.delete(toggled.group.name);
@@ -360,7 +386,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     refreshRequest.current = controller;
     setRefresh({ status: "checking" });
     try {
-      const latest = await importDeck(`archidekt.com/decks/${source.archidektId}`, {
+      const latest = await importDeck(SITES[source.site].url(source.id), {
         signal: controller.signal,
         include: [...shown],
       });
@@ -376,14 +402,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           setMessage(`${group.name} ${show ? "added to your pages" : "hidden"}`);
           return;
         }
-      } else if (
-        found.length === 0 &&
-        (hasNewArt(here, latest) || JSON.stringify(here.source?.leftOut) !== JSON.stringify(latest.source?.leftOut))
-      ) {
-        // Nothing to look over, but art that did not load before is here, or the counts of hidden cards are new.
-        dispatch({ type: "refresh", latest, chosen: [] });
       }
-      setRefresh({ status: "found", latest });
+      showFound(here, latest);
     } catch (problem) {
       if (controller.signal.aborted) return;
       if (!(problem instanceof ImportError)) console.error(problem);
@@ -562,7 +582,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       )}
       {isEditing && (
         <SettingsSection title={deck.isList ? "This print list" : "This deck"}>
-          {!deck.source && (
+          {(!deck.source || SITES[deck.source.site].copySteps) && (
             <DeckNameField
               name={deck.name}
               onRename={(name) => change({ type: "rename", name }, `Renamed to ${name}`)}
@@ -633,9 +653,29 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const decksDialog = (
     <PanelDialog key="decks" title="Decks" message={message} onClose={() => setDialog(null)}>
       <SettingsSection title="Open a new deck">
-        <ImportForm onLoad={load} />
+        <ImportForm onLoad={load} onCopy={(link) => startCopying(link, false)} />
       </SettingsSection>
       {savedDecks}
+    </PanelDialog>
+  );
+
+  const copyDialog = copying && (
+    <PanelDialog
+      key="copy"
+      title={`${copying.resync ? "Re-sync" : "Get this deck"} from ${SITES[copying.link.site].name}`}
+      message={message}
+      onClose={() => setDialog(null)}
+    >
+      <CopyDeckForm
+        link={copying.link}
+        resync={copying.resync}
+        onLoad={(copied) => {
+          if (!copying.resync || !deck) return load(copied);
+          setDialog(null);
+          // A pasted list has no name, so the deck keeps the one it has here.
+          showFound(deck, { ...copied, name: deck.name });
+        }}
+      />
     </PanelDialog>
   );
 
@@ -666,7 +706,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} />
     </PanelDialog>
   );
-  const dialogs = dialog && { decks: decksDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
+  const dialogs = dialog && { decks: decksDialog, copy: copyDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
 
   const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />;
 
@@ -674,7 +714,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     return (
       <main className="welcome">
         <Logo large />
-        <ImportForm linkOnly beside={settingsButton} onLoad={load} />
+        <ImportForm linkOnly beside={settingsButton} onLoad={load} onCopy={(link) => startCopying(link, false)} />
         <button type="button" className="link" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
           Paste a decklist instead
         </button>
@@ -711,11 +751,12 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const hasRoom = (page: Page): boolean => roomOnPage(deck, page.sides, page.index, capacity) > 0;
   const copies = countCards(deck);
   const { source } = deck;
+  const siteName = source ? SITES[source.site].name : "";
   const latest = refresh.status === "found" ? refresh.latest : null;
   const changes = latest ? findChanges(deck, latest) : [];
   const refreshNote = {
     idle: "",
-    checking: "Checking Archidekt",
+    checking: `Checking ${siteName}`,
     found: changes.length === 0 ? "Up to date" : "",
     failed: "",
   }[refresh.status];
@@ -731,14 +772,15 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             savedCount={saving.count + restores}
             onOpen={openSaved}
             onLoad={load}
+            onCopy={(link) => startCopying(link, false)}
             onPaste={() => setDialog("decks")}
           />
           {source && (
             <IconButton
               icon="refresh"
-              label="Re-sync from Archidekt"
+              label={`Re-sync from ${siteName}`}
               busy={refresh.status === "checking"}
-              onClick={() => void checkArchidekt(source)}
+              onClick={() => void checkSite(source)}
             />
           )}
           <SavedPill state={saving.problem ? "Not saved" : saving.savedId ? "Saved" : "Saving"} savedAt={saving.savedAt} />
@@ -791,7 +833,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             basics={basics}
             busy={refresh.status === "checking"}
             onBasics={showBasics}
-            onLeftOut={(group, show) => source && void checkArchidekt(source, { group, show })}
+            onLeftOut={(group, show) => source && void checkSite(source, { group, show })}
           />
           <VersionNotice
             deck={deck}
@@ -930,12 +972,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       {latest && changes.length > 0 && (
         <RefreshDialog
           changes={changes}
+          site={siteName}
           onClose={() => setRefresh({ status: "idle" })}
           onApply={(chosen) => {
             focusNext.current = "list";
             dispatch({ type: "refresh", latest, chosen });
             setRefresh({ status: "idle" });
-            setMessage(`${plural(chosen.length, "change")} applied from Archidekt`);
+            setMessage(`${plural(chosen.length, "change")} applied from ${siteName}`);
           }}
         />
       )}

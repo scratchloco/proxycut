@@ -5,11 +5,13 @@ import { plural } from "../import/request";
 
 interface RefreshDialogProps {
   changes: readonly DeckChange[];
+  /** The name of the deck site. */
+  site: string;
   onApply: (chosen: DeckChange[]) => void;
   onClose: () => void;
 }
 
-export function RefreshDialog({ changes, onApply, onClose }: RefreshDialogProps) {
+export function RefreshDialog({ changes, site, onApply, onClose }: RefreshDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [skipped, setSkipped] = useState(() => new Set(changes.filter((c) => c.changedHere).map((c) => c.id)));
   useEffect(() => {
@@ -24,9 +26,9 @@ export function RefreshDialog({ changes, onApply, onClose }: RefreshDialogProps)
   const chosen = changes.filter((c) => !skipped.has(c.id));
   return (
     <dialog ref={dialog} className="move-dialog refresh-dialog" aria-labelledby="refresh-title" onClose={onClose}>
-      <h2 id="refresh-title">{plural(changes.length, "change")} on Archidekt</h2>
+      <h2 id="refresh-title">{plural(changes.length, "change")} on {site}</h2>
       <p>New cards go at the end, and new art goes where the old art was. Everything else keeps its order.</p>
-      <p>Untick anything you do not want. It will not be offered again unless it changes on Archidekt.</p>
+      <p>Untick anything you do not want. It will not be offered again unless it changes on {site}.</p>
       <ul>
         {changes.map((change) => (
           <li key={change.id}>
@@ -41,7 +43,7 @@ export function RefreshDialog({ changes, onApply, onClose }: RefreshDialogProps)
                     {change.pickedHere
                       ? "You picked your own version here."
                       : `You changed this card here, to ${plural(change.here, "copy", "copies")}.`}{" "}
-                    Tick to use Archidekt&apos;s.
+                    Tick to use {site}&apos;s.
                   </strong>
                 )}
               </span>
