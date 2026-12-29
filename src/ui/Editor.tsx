@@ -140,6 +140,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const { sheet } = paper;
   /** Ids of the selected entries. Undo can bring entries back, so ids that are gone are ignored. */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  /** Several cards can be selected at once. Otherwise, choosing a card lets go of the one before. */
+  const [selecting, setSelecting] = useState(false);
   const [refresh, setRefresh] = useState<RefreshState>({ status: "idle" });
   const refreshRequest = useRef<AbortController | null>(null);
   const [moving, setMoving] = useState<{ row: PageRow; page: Page } | "selected" | null>(null);
@@ -231,6 +233,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     setSelectedIds(new Set());
   };
 
+  const switchSelecting = (on: boolean): void => {
+    // The checkboxes are about to go, but the button that brings them back stays.
+    if (!on) document.querySelector<HTMLElement>(".select-toggle")?.focus({ preventScroll: true });
+    setSelecting(on);
+    if (!on) setSelectedIds(new Set());
+    setMessage(on ? "Selecting several cards" : "Done selecting");
+  };
+
   const removeSelected = (): void => {
     focusNext.current = "list";
     const cards = plural(new Set(selected.map((e) => e.cardKey)).size, "card");
@@ -263,9 +273,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   };
 
   const onSelectionKey = useEffectEvent((event: KeyboardEvent): void => {
-    if (selected.length === 0 || event.altKey) return;
+    if ((selected.length === 0 && !selecting) || event.altKey) return;
     const command = event.metaKey || event.ctrlKey;
-    if (command && event.key.toLowerCase() === "g") regroupSelected();
+    if (!command && event.key === "Escape" && selecting) switchSelecting(false);
+    else if (selected.length === 0) return;
+    else if (command && event.key.toLowerCase() === "g") regroupSelected();
     else if (!command && event.key === "Delete") removeSelected();
     else if (!command && event.key === "Escape") {
       clearSelection();
@@ -296,6 +308,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     setDialog(null);
     dispatch({ type: "load", deck: loaded });
     setSelectedIds(new Set());
+    setSelecting(false);
     focusNext.current = "list";
     const copies = countCopies(printedEntries(loaded));
     setMessage(`${loaded.name} loaded with ${plural(copies, "card")} to print`);
@@ -344,14 +357,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   };
 
   const toggle = (row: PageRow, page: Page, from: "list" | "preview"): void => {
-    const next = new Set(selected.map((e) => e.id));
+    const next = new Set(selected.map((e) => e.id).filter((id) => selecting || id === row.entry.id));
     const removed = next.delete(row.entry.id);
     if (!removed) {
       next.add(row.entry.id);
       reveal(from === "list" ? findPage(page.number) : findRow({ cardKey: row.card.key, page: page.number }));
     }
     setSelectedIds(next);
-    setMessage(`${plural(next.size, "card")} selected`);
+    setMessage(selecting ? `${plural(next.size, "card")} selected` : `${cardName(row.card)} ${removed ? "not " : ""}selected`);
   };
 
   const moveTo = (row: PageRow, count: number, toPage: number): void => {
@@ -729,6 +742,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             pages={pages}
             capacity={capacity}
             selected={selectedIds}
+            selecting={selecting}
+            onSelecting={switchSelecting}
             onToggle={(row, page) => toggle(row, page, "list")}
             onQuantity={(row, quantity) => {
               changedCard.current = row.card.key;

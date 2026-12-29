@@ -86,8 +86,8 @@ describe("upscaling a deck", () => {
     expect(preview.getByRole("button", { name: "Card 1" }).title).toBe("Upscaled");
 
     await user.click(screen.getByRole("checkbox", { name: "Only show cards that are not upscaled" }));
-    expect(screen.queryByRole("checkbox", { name: "Card 1" })).toBeNull();
-    expect(screen.getByRole("checkbox", { name: "Card 3" })).toBeTruthy();
+    expect(screen.queryByText("Card 1", { selector: ".card-name" })).toBeNull();
+    expect(screen.getByText("Card 3", { selector: ".card-name" })).toBeTruthy();
     await user.click(screen.getByRole("checkbox", { name: "Only show cards that are not upscaled" }));
 
     await screen.findByText("Saved");
@@ -117,6 +117,7 @@ describe("upscaling a deck", () => {
     expect(preview.queryByRole("button", { name: "Upscale Card 1" })).toBeNull();
     expect(document.activeElement).toBe(preview.getByRole("button", { name: "Card 1" }));
 
+    await user.click(screen.getByRole("button", { name: "Select several cards" }));
     await user.click(screen.getByRole("checkbox", { name: "Card 1" }));
     await user.click(screen.getByRole("checkbox", { name: "Card 2" }));
     const bar = within(screen.getByRole("region", { name: "Selected cards" }));

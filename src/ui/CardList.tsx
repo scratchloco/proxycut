@@ -14,6 +14,9 @@ interface CardListProps {
   capacity: number;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
+  /** Several cards can be selected at once. */
+  selecting: boolean;
+  onSelecting: (on: boolean) => void;
   onToggle: (row: PageRow, page: Page) => void;
   onQuantity: (row: PageRow, quantity: number) => void;
   onRemove: (row: PageRow) => void;
@@ -37,11 +40,11 @@ const matches = ({ card }: PageRow, filter: string): boolean => {
     .every((word) => text.includes(word));
 };
 
-export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actions }: CardListProps) {
+export function CardList({ ref, pages, capacity, onAddCustom, onTokens, onSelecting, ...actions }: CardListProps) {
   const id = useId();
   const [filter, setFilter] = useState("");
   const [onlyUnsettled, setOnlyUnsettled] = useState(false);
-  const { stateOf } = actions;
+  const { selecting, stateOf } = actions;
   const wanted = filter.trim();
   const shown = pages
     .map((page) => ({
@@ -76,10 +79,22 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actio
           <span aria-hidden="true">+ </span>Add Card
         </Menu>
       </div>
-      <label className="field-inline only-unsettled">
-        <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />
-        Only show cards that are not upscaled
-      </label>
+      <div className="card-list-options">
+        <label className="field-inline">
+          <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />
+          Only show cards that are not upscaled
+        </label>
+        <button
+          type="button"
+          className="select-toggle"
+          data-on={selecting}
+          aria-label={selecting ? "Done selecting" : "Select several cards"}
+          title={selecting ? "Done selecting (Esc)" : "Select several cards"}
+          onClick={() => onSelecting(!selecting)}
+        >
+          {selecting ? "Done" : "Select"}
+        </button>
+      </div>
       <p role="status" className="hint filter-result">
         {!wanted && onlyUnsettled && found === 0 && "Every card is upscaled or keeps its original art."}
         {wanted && (found === 0 ? "No cards match" : `${plural(found, "card")} found`)}
@@ -98,7 +113,7 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actio
   );
 }
 
-type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom" | "onTokens">;
+type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom" | "onTokens" | "onSelecting">;
 
 interface PageSectionProps extends Actions {
   page: Page;
@@ -134,7 +149,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
           label={`More for page ${page.number}`}
           className="more"
           items={[
-            { label: "Select page", onSelect: () => onSelectPage(page) },
+            ...(actions.selecting ? [{ label: "Select page", onSelect: () => onSelectPage(page) }] : []),
             { label: "Clear page", onSelect: () => onClearPage(page) },
           ]}
         >
@@ -161,11 +176,12 @@ type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage"> & {
   free: number;
 };
 
-function CardRow({ row, page, free, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
+function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
   const isSelected = selected.has(entry.id);
+  const checkbox = `select-${page.number}-${entry.id}`;
   const art = facesOf(card)?.[0].previewUrl;
   const thumbnail = art ? <img src={art} alt="" width={24} height={34} loading="lazy" /> : <span className="no-art" />;
   const status = mainStatus(cardStatuses(card, stateOf));
@@ -177,13 +193,13 @@ function CardRow({ row, page, free, selected, onToggle, onQuantity, onRemove, on
       data-selected={isSelected}
       tabIndex={-1}
     >
-      <input
-        type="checkbox"
-        id={`select-${page.number}-${entry.id}`}
-        checked={isSelected}
-        onChange={() => onToggle(row, page)}
-      />
-      {isCustom(card) ? (
+      {selecting ? (
+        // The checkbox sits on the art, so the names stay where they are when it appears.
+        <label className="thumbnail">
+          {thumbnail}
+          <input type="checkbox" id={checkbox} checked={isSelected} onChange={() => onToggle(row, page)} />
+        </label>
+      ) : isCustom(card) ? (
         <span className="thumbnail">{thumbnail}</span>
       ) : (
         // The same action has a named button beside it, so the keyboard and screen readers skip this one.
@@ -192,9 +208,15 @@ function CardRow({ row, page, free, selected, onToggle, onQuantity, onRemove, on
         </button>
       )}
       <div className="card-row-main">
-        <label className="card-name" htmlFor={`select-${page.number}-${entry.id}`} title={name}>
-          {name}
-        </label>
+        {selecting ? (
+          <label className="card-name" htmlFor={checkbox} title={name}>
+            {name}
+          </label>
+        ) : (
+          <button type="button" className="card-name" aria-pressed={isSelected} title={name} onClick={() => onToggle(row, page)}>
+            {name}
+          </button>
+        )}
         <p className="card-version">
           {printing && (
             <a href={printing.scryfallUrl} target="_blank" rel="noreferrer" title={printing.setName}>
