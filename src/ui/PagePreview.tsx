@@ -3,7 +3,7 @@ import { cardName, hasVersions, isBlank, type CardFace, type DeckCard } from "..
 import { CardImage } from "./CardImage";
 import { IconButton } from "./IconButton";
 import { cutMarks } from "../core/cutMarks";
-import type { Page, PageRow } from "../core/pagination";
+import { labelAfter, type Page, type PageRow } from "../core/pagination";
 import { checkCardPlaces, hasBack, pageName, placeCards, type SlotArt } from "../core/printPlan";
 import type { Rect, SheetLayout, SheetSettings } from "../core/sheet";
 import { cardStatuses, type StateOf, type UpscaleStatus } from "../core/upscale";
@@ -34,14 +34,15 @@ export function PagePreview(props: PagePreviewProps) {
       <h2 id={`preview-page-${page.number}`}>
         Page {pageName(page, "front", props.cardBack)}
         {twoSided && <span className="visually-hidden">, front</span>}
-        {page.ownSheet && ", own sheet"}
+        {labelAfter(page) || (page.ownSheet && ", own sheet")}
       </h2>
       <Sheet {...props} side="front" />
       {twoSided && (
         <>
           <h3 tabIndex={-1}>
             Page {pageName(page, "back", props.cardBack)}
-            <span className="visually-hidden">, back</span> (mirrored)
+            <span className="visually-hidden">, back</span>
+            {labelAfter(page)} (mirrored)
           </h3>
           <Sheet {...props} side="back" />
         </>

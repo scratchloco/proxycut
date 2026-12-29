@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardFace } from "../core/cards";
-import type { Page } from "../core/pagination";
+import { labelAfter, type Page } from "../core/pagination";
 import { hasBack, SIDE_LETTERS, type Side } from "../core/printPlan";
 
 interface PageStripProps {
@@ -19,8 +19,8 @@ export function PageStrip({ pages, cardBack }: PageStripProps) {
   const jumpedTo = useRef<number | null>(null);
   const entries = pages.flatMap((page) =>
     hasBack(page, cardBack)
-      ? (["front", "back"] as const).map((side) => ({ number: page.number, side, letter: SIDE_LETTERS[side] }))
-      : [{ number: page.number, side: "front" as const, letter: "" }],
+      ? (["front", "back"] as const).map((side) => ({ number: page.number, side, letter: SIDE_LETTERS[side], label: labelAfter(page) }))
+      : [{ number: page.number, side: "front" as const, letter: "", label: labelAfter(page) }],
   );
   const isShown = entries.length > 1;
 
@@ -65,9 +65,9 @@ export function PageStrip({ pages, cardBack }: PageStripProps) {
 
   return (
     <nav ref={strip} className="page-strip" aria-label="Jump to page" data-letters={entries.some((entry) => entry.letter)}>
-      {entries.map(({ number, side, letter }) => {
+      {entries.map(({ number, side, letter, label }) => {
         const key = sideKey(number, side);
-        const name = letter ? `Page ${number}${letter}, ${side}` : `Page ${number}`;
+        const name = `${letter ? `Page ${number}${letter}, ${side}` : `Page ${number}`}${label}`;
         return (
           <button
             key={key}
