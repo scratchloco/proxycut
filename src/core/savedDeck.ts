@@ -1,5 +1,5 @@
 import type { BleedStyle } from "./bleed";
-import type { CardFace, CardRequest, CardVersion, DeckCard, Faces, Printing } from "./cards";
+import type { CardFace, CardRequest, CardTraits, CardVersion, DeckCard, Faces, Printing } from "./cards";
 import type { Deck, DeckSource, Entry } from "./deck";
 import { mapPrinted, type Printed } from "./printed";
 import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
@@ -147,6 +147,11 @@ function readFaces(value: unknown, readUrl: (url: unknown) => string): Faces {
   return back ? [front, back] : [front];
 }
 
+function readTraits(value: unknown): CardTraits {
+  const traits = fields(value, "traits");
+  return { typeLine: text(traits["typeLine"], "traits"), fullArt: flag(traits["fullArt"], "traits") };
+}
+
 function readPrinting(value: unknown): Printing {
   const p = fields(value, "printing");
   return {
@@ -159,6 +164,7 @@ function readPrinting(value: unknown): Printing {
     borderColor: text(p["borderColor"], "printing"),
     lowResolution: flag(p["lowResolution"], "printing"),
     isBasicLand: flag(p["isBasicLand"], "printing"),
+    ...(p["traits"] !== undefined && { traits: readTraits(p["traits"]) }),
     faces: readFaces(p["faces"], scryfallUrl),
   };
 }

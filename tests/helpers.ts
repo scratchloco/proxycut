@@ -1,5 +1,5 @@
 import type { Tables } from "../src/storage/tables";
-import type { DeckCard } from "../src/core/cards";
+import type { CardTraits, DeckCard } from "../src/core/cards";
 import type { Deck, Entry } from "../src/core/deck";
 import type { ScryfallCard } from "../src/import/scryfall";
 
@@ -52,13 +52,15 @@ interface TestCard {
   twoSided?: boolean;
   basic?: boolean;
   page?: number;
+  traits?: CardTraits;
+  border?: string;
 }
 
 /** A deck made of simple cards named after their keys. */
 export function testDeck(cards: TestCard[]): Deck {
   const face = { name: "", previewUrl: "https://cards.scryfall.io/p.jpg", printUrl: "https://cards.scryfall.io/p.png" };
   const byKey: Record<string, DeckCard> = {};
-  const entries = cards.map(({ key, name = key, quantity, twoSided, basic, page }, i): Entry => {
+  const entries = cards.map(({ key, name = key, quantity, twoSided, basic, page, traits, border }, i): Entry => {
     byKey[key] = {
       key,
       request: { name },
@@ -71,9 +73,10 @@ export function testDeck(cards: TestCard[]): Deck {
           setName: "Test",
           collectorNumber: "1",
           scryfallUrl: "https://scryfall.com",
-          borderColor: "black",
+          borderColor: border ?? "black",
           lowResolution: false,
           isBasicLand: basic ?? false,
+          ...(traits && { traits }),
           faces: twoSided ? [face, face] : [face],
         },
       },

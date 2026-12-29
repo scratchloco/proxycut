@@ -2131,9 +2131,37 @@ button.upscale-status {
   font-size: 0.875rem;
 }
 
-.select-toggle {
+.select-toggle,
+.group-cards {
   flex: none;
   min-width: 68px;
+}
+
+/* The checkbox stays on the left, and the two buttons sit together. */
+.card-list-options .field-inline {
+  margin-right: auto;
+}
+
+.group-dialog h3 {
+  margin-top: 12px;
+  font-size: 0.9375rem;
+}
+
+/* The whole dialog scrolls, so its lists do not. */
+.group-dialog ul {
+  max-height: none;
+  margin: 4px 0;
+}
+
+.group-dialog section:last-of-type {
+  margin-bottom: 12px;
+}
+
+.group-dialog li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .card-list .select-toggle[data-on="true"] {

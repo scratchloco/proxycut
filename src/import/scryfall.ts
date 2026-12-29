@@ -1,4 +1,4 @@
-import { printingOf, type CardFace, type CardRequest, type CardVersion, type DeckCard, type Printing } from "../core/cards";
+import { printingOf, type CardFace, type CardRequest, type CardTraits, type CardVersion, type DeckCard, type Printing } from "../core/cards";
 import { ImportError } from "./errors";
 
 const COLLECTION_URL = "https://api.scryfall.com/cards/collection";
@@ -20,6 +20,7 @@ export interface ScryfallCard {
   collector_number: string;
   scryfall_uri: string;
   border_color: string;
+  full_art?: boolean;
   image_status: string;
   released_at?: string;
   oracle_id?: string;
@@ -203,6 +204,11 @@ export async function findTokens(cards: readonly DeckCard[], signal?: AbortSigna
   return [...tokens.values()].sort((a, b) => a.card.request.name.localeCompare(b.card.request.name));
 }
 
+/** What kind of card each of these is, by Scryfall id. */
+export async function findTraits(ids: readonly string[], signal?: AbortSignal): Promise<Map<string, CardTraits>> {
+  return new Map((await fetchById(ids, signal)).map((card) => [card.id, traitsOf(card)]));
+}
+
 async function fetchById(ids: readonly string[], signal?: AbortSignal): Promise<ScryfallCard[]> {
   const cards: ScryfallCard[] = [];
   for (let start = 0; start < ids.length; start += BATCH_SIZE) {
@@ -263,11 +269,17 @@ function withArt(card: ScryfallCard, status: "exact" | "unconfirmed"): CardVersi
   return printing ? { status, printing } : missing("Scryfall has no picture of this version.");
 }
 
+/** A card with two faces is the kind of card that its front is. */
+const traitsOf = (card: ScryfallCard): CardTraits => ({
+  typeLine: frontName(card.type_line ?? card.card_faces?.[0]?.type_line ?? ""),
+  fullArt: card.full_art === true,
+});
+
 /** Null when Scryfall has no picture of the card. */
 function printingFrom(card: ScryfallCard): Printing | null {
   const faces = facesOf(card);
   if (!faces) return null;
-  const typeLine = card.type_line ?? card.card_faces?.[0]?.type_line ?? "";
+  const traits = traitsOf(card);
   return {
     scryfallId: card.id,
     name: card.name,
@@ -277,7 +289,8 @@ function printingFrom(card: ScryfallCard): Printing | null {
     scryfallUrl: card.scryfall_uri,
     borderColor: card.border_color,
     lowResolution: card.image_status !== "highres_scan",
-    isBasicLand: /\bBasic\b.*\bLand\b/.test(frontName(typeLine)),
+    isBasicLand: /\bBasic\b.*\bLand\b/.test(traits.typeLine),
+    traits,
     faces,
   };
 }

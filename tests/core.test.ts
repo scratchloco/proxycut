@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cardFor, changeDeck, countCards, countCopies, printedEntries, roomOnPage, type Deck } from "../src/core/deck";
+import { customCard } from "../src/core/customCard";
+import { canPack, cardFor, changeDeck, countCards, countCopies, printedEntries, roomOnPage, type Deck, type DeckAction } from "../src/core/deck";
 import { sidesOf } from "../src/core/cards";
 import { record, redo, startHistory, undo } from "../src/core/history";
 import { paginate } from "../src/core/pagination";
@@ -157,6 +158,29 @@ describe("deck changes", () => {
     expect(show(more)).toEqual(["8a", "8b", "2b", "4a", "1e", "1d"]);
   });
 
+  it("packs everything onto the fewest pages again", () => {
+    const deck = testDeck([
+      { key: "a", quantity: 6 },
+      { key: "b", quantity: 10 },
+      { key: "d", quantity: 1, twoSided: true },
+      { key: "e", quantity: 1, twoSided: true },
+    ]);
+    expect(canPack(deck, 8)).toBe(false);
+    const own = customCard("mine", "Mine", { url: "blob:x", width: 1, height: 1 }, null, 3);
+    const steps: DeckAction[] = [
+      { type: "regroup", entryIds: ["b/e1", "d/e2"] },
+      { type: "add-blank", sides: "one-sided", toPage: 0, spot: 0 },
+      { type: "move-copies", entryId: "a/e0", count: 2, toPage: 2 },
+      { type: "add-custom", card: own, quantity: 2 },
+    ];
+    const arranged = steps.reduce((next, step) => changeDeck(next, step, 8), deck);
+    expect(canPack(arranged, 8)).toBe(true);
+    const packed = changeDeck(arranged, { type: "pack" }, 8);
+    expect(show(packed)).toEqual(["6a 2b", "8b", `2${own.key}`, "1d 1e"]);
+    expect(paginate(packed, 8).some((p) => p.ownSheet)).toBe(false);
+    expect(canPack(packed, 8)).toBe(false);
+  });
+
   it("removes several cards at once", () => {
     const three = testDeck([{ key: "a", quantity: 8 }, { key: "b", quantity: 3 }, { key: "c", quantity: 1 }]);
     expect(show(changeDeck(three, { type: "remove-entries", entryIds: ["a/e0", "c/e2"] }, 8))).toEqual(["3b"]);
@@ -217,6 +241,11 @@ describe("deck changes", () => {
       expect(strays).toEqual([]);
       const guests = pages.filter((p) => p.ownSheet).flatMap((p) => p.rows.filter((r) => r.entry.pinnedPage === null));
       expect(guests).toEqual([]);
+      const packed = changeDeck(current, { type: "pack" }, 8);
+      const sorted = (d: Deck) => copiesByCard(d.entries.map((e) => `${e.cardKey} ${e.quantity} -`));
+      const sides = (["one-sided", "two-sided"] as const).map((s) => countCopies(current.entries.filter((e) => sidesOf(cardFor(current, e)) === s)));
+      if (paginate(packed, 8).length !== sides.reduce((n, copies) => n + Math.ceil(copies / 8), 0)) throw new Error("Not the fewest pages");
+      expect(sorted(packed)).toEqual(sorted(current));
     }
   });
 });

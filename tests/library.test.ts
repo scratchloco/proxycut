@@ -35,7 +35,7 @@ async function richDeck(): Promise<Deck> {
     { type: "add-blank", sides: "one-sided", toPage: 1, spot: 0 },
     { type: "add-blank", sides: "two-sided", toPage: 0, spot: 0 },
   ];
-  const deck = fromArchidekt(testDeck([{ key: "a", quantity: 12 }, { key: "b", quantity: 2, twoSided: true }]));
+  const deck = fromArchidekt(testDeck([{ key: "a", quantity: 12, traits: { typeLine: "Land", fullArt: true } }, { key: "b", quantity: 2, twoSided: true }]));
   return steps.reduce((next, step) => changeDeck(next, step, CAPACITY), deck);
 }
 

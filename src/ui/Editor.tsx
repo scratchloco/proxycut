@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ADDED, cardName, sidesOf, staysPut, type DeckCard, type Printing } from "../core/cards";
+import { withTraits } from "../core/cardGroups";
+import { ADDED, cardName, sidesOf, staysPut, type CardTraits, type DeckCard, type Printing } from "../core/cards";
 import {
   changeDeck,
   countBasicLands,
@@ -13,6 +14,7 @@ import {
   type Deck,
   type DeckAction,
   type DeckSource,
+  type Entry,
   type LeftOut,
 } from "../core/deck";
 import { SITES, type DeckLink } from "../core/sites";
@@ -42,6 +44,7 @@ import { DeckPrintPanel } from "./DeckPrintPanel";
 import { DragLayer, type Dragged, type Landing } from "./DragLayer";
 import { DeckSwitcher } from "./DeckSwitcher";
 import { CopyDeckForm } from "./CopyDeckForm";
+import { GroupDialog } from "./GroupDialog";
 import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
@@ -94,6 +97,8 @@ type JobAction =
   | { type: "papers-elsewhere"; papers: Papers }
   /** Null forgets that anything was printed. */
   | { type: "printed"; deckId: string; printed: Printed | null }
+  /** What kind of cards these are, for cards saved without that. */
+  | { type: "traits"; found: ReadonlyMap<string, CardTraits> }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -124,6 +129,8 @@ function changeJob(history: History<PrintJob>, action: JobAction): History<Print
         if (step.deck?.id !== action.deckId) return step;
         return { ...step, deck: withPrinted(step.deck, action.printed) };
       });
+    case "traits":
+      return amend(history, (step) => (step.deck ? { ...step, deck: withTraits(step.deck, action.found) } : step));
     case "undo":
       return undo(history);
     case "redo":
@@ -166,6 +173,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [picking, setPicking] = useState<{ cardKey: string; sharpOnly: boolean } | null>(null);
   /** Picking copies for a new print list, and the entries picked from the start. */
   const [picks, setPicks] = useState<{ kind: "correction" | "list"; entryIds: ReadonlySet<string>; fromPrint?: true } | null>(null);
+  const [grouping, setGrouping] = useState(false);
   const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
   /** Why a card is in the deck but not in My cards. */
@@ -281,10 +289,11 @@ export function Editor({ library, account, start }: { library: Library; account:
     setSelectedIds(new Set());
   };
 
-  const regroupSelected = (): void => {
+  /** Puts cards on their own pages. Without a name for them, the announcement counts them. */
+  const regroup = (entries: readonly Entry[], name?: string): void => {
     if (!deck) return;
-    const action: DeckAction = { type: "regroup", entryIds: selected.map((e) => e.id) };
-    const keys = new Set(selected.map((e) => e.cardKey));
+    const action: DeckAction = { type: "regroup", entryIds: entries.map((e) => e.id) };
+    const keys = new Set(entries.map((e) => e.cardKey));
     const landed = paginate(changeDeck(deck, action, capacity), capacity).filter((p) =>
       p.rows.some((r) => r.entry.ownSheet && keys.has(r.card.key)),
     );
@@ -292,7 +301,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     const row = first?.rows.find((r) => keys.has(r.card.key));
     if (first && row) focusNext.current = { cardKey: row.card.key, page: first.number };
     const where = landed.length === 1 ? "page" : "pages";
-    change(action, `${plural(keys.size, "card")} regrouped on ${where} ${landed.map((p) => p.number).join(", ")}`);
+    change(action, `${name ?? plural(keys.size, "card")} regrouped on ${where} ${landed.map((p) => p.number).join(", ")}`);
     setSelectedIds(new Set());
   };
 
@@ -359,7 +368,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     const command = event.metaKey || event.ctrlKey;
     if (!command && event.key === "Escape" && selecting) switchSelecting(false);
     else if (selected.length === 0) return;
-    else if (command && event.key.toLowerCase() === "g") regroupSelected();
+    else if (command && event.key.toLowerCase() === "g") regroup(selected);
     else if (!command && event.key === "Delete") removeSelected();
     else if (!command && event.key === "Escape") {
       clearSelection();
@@ -924,6 +933,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             selected={selectedIds}
             selecting={selecting}
             onSelecting={switchSelecting}
+            onGroup={() => setGrouping(true)}
             onToggle={(row, page) => toggle(row, page, "list")}
             onQuantity={(row, quantity) => {
               changedCard.current = row.card.key;
@@ -992,7 +1002,7 @@ export function Editor({ library, account, start }: { library: Library; account:
               isUpscaled={toUpscale(selectedCards).length === 0}
               onUpscale={() => void upscaleCards(selectedCards)}
               onMove={() => setMoving("selected")}
-              onRegroup={regroupSelected}
+              onRegroup={() => regroup(selected)}
               onPickVersion={(card) => setPicking({ cardKey: card.key, sharpOnly: false })}
               onAddBlank={
                 onlySelected && onlyPage && hasRoom(onlyPage)
@@ -1116,6 +1126,25 @@ export function Editor({ library, account, start }: { library: Library; account:
             load(makePrintList(deck, copies, crypto.randomUUID(), name));
             // A correction set is ready to print. A list may still need more copies.
             if (picks.kind === "correction") setDialog("print");
+          }}
+        />
+      )}
+      {grouping && (
+        <GroupDialog
+          deck={deck}
+          capacity={capacity}
+          onFound={(found) => dispatch({ type: "traits", found })}
+          onClose={() => setGrouping(false)}
+          onGroup={(group) => {
+            setGrouping(false);
+            regroup(group.entries, group.name);
+          }}
+          onPack={() => {
+            setGrouping(false);
+            focusNext.current = "list";
+            const action: DeckAction = { type: "pack" };
+            change(action, `All cards packed onto ${plural(paginate(changeDeck(deck, action, capacity), capacity).length, "page")}`);
+            setSelectedIds(new Set());
           }}
         />
       )}
