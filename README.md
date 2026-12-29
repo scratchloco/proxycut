@@ -10,6 +10,8 @@ Decks save in your browser as you work, with your own images. Each paper preset 
 
 Upscale card art to about 600 dots per inch in the browser, on your own graphics chip, or bring in pictures from Upscayl. Every card shows its status, and you can compare before and after or keep the original.
 
+Print again without starting over: only the cards that are new or changed since the last PDF, a correction set of the copies that printed or cut badly, or a print list saved from any cards you pick.
+
 A two-sided test sheet and matching cut file check your printer and cutter.
 
 ## Run it on your computer

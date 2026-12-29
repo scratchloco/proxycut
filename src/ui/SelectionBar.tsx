@@ -17,6 +17,8 @@ interface SelectionBarProps {
   onCheckCards: (on: boolean) => void;
   /** Null lets the app decide. */
   onBleedStyle: (style: BleedStyle | null) => void;
+  onCorrect: () => void;
+  onSaveList: () => void;
   onRemove: () => void;
   onClear: () => void;
 }
@@ -34,6 +36,8 @@ export function SelectionBar({
   onPickVersion,
   onCheckCards,
   onBleedStyle,
+  onCorrect,
+  onSaveList,
   onRemove,
   onClear,
 }: SelectionBarProps) {
@@ -76,6 +80,12 @@ export function SelectionBar({
         <div>
           <button type="button" aria-keyshortcuts="Control+G Meta+G" title="Ctrl+G or Cmd+G" onClick={onRegroup}>
             Regroup into {cards.length === 1 ? "its" : "their"} own sheet
+          </button>
+          <button type="button" onClick={onCorrect}>
+            Make correction set
+          </button>
+          <button type="button" onClick={onSaveList}>
+            Save as print list
           </button>
           {only && others.length === 0 && !isCustom(only) && (
             <button type="button" onClick={() => onPickVersion(only)}>

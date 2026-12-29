@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { customCard } from "../src/core/customCard";
 import { changeDeck, type Deck } from "../src/core/deck";
 import { activePaper, addPaper, mergePapers, removePaper, STARTING_PAPERS, withPaper } from "../src/core/papers";
+import { paginate } from "../src/core/pagination";
+import { addPrinted, notPrinted } from "../src/core/printed";
 import { ownFaces, readSavedDeck } from "../src/core/savedDeck";
 import { cardsPerPage, LETTER_SHEET } from "../src/core/sheet";
 import { createLibrary } from "../src/storage/library";
@@ -104,6 +106,18 @@ describe("saved decks", () => {
     expect((await library.recent()).map((d) => d.copies)).toEqual([1, null]);
     await expect(library.open("broken")).rejects.toThrow("The saved data is damaged");
   });
+});
+
+it("remembers what was printed, pictures of the person's own included, and marks print lists", async () => {
+  const deck = await richDeck();
+  const printed = addPrinted(undefined, paginate(deck, CAPACITY), "2026-12-29T12:00:00.000Z", null);
+  const { id } = await createLibrary(tables).save({ ...deck, printed, isList: true });
+  const library = createLibrary(tables);
+  const { deck: opened } = await library.open(id);
+  expect(opened).toEqual({ ...deck, printed, isList: true });
+  expect(notPrinted(opened, printed).entries).toEqual([]);
+  expect((await library.recent())[0]?.isList).toBe(true);
+  expect(JSON.stringify(await tables.all("decks"))).not.toContain("blob:");
 });
 
 describe("paper presets", () => {

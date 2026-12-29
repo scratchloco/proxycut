@@ -632,6 +632,51 @@ it("switches decks and opens a new link from the deck title", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("makes a correction set from single copies, without changing the deck", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
+  await user.click(screen.getByRole("button", { name: "Make a correction set" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Make a correction set" }));
+  await user.click(dialog.getByRole("button", { name: "Make correction set" }));
+  expect(dialog.getByRole("alert").textContent).toBe("Pick at least one card.");
+  await user.click(dialog.getByRole("button", { name: "Card 2, page 1, spot 2" }));
+  await user.click(dialog.getByRole("button", { name: "Day // Night, page 3, spot 1" }));
+  expect(dialog.getByRole("status").textContent).toBe("2 copies picked");
+  const { violations } = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+  expect(violations).toEqual([]);
+  await user.click(dialog.getByRole("button", { name: "Make correction set" }));
+
+  expect(screen.getByRole("dialog", { name: "Print this deck" })).toBeTruthy();
+  expect(bothViews().list).toEqual([["Card 2"], ["Day // Night"]]);
+  await user.click(screen.getByRole("button", { name: /corrections, switch decks$/ }));
+  await user.click(await screen.findByRole("button", { name: /^Open .* 11 cards, changed/ }));
+  expect(bothViews().list).toHaveLength(3);
+});
+
+it("saves selected cards as a print list, which can be renamed, copied and filled", async () => {
+  const user = await loadDeck();
+  await user.click(inList("Card 1"));
+  await user.click(screen.getByRole("button", { name: "More" }));
+  await user.click(screen.getByRole("button", { name: "Save as print list" }));
+  const name = screen.getByLabelText("Name");
+  await user.clear(name);
+  await user.type(name, "Staples");
+  await user.click(screen.getByRole("button", { name: "Save print list" }));
+  expect(bothViews().list).toEqual([["Card 1"]]);
+
+  await user.click(screen.getByRole("button", { name: "Card 1, 1 copy" }));
+  await user.click(screen.getByRole("menuitem", { name: "Fill the page" }));
+  expect(bothViews().previews[0]).toHaveLength(8);
+
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.clear(screen.getByLabelText("Deck name"));
+  await user.type(screen.getByLabelText("Deck name"), "Sol Rings{Enter}");
+  expect(screen.getByRole("button", { name: "Sol Rings, switch decks" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Duplicate" }));
+  await user.click(await screen.findByRole("button", { name: "Sol Rings copy, switch decks" }));
+  expect(await screen.findByRole("button", { name: /^Open Sol Rings Print list, 8 cards/ })).toBeTruthy();
+});
+
 it("selects one card at a time until several are asked for", async () => {
   const user = await loadDeck();
   const pressed = (name: string) => inList(name).getAttribute("aria-pressed");

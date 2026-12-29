@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { facesOf } from "../core/cards";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { cardByKey, countCopies, printedEntries } from "../core/deck";
+import { cardsPerPage } from "../core/sheet";
+import { cardName, facesOf } from "../core/cards";
 import type { Deck } from "../core/deck";
-import type { Page } from "../core/pagination";
+import { paginate, type Page } from "../core/pagination";
+import { addPrinted, notPrinted, type Printed } from "../core/printed";
 import { printFiles, type PrintFile } from "../core/printPlan";
 import type { FindUpscaled } from "../export/cardArt";
 import type { Paper } from "../core/papers";
@@ -17,28 +20,57 @@ interface DeckPrintPanelProps {
   paper: Paper;
   /** The sheet measurements do not work, so nothing can print. */
   hasProblems: boolean;
-  /** Pictures that would print sharper once upscaled. */
-  notUpscaled: number;
+  /** Pictures on these pages that would print sharper once upscaled. */
+  notUpscaledOn: (pages: readonly Page[]) => number;
   findUpscaled: FindUpscaled;
   onMarks: (marks: MarkChange) => void;
   onSettings: () => void;
   onUpscale: () => void;
+  /** Null forgets that anything was printed. */
+  onPrinted: (printed: Printed | null) => void;
+  onCorrect: () => void;
 }
 
 const FILE_NAMES = { "one-sided": "One-sided sheets", "two-sided": "Two-sided sheets" } as const;
 
+const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+const countOf = (deck: Deck): string => plural(countCopies(printedEntries(deck)), "card");
+
+const MOST_NAMES = 8;
+
+function namesIn(deck: Deck): string {
+  const names = [...new Set(deck.entries.map((e) => cardName(cardByKey(deck, e.cardKey))))];
+  const more = names.length - MOST_NAMES;
+  return `${names.slice(0, MOST_NAMES).join(", ")}${more > 0 ? `, and ${more} more` : ""}`;
+}
+
 export function DeckPrintPanel({
-  deck,
-  pages,
+  deck: wholeDeck,
+  pages: allPages,
   paper,
   hasProblems,
-  notUpscaled,
+  notUpscaledOn,
   findUpscaled,
   onMarks,
   onSettings,
   onUpscale,
+  onPrinted,
+  onCorrect,
 }: DeckPrintPanelProps) {
   const { sheet } = paper;
+  const id = useId();
+  /** As it was when this opened, so a PDF can be downloaded again right after it was made. */
+  const [before] = useState(wholeDeck.printed);
+  const [onlyNew, setOnlyNew] = useState(false);
+  const [counted, setCounted] = useState(false);
+  const newCards = useMemo(() => {
+    if (!before) return null;
+    const deck = notPrinted(wholeDeck, before);
+    return { deck, pages: paginate(deck, cardsPerPage(sheet)) };
+  }, [wholeDeck, before, sheet]);
+  const { deck, pages } = onlyNew && newCards ? newCards : { deck: wholeDeck, pages: allPages };
+  const notUpscaled = notUpscaledOn(pages);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +107,8 @@ export function DeckPrintPanel({
       });
       save(`${fileName(deck.name)}-${file.sides}.pdf`, "application/pdf", pdf);
       setStatus(`${FILE_NAMES[file.sides]} downloaded`);
+      onPrinted(addPrinted(wholeDeck.printed, file.pages, new Date().toISOString(), (onlyNew && before) || null));
+      setCounted(true);
     } catch (problem) {
       // Stops the other pictures too, so a failed export does not keep loading.
       const cancelled = controller.signal.aborted;
@@ -91,6 +125,31 @@ export function DeckPrintPanel({
 
   return (
     <div className="print-files">
+      {before && newCards && (
+        <fieldset className="print-choice" disabled={progress !== null}>
+          <legend>What to print</legend>
+          <p className="hint">Last PDF made {WHEN.format(new Date(before.at))}</p>
+          <label className="field-inline">
+            <input type="radio" name={id} checked={!onlyNew} onChange={() => setOnlyNew(false)} />
+            Everything ({countOf(wholeDeck)}, {plural(allPages.length, "page")})
+          </label>
+          <label className="field-inline">
+            <input
+              type="radio"
+              name={id}
+              checked={onlyNew}
+              disabled={newCards.pages.length === 0}
+              onChange={() => setOnlyNew(true)}
+            />
+            Only what is new or changed since then (
+            {newCards.pages.length === 0
+              ? "nothing"
+              : `${countOf(newCards.deck)}, ${plural(newCards.pages.length, "page")}`}
+            )
+          </label>
+          {onlyNew && <p className="hint">{namesIn(newCards.deck)}</p>}
+        </fieldset>
+      )}
       <div className="downloads">
         {files.map((file, i) => (
           <button
@@ -130,6 +189,29 @@ export function DeckPrintPanel({
         </div>
       )}
       <p role="status">{status}</p>
+      {counted && (
+        <p>
+          These cards now count as printed.{" "}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              onPrinted(before ?? null);
+              setCounted(false);
+              setStatus("These cards do not count as printed");
+              firstButton.current?.focus();
+            }}
+          >
+            They did not print
+          </button>
+        </p>
+      )}
+      <p>
+        Did some cards print or cut badly?{" "}
+        <button type="button" className="link" aria-haspopup="dialog" onClick={onCorrect}>
+          Make a correction set
+        </button>
+      </p>
       <p role="alert" className="error">
         {error}
       </p>
