@@ -1,29 +1,60 @@
 :root {
   color-scheme: light dark;
-  --surface: light-dark(#ffffff, #1e293b);
-  --canvas: light-dark(#f3f4f6, #0f172a);
-  --dots: light-dark(#d9dce1, #263349);
-  --text: light-dark(#111827, #f9fafb);
-  /* #6b7280 is just too light on the gray canvas (4.39:1), so this is the nearest shade that passes. */
-  --muted: light-dark(#666d7a, #a3b1c6);
-  --line: light-dark(#e5e7eb, #334155);
+  /*
+   * One orange, with red only for errors and deleting. Dark mode is orange on pure black, and its
+   * weaker shades are the same orange (#ff9f0a) at 75, 60, 35 and 16% strength over black. That orange
+   * is too faint to read on white (2.06:1), so light mode writes and draws in deeper ones.
+   */
+  --surface: light-dark(#ffffff, #000000);
+  --canvas: light-dark(#ffffff, #000000);
+  /* Behind the pages, so that white sheets stand out in light mode. */
+  --desk: light-dark(#fff7eb, #000000);
+  --dots: light-dark(#f0d9b5, #402803);
+  --text: light-dark(#6b3a00, #ff9f0a);
+  --muted: light-dark(#955000, #bf7708);
+  --line: light-dark(#f0d9b5, #593804);
+  /* Around menus and dialogs, which have nothing else to set them off from black. */
+  --popup-line: light-dark(#f0d9b5, #ff9f0a);
   /* Outlines that show where a control is need 3:1, which the hairline color does not reach. */
-  --control-line: light-dark(#868b95, #7688a1);
-  --accent: light-dark(#0f766e, #2dd4bf);
-  --accent-core: light-dark(#0d9488, #14b8a6);
-  --accent-soft: light-dark(#e6f4f2, #24403f);
-  --primary: #0f766e;
-  --on-primary: #ffffff;
-  --saved: #10b981;
-  --logo-moxy: light-dark(#0f766e, #2dd4bf);
-  --danger: light-dark(#b42318, #fca5a5);
-  --warning-soft: light-dark(#fdf1d7, #3f3a26);
-  --focus: light-dark(#0d9488, #2dd4bf);
+  --control-line: light-dark(#c46a00, #995f06);
+  --accent: light-dark(#a35c00, #ff9f0a);
+  --accent-core: light-dark(#a35c00, #ff9f0a);
+  --accent-soft: light-dark(#fff0d9, #291902);
+  --primary: #ff9f0a;
+  --on-primary: #000000;
+  --saved: light-dark(#c46a00, #ff9f0a);
+  --logo-moxy: light-dark(#b45c00, #d98200);
+  --danger: light-dark(#c4261d, #ff453a);
+  --warning-soft: light-dark(#fff0d9, #291902);
+  --focus: light-dark(#a35c00, #ff9f0a);
+  /* What lies over a whole window, and the progress on top of card art. Both are the same in either mode. */
+  --backdrop: rgb(0 0 0 / 55%);
+  --overlay: rgb(0 0 0 / 88%);
+  --on-overlay: #ffffff;
+  --overlay-track: rgb(255 255 255 / 30%);
+  --overlay-progress: #ff9f0a;
+  /* The logo files in public/ use these too. Change them together. */
+  --logo-card: #000000;
+  --logo-outline: #ff9f0a;
+  --logo-left: #c46a00;
+  --logo-right: #ff9f0a;
+  /* Paper is white in both modes, because it shows what prints. So is everything drawn on it. */
+  --paper: #ffffff;
+  --ink: #000000;
+  --paper-bleed: #fbe3c0;
+  --paper-slot: #f7f3ec;
+  --paper-text: #5c4a33;
+  --paper-cut: #d1137f;
+  --paper-accent: #a35c00;
+  /* At least 3:1 on both white paper and black card borders. */
+  --paper-select: #d17a00;
+  --paper-danger: #c4261d;
   /* Rounded like the card in the logo. Menus and dialogs curve more, so what is inside them fits. */
   --radius-control: 12px;
   --radius-panel: 18px;
-  --shadow: 0 4px 20px rgb(0 0 0 / 6%);
-  --shadow-float: 0 6px 24px rgb(0 0 0 / 18%);
+  /* Floating things glow orange in dark mode, where a shadow could not be seen. */
+  --shadow: 0 4px 20px light-dark(rgb(0 0 0 / 8%), transparent);
+  --shadow-float: 0 6px 24px light-dark(rgb(0 0 0 / 18%), rgb(255 159 10 / 15%));
   font: 16px/1.5 "Inter Variable", Inter, system-ui, sans-serif;
   color: var(--text);
   background: var(--canvas);
@@ -347,17 +378,17 @@ a {
 }
 
 .logo-frame {
-  fill: #ffffff;
-  stroke: #111827;
+  fill: var(--logo-card);
+  stroke: var(--logo-outline);
   stroke-width: 28;
 }
 
 .logo-left {
-  fill: #0f766e;
+  fill: var(--logo-left);
 }
 
 .logo-right {
-  fill: #10b981;
+  fill: var(--logo-right);
 }
 
 .deck-switcher {
@@ -378,7 +409,7 @@ a {
   max-height: calc(100dvh - 90px);
   padding: 12px;
   overflow-y: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--popup-line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
@@ -1057,7 +1088,7 @@ select {
   display: grid;
   min-width: 140px;
   padding: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--popup-line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
@@ -1464,7 +1495,7 @@ button.quantity {
   position: relative;
   min-width: 0;
   min-height: 0;
-  background: var(--canvas) radial-gradient(var(--dots) 1px, transparent 1.5px) 0 0 / 20px 20px;
+  background: var(--desk) radial-gradient(var(--dots) 1px, transparent 1.5px) 0 0 / 20px 20px;
 }
 
 .pages {
@@ -1533,10 +1564,9 @@ button.quantity {
   margin-top: 16px;
 }
 
-/* Paper is white in dark mode too, because it shows what prints. */
 .sheet {
   position: relative;
-  background: #ffffff;
+  background: var(--paper);
   box-shadow: var(--shadow);
 }
 
@@ -1548,49 +1578,49 @@ button.quantity {
 }
 
 .bleed {
-  fill: #cfe5e2;
+  fill: var(--paper-bleed);
 }
 
 .slot {
-  fill: #f1f3f2;
+  fill: var(--paper-slot);
 }
 
 .check-card {
-  fill: #000000;
+  fill: var(--ink);
 }
 
 .slot-name {
-  fill: #4d5a57;
+  fill: var(--paper-text);
   font-size: 5px;
   text-anchor: middle;
 }
 
 .cut-line {
   fill: none;
-  stroke: #d1137f;
+  stroke: var(--paper-cut);
   stroke-width: 0.35;
 }
 
 /* The outline makes these thin marks easier to see on screen. They print without it. */
 .hand-mark {
-  fill: #000000;
-  stroke: #000000;
+  fill: var(--ink);
+  stroke: var(--ink);
   stroke-width: 0.75px;
   vector-effect: non-scaling-stroke;
 }
 
 .hand-mark.white {
-  fill: #ffffff;
-  stroke: #ffffff;
+  fill: var(--paper);
+  stroke: var(--paper);
 }
 
 .mark {
-  fill: #000000;
+  fill: var(--ink);
 }
 
 .selected {
   fill: none;
-  stroke: #0b57d0;
+  stroke: var(--paper-select);
   stroke-width: 2.4;
 }
 
@@ -1649,9 +1679,9 @@ button.quantity {
 .drop-slot {
   position: absolute;
   border-radius: 4.76% / 3.41%;
-  background: rgb(15 118 110 / 45%);
-  outline: 4px solid #0f766e;
-  box-shadow: inset 0 0 0 3px #ffffff;
+  background: color-mix(in srgb, var(--paper-accent) 45%, transparent);
+  outline: 4px solid var(--paper-accent);
+  box-shadow: inset 0 0 0 3px var(--paper);
   pointer-events: none;
 }
 
@@ -1678,7 +1708,7 @@ button.quantity {
 }
 
 .slot-spot[data-linked] {
-  outline: 3px solid #0f766e;
+  outline: 3px solid var(--paper-accent);
 }
 
 .slot-spot .icon-button {
@@ -1706,8 +1736,8 @@ button.quantity {
   inset: auto 4px 4px;
   padding: 3px 6px 5px;
   border-radius: 6px;
-  background: rgb(15 23 42 / 88%);
-  color: #ffffff;
+  background: var(--overlay);
+  color: var(--on-overlay);
   font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1720,12 +1750,12 @@ button.quantity {
   margin-top: 2px;
   overflow: hidden;
   border-radius: 2px;
-  background: rgb(255 255 255 / 30%);
+  background: var(--overlay-track);
 }
 
 .upscale-progress > div > div {
   height: 100%;
-  background: #5eead4;
+  background: var(--overlay-progress);
 }
 
 .slot-spot:is(:hover, :focus-within) .icon-button {
@@ -1749,12 +1779,12 @@ button.quantity {
 }
 
 .slot-button:hover:not(:disabled) {
-  background: rgb(11 87 208 / 12%);
+  background: color-mix(in srgb, var(--paper-select) 12%, transparent);
 }
 
 .slot-button:focus-visible {
-  outline-color: #0b57d0;
-  box-shadow: 0 0 0 2px #ffffff;
+  outline-color: var(--paper-select);
+  box-shadow: 0 0 0 2px var(--paper);
 }
 
 .page:focus-visible {
@@ -1795,14 +1825,14 @@ button.quantity {
 .move-dialog {
   width: min(420px, calc(100vw - 32px));
   padding: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--popup-line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   color: var(--text);
 }
 
 .move-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
+  background: var(--backdrop);
 }
 
 .move-dialog .spot {
@@ -1906,29 +1936,29 @@ button.upscale-status {
 }
 
 .upscale-mark circle {
-  fill: #4d5a57;
-  stroke: #ffffff;
+  fill: var(--paper-text);
+  stroke: var(--paper);
   stroke-width: 1.5;
 }
 
 .upscale-mark path {
   fill: none;
-  stroke: #ffffff;
+  stroke: var(--paper);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) circle {
-  fill: #0f766e;
+  fill: var(--paper-accent);
 }
 
 .upscale-mark[data-status="working"] circle {
-  fill: #0b57d0;
+  fill: var(--paper-select);
 }
 
 .upscale-mark[data-status="failed"] circle {
-  fill: #a3221b;
+  fill: var(--paper-danger);
 }
 
 .mark-options {
@@ -1985,8 +2015,8 @@ button.upscale-status {
   bottom: 0;
   width: 2px;
   margin-left: -1px;
-  background: #ffffff;
-  box-shadow: 0 0 0 1px #000000;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--ink);
 }
 
 .only-original {
