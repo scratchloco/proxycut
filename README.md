@@ -22,6 +22,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 
 - **Choose the art.** Pick another version of any card, find sharper versions of blurry scans, or use your own image.
 - **Add cards.** Search by name, add custom cards, or add the tokens your deck makes.
+- **Keep your own cards.** When you are logged in, custom cards you add are saved to My cards, apart from any deck. Add them to other decks, or print them by themselves.
 - **Print backs.** Double-faced cards print with each back placed behind its front, or with both faces on one side. You can also add your own card back image.
 - **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
 - **Keep up with your deck.** Re-sync a linked deck, then choose which changes to accept. Moxfield and MTGGoldfish decks need a fresh copy of the list each time.
@@ -37,7 +38,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 ## Good to know
 
 - **Without a login, decks are saved only in the browser you made them in.** They do not sync between devices, and clearing the browser's data deletes them. Safari can also delete them after 7 days of use without a visit. To move or protect them, download a backup in Settings and restore it in the other browser.
-- **People who were invited can log in** at the top right to save decks and paper presets online and open them on any device. If two devices change the same deck, both versions are kept. Pictures you add and upscaled art stay on the device where you added or made them.
+- **People who were invited can log in** at the top right to save decks, paper presets and My cards online and open them on any device. If two devices change the same deck, both versions are kept. The images in My cards are saved online too. Other pictures you add, such as card backs, and upscaled art stay on the device where you added or made them.
 - **Upscaling needs a browser with WebGPU.** Start with Chrome on a Mac. A computer is faster than a phone.
 - **Not tested yet:** printing and cutting on real paper, Safari, real phones, and the copy steps on the real Moxfield and MTGGoldfish sites. Testing so far has been in Chrome, at desktop and phone sizes. The sheet measurements are starting values, so rely on your own test sheet.
 
@@ -72,7 +73,7 @@ This is optional. Without it, ProxyMoxy shows nothing about accounts. [Cloudflar
 2. Create a self-hosted application for your address with the path `api/account/*`, and a policy that allows the email addresses you invite. Without the path, the whole site needs a login.
 3. In `wrangler.jsonc`, set `ACCESS_TEAM` to `https://<your team>.cloudflareaccess.com` and `ACCESS_AUDIENCE` to the application's audience tag, then deploy. Neither one is secret.
 
-Each person's decks are in a Durable Object of their own. Someone you remove from the policy can no longer log in, but their decks stay.
+Each person's decks and cards are in a Durable Object of their own. Someone you remove from the policy can no longer log in, but their decks and cards stay. Cloudflare's free plan holds 5 GB for everyone together.
 
 ### Work on it
 
@@ -86,6 +87,6 @@ Each person's decks are in a Durable Object of their own. Someone you remove fro
 | `src/upscale` | Runs the upscaling model with WebGPU. `tools/pack-upscale-model.py` makes `model.bin` |
 | `src/storage` | Saves decks in the browser or an account, and makes and restores backup files |
 | `src/ui` | The screen |
-| `worker` | The helper that fetches Archidekt decks and their custom card pictures, and saves the decks of people who log in |
+| `worker` | The helper that fetches Archidekt decks and their custom card pictures, and saves the decks and cards of people who log in |
 
 Never commit card images, decklists or print files. This repository is public.

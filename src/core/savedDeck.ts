@@ -32,6 +32,18 @@ export interface Backup {
   pictures: Record<string, { type: string; data: string }>;
 }
 
+/** A custom card that is kept in an account, apart from any deck. */
+export interface MyCard {
+  format: typeof FORMAT;
+  id: string;
+  /** ISO 8601 time. */
+  addedAt: string;
+  name: string;
+  faces: Faces;
+  /** A small JPEG of the front as a data address, so a list does not need the full pictures. */
+  thumb: string | null;
+}
+
 export const FORMAT = 1;
 
 /** The address a saved deck uses for one of the person's own pictures. */
@@ -267,6 +279,23 @@ export function readSavedDeck(value: unknown): SavedDeck {
       ...(deck["printed"] !== undefined && { printed: readPrinted(deck["printed"]) }),
       ...(deck["isList"] === true && { isList: true as const }),
     },
+  };
+}
+
+const MAX_THUMB = 100_000;
+
+export function readMyCard(value: unknown): MyCard {
+  const card = fields(value, "card");
+  checkFormat(card);
+  const { thumb } = card;
+  const isThumb = typeof thumb === "string" && thumb.length <= MAX_THUMB && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(thumb);
+  return {
+    format: FORMAT,
+    id: text(card["id"], "id"),
+    addedAt: time(card["addedAt"]),
+    name: text(card["name"], "card name"),
+    faces: readFaces(card["faces"], ownUrl),
+    thumb: thumb === null || isThumb ? thumb : damaged("small picture"),
   };
 }
 

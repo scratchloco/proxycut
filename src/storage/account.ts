@@ -1,7 +1,9 @@
-import { readSavedDeck, SavedDataError } from "../core/savedDeck";
+import { readSavedDeck } from "../core/savedDeck";
 import type { Papers } from "../core/papers";
 import { addressesIn, createLibrary, type Library } from "./library";
-import { ChangedElsewhereError, type DeckSummary, type Tables } from "./tables";
+import { createMyCards, type MyCards } from "./myCards";
+import { ACCOUNT, ask, getPicture, isLoggedOut, LOGGED_OUT, put, REMOVE, send } from "./online";
+import type { DeckSummary, Tables } from "./tables";
 
 /** Decks saved online, for people who log in. Everyone else keeps using the browser's own storage. */
 export type Account =
@@ -11,53 +13,24 @@ export type Account =
   | {
       status: "in";
       email: string;
+      /** The custom cards that are kept apart from any deck. */
+      cards: MyCards;
       /** How many decks are in this browser and not in the account. */
       toCopy: () => Promise<number>;
       /** Copies those decks to the account. The ones in this browser stay. */
       copy: () => Promise<{ copied: number; unreadable: number; papers: Papers }>;
     };
 
-const ACCOUNT = "/api/account";
+export { LOGGED_OUT };
 /** Has to be a page of its own, because the login itself happens on Cloudflare's site. */
 export const LOG_IN = `${ACCOUNT}/login`;
 export const logOutAddress = (): string => `/cdn-cgi/access/logout?returnTo=${encodeURIComponent(`${location.origin}/`)}`;
 
-export const LOGGED_OUT = "You are logged out, so your latest changes are not saved. Log in again, then come back to this tab.";
-const UNREACHABLE =
-  "ProxyMoxy cannot reach your account, so your latest changes may not be saved. Check your connection, and keep this tab open. It keeps trying.";
 const UNSURE = "ProxyMoxy could not check whether you are logged in, so it shows the decks in this browser. Reload the page to try again.";
 
-function send(path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${ACCOUNT}/${path}`, {
-    ...init,
-    // Without this, an expired login answers with another website's login page.
-    headers: { "x-requested-with": "XMLHttpRequest", "content-type": "application/json" },
-    redirect: "manual",
-    signal: AbortSignal.timeout(20_000),
-  });
-}
-
-const isLoggedOut = (response: Response): boolean => response.type === "opaqueredirect" || response.status === 401;
-
-async function ask(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await send(path, init).catch((problem: unknown) => {
-    console.error(problem);
-    throw new SavedDataError(UNREACHABLE);
-  });
-  if (isLoggedOut(response)) throw new SavedDataError(LOGGED_OUT);
-  if (response.status === 204) return undefined;
-  if (response.status === 409) throw new ChangedElsewhereError();
-  const answer: unknown = await response.json().catch(() => null);
-  if (response.ok && answer !== null) return answer;
-  const isRefused = response.status === 400 && typeof answer === "object" && answer !== null && "error" in answer;
-  throw new SavedDataError(isRefused ? String(answer.error) : UNREACHABLE);
-}
-
-const put = (value: unknown): RequestInit => ({ method: "PUT", body: JSON.stringify(value) });
-const REMOVE: RequestInit = { method: "DELETE" };
-
 /**
- * Decks and paper presets online, pictures in this browser. A note of the pictures that each online
+ * Decks and paper presets online, pictures in this browser. The pictures of someone's saved cards are
+ * online too, and are copied here when a deck needs one. A note of the pictures that each online
  * deck uses is kept here, so that they are not tidied away while nobody is logged in.
  */
 export function accountTables(email: string, here: Tables) {
@@ -76,7 +49,12 @@ export function accountTables(email: string, here: Tables) {
     get: async (table, key) => {
       if (table === "decks") return getDeck(key);
       if (table === "settings") return key === "papers" ? ask("papers") : undefined;
-      return here.get(table, key);
+      const found = await here.get(table, key);
+      if (found !== undefined || table !== "pictures") return found;
+      const picture = await getPicture(key);
+      // Only saves a download next time, so a full browser is no problem.
+      if (picture) await here.put("pictures", key, picture).catch(console.error);
+      return picture;
     },
     all: async (table) =>
       table === "decks" ? Promise.all((await list()).map(({ id }) => getDeck(id))) : here.all(table),
@@ -155,5 +133,5 @@ export async function connect(here: Tables): Promise<{ library: Library; account
     }
     return { copied, unreadable, papers: await local.papers() };
   };
-  return { library, account: { status: "in", email, toCopy: async () => (await missing()).length, copy } };
+  return { library, account: { status: "in", email, cards: createMyCards(email, tables, here), toCopy: async () => (await missing()).length, copy } };
 }

@@ -1,5 +1,5 @@
 import { facesOf, type DeckCard } from "./cards";
-import { printedEntries, type Deck, type Entry } from "./deck";
+import { printedEntries, type CardCopies, type Deck, type Entry } from "./deck";
 import type { Page } from "./pagination";
 
 /** What was in the PDFs made for a deck so far. */
@@ -81,6 +81,22 @@ export function makePrintList(deck: Deck, picked: ReadonlyMap<string, number>, i
     entries,
     includeBasicLands: true,
     cardBack: deck.cardBack,
+    notes: [],
+    source: null,
+    isList: true,
+  };
+}
+
+/** A print list of the person's own cards, which come from no deck. */
+export function listOfCards(cards: readonly CardCopies[], id: string): Deck {
+  const [first, ...others] = cards;
+  return {
+    id,
+    name: first && others.length === 0 ? first.card.request.name : "Custom cards",
+    cards: Object.fromEntries(cards.map(({ card }) => [card.key, card])),
+    entries: cards.map(({ card, quantity }) => ({ id: `${card.key}/1`, cardKey: card.key, quantity, pinnedPage: null })),
+    includeBasicLands: true,
+    cardBack: null,
     notes: [],
     source: null,
     isList: true,

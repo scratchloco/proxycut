@@ -10,14 +10,16 @@ interface AddCustomDialogProps {
   sheet: SheetSettings;
   /** A card in the deck that needs a picture. Without one, this adds a new card. */
   card?: DeckCard;
-  onAdd: (card: DeckCard, quantity: number) => void;
+  /** Offers to keep the card in the person's account too. */
+  canKeep: boolean;
+  onAdd: (card: DeckCard, quantity: number, keep: boolean) => void;
   onClose: () => void;
 }
 
 /** An eighth of an inch, which most card printers ask for. */
 const USUAL_BLEED = 3.175;
 
-export function AddCustomDialog({ sheet, card, onAdd, onClose }: AddCustomDialogProps) {
+export function AddCustomDialog({ sheet, card, canKeep, onAdd, onClose }: AddCustomDialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const frontInput = useRef<HTMLInputElement>(null);
@@ -57,8 +59,9 @@ export function AddCustomDialog({ sheet, card, onAdd, onClose }: AddCustomDialog
             frontInput.current?.focus();
             return;
           }
-          const quantity = Number(new FormData(event.currentTarget).get("quantity"));
-          onAdd(customCard(crypto.randomUUID(), name.trim(), front, back, bleed), quantity);
+          const form = new FormData(event.currentTarget);
+          const made = customCard(crypto.randomUUID(), name.trim(), front, back, bleed);
+          onAdd(made, Number(form.get("quantity")), form.has("keep"));
         }}
       >
         <div className="field">
@@ -148,6 +151,12 @@ export function AddCustomDialog({ sheet, card, onAdd, onClose }: AddCustomDialog
               <input id={`${id}-quantity`} name="quantity" type="number" min={1} max={MAX_COPIES} required defaultValue={1} />
             </div>
           </>
+        )}
+        {canKeep && (
+          <label className="field-inline">
+            <input type="checkbox" name="keep" defaultChecked />
+            Also save it to My cards, to print again without this deck
+          </label>
         )}
         <div className="dialog-actions">
           <button type="submit" className="primary">

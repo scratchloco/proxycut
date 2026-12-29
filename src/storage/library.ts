@@ -128,8 +128,7 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
       let lostPictures = 0;
       const urls = new Map<string, string>();
       for (const hash of picturesIn(saved.deck)) {
-        const picture = pageAddress(hash) ? null : await tables.get("pictures", hash);
-        const url = pageAddress(hash) ?? (isPicture(picture) ? await keepPicture(picture.bytes, picture.type) : null);
+        const url = await openPicture(tables, hash);
         if (url) urls.set(hash, url);
         else lostPictures += 1;
       }
@@ -247,6 +246,14 @@ const picturesIn = (deck: SavedDeck["deck"]): Set<string> =>
 export const addressesIn = (stored: unknown): string[] => [
   ...new Set([...JSON.stringify(stored).matchAll(/"(https:[^"]+|picture:[0-9a-f]{64})"/g)].flatMap(([, address]) => address ?? [])),
 ];
+
+/** Gives a saved picture an address on the page. Null if it is no longer saved. */
+export async function openPicture(tables: Tables, hash: string): Promise<string | null> {
+  const open = pageAddress(hash);
+  if (open) return open;
+  const picture = await tables.get("pictures", hash);
+  return isPicture(picture) ? keepPicture(picture.bytes, picture.type) : null;
+}
 
 const updatedAtOf = (stored: unknown): unknown =>
   typeof stored === "object" && stored !== null && "updatedAt" in stored ? stored.updatedAt : null;
