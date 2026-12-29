@@ -89,6 +89,7 @@ it("moves a card to another page and keeps focus on it", async () => {
 it("adds copies, and basic lands only when asked", async () => {
   const user = await loadDeck();
   expect(bothViews().list.flat()).not.toContain("Forest");
+  await user.click(screen.getByRole("button", { name: "Settings" }));
   await user.click(screen.getByRole("checkbox", { name: "Print basic lands (1)" }));
   expect(bothViews().list.flat()).toContain("Forest");
   await user.click(screen.getByRole("button", { name: "One more Card 1" }));
@@ -173,7 +174,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   const refresh = await screen.findByRole("button", { name: "Refresh from Archidekt" });
   await user.click(refresh);
-  await screen.findByText("Up to date with Archidekt");
+  await screen.findByText("Up to date");
 
   archidekt.cards = [deckRow(1, 2), deckRow(3), deckRow(5)];
   await user.click(refresh);
@@ -183,7 +184,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   await user.click(dialog.getByRole("button", { name: "Apply 2 changes" }));
   expect(bothViews().previews).toEqual([["Card 1", "Card 2", "Card 3", "Card 1", "Card 5"]]);
   await user.click(refresh);
-  await screen.findByText("Up to date with Archidekt");
+  await screen.findByText("Up to date");
 
   archidekt.ok = false;
   await user.click(refresh);
@@ -199,6 +200,7 @@ it("leaves a slot empty and says why when a version is missing", async () => {
 
 it("warns when a measurement does not work, and can reset it", async () => {
   const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
   await user.click(screen.getByText("Sheet measurements"));
   const gap = screen.getByLabelText("Gap between cards");
   await user.clear(gap);
@@ -211,8 +213,33 @@ it("warns when a measurement does not work, and can reset it", async () => {
 it("offers the printer setup before any deck is loaded", async () => {
   render(<App library={createLibrary(tables)} />);
   await screen.findByRole("heading", { level: 1 });
-  await userEvent.setup().click(screen.getByText("Test sheet"));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(screen.getByText("Test sheet"));
   expect(screen.getByText(/255.75 mm wide and 177.25 mm high/)).toBeTruthy();
+});
+
+it("keeps every option in Settings, and deck actions on the main screen", async () => {
+  const user = await loadDeck();
+  expect(screen.queryByText("Sheet measurements")).toBeNull();
+  expect(screen.getByText("1 basic land left out. You can print them from Settings.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const dialog = screen.getByRole("dialog", { name: "Settings" });
+  const settings = within(dialog);
+  for (const name of ["Show cut lines, bleed and marks", "Print basic lands (1)", "Print the deck name and page number in the margin"]) {
+    expect(settings.getByRole("checkbox", { name })).toBeTruthy();
+  }
+  for (const label of ["Card back image (optional)", "Paper preset", "Gap between cards", "Restore a backup file"]) {
+    expect(settings.getByLabelText(label)).toBeTruthy();
+  }
+  expect(settings.getByText("Test sheet")).toBeTruthy();
+  await user.click(settings.getByRole("checkbox", { name: "Print basic lands (1)" }));
+  // The page behind an open dialog is silent to screen readers.
+  expect(settings.getByText("1 basic land added").getAttribute("role")).toBe("status");
+  expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  dialog.dispatchEvent(new Event("close"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(bothViews().list.flat()).toContain("Forest");
 });
 
 it("explains a failed load and puts focus back in the box", async () => {
@@ -258,7 +285,7 @@ it("says which art could not be loaded instead of making a PDF with gaps", async
 it("brings the deck and every change back after a reload, and lists it with the recent decks", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Remove Card 1 from page 1" }));
-  await screen.findByText("Saved in this browser");
+  await screen.findByText("Saved");
   const before = bothViews();
   cleanup();
   render(<App library={createLibrary(tables)} />);
@@ -276,7 +303,7 @@ it("brings the deck and every change back after a reload, and lists it with the 
 
 it("deletes a saved deck only after a second click", async () => {
   const user = await loadDeck();
-  await screen.findByText("Saved in this browser");
+  await screen.findByText("Saved");
   cleanup();
   history.replaceState(null, "", "/");
   render(<App library={createLibrary(tables)} />);
@@ -297,7 +324,7 @@ it("says so when a change cannot be saved, and saves again once it can", async (
   expect(screen.getByText("Not saved")).toBeTruthy();
   tables.put = put;
   await user.click(screen.getByRole("button", { name: "One more Card 1" }));
-  await screen.findByText("Saved in this browser");
+  await screen.findByText("Saved");
   expect(screen.queryByText(/storage is full/)).toBeNull();
 });
 
@@ -339,6 +366,7 @@ it("warns about blurry scans and swaps in a version the person picks", async () 
 
 it("keeps separate measurements and notes for each paper", async () => {
   const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
   const paper = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Paper preset" });
   const gap = () => screen.getByLabelText<HTMLInputElement>("Gap between cards").value;
   await user.type(screen.getByLabelText("Gap between cards"), "{Control>}a{/Control}2{Enter}");

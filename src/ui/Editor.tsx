@@ -20,7 +20,9 @@ import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
 import type { Library } from "../storage/library";
 import { AddCustomDialog } from "./AddCustomDialog";
+import { BackupPanel } from "./BackupPanel";
 import { BlurryNotice } from "./BlurryNotice";
+import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { ImportForm } from "./ImportForm";
@@ -30,6 +32,7 @@ import { PagePreview } from "./PagePreview";
 import { RefreshDialog } from "./RefreshDialog";
 import { SavedDecks } from "./SavedDecks";
 import { SelectionBar, twoFaced } from "./SelectionBar";
+import { SettingsDialog, SettingsSection } from "./SettingsDialog";
 import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
@@ -115,6 +118,9 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
   const saving = useAutosave(library, history.present, start);
+  const [showSettings, setShowSettings] = useState(false);
+  /** Goes up when a backup adds decks, so the list of recent decks knows to look again. */
+  const [restores, setRestores] = useState(0);
   const [showGuides, setShowGuides] = useState(true);
   const [pageWidth, setPageWidth] = useState(420);
   const listRef = useRef<HTMLElement>(null);
@@ -288,10 +294,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     <SavedDecks
       library={library}
       openId={deck && saving.savedId}
-      savedCount={saving.count}
-      papers={papers}
+      savedCount={saving.count + restores}
       onOpen={openSaved}
-      onPapers={(next) => dispatch({ type: "papers", papers: next })}
     />
   );
 
@@ -301,25 +305,86 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     </div>
   );
 
-  const setup = (
-    <>
-      <PaperPanel
-        papers={papers}
-        onChange={(next, announcement) => {
-          dispatch({ type: "papers", papers: next });
-          setMessage(announcement);
-        }}
-      />
-      <SheetPanel
-        sheet={sheet}
-        problems={problems}
-        onChange={(next) => {
-          dispatch({ type: "papers", papers: withSheet(papers, next) });
-          setMessage("Sheet measurements changed");
-        }}
-      />
-      <TestSheetPanel sheet={sheet} />
-    </>
+  const settingsButton = (
+    <button type="button" onClick={() => setShowSettings(true)}>
+      Settings
+    </button>
+  );
+
+  const basics = deck ? countBasicLands(deck) : 0;
+  const settings = showSettings && (
+    <SettingsDialog message={message} onClose={() => setShowSettings(false)}>
+      {deck && (
+        <SettingsSection title="Page previews">
+          <label className="field-inline">
+            <input type="checkbox" checked={showGuides} onChange={(e) => setShowGuides(e.target.checked)} />
+            Show cut lines, bleed and marks
+          </label>
+        </SettingsSection>
+      )}
+      {deck && (
+        <SettingsSection title="This deck">
+          {basics > 0 && (
+            <label className="field-inline">
+              <input
+                type="checkbox"
+                checked={deck.includeBasicLands}
+                onChange={(e) =>
+                  change(
+                    { type: "include-basic-lands", include: e.target.checked },
+                    e.target.checked ? `${plural(basics, "basic land")} added` : `${plural(basics, "basic land")} left out`,
+                  )
+                }
+              />
+              Print basic lands ({basics})
+            </label>
+          )}
+          <CardBackField
+            cardBack={deck.cardBack}
+            onChange={(face) =>
+              change({ type: "card-back", face }, face ? "Card back added to every sheet" : "Card back removed")
+            }
+          />
+        </SettingsSection>
+      )}
+      <SettingsSection title="Paper and sheet">
+        <PaperPanel
+          papers={papers}
+          onChange={(next, announcement) => {
+            dispatch({ type: "papers", papers: next });
+            setMessage(announcement);
+          }}
+        />
+        <SheetPanel
+          sheet={sheet}
+          problems={problems}
+          onChange={(next) => {
+            dispatch({ type: "papers", papers: withSheet(papers, next) });
+            setMessage("Sheet measurements changed");
+          }}
+        />
+        <label className="field-inline">
+          <input
+            type="checkbox"
+            checked={sheet.labels}
+            onChange={({ target: { checked: labels } }) => {
+              dispatch({ type: "papers", papers: withSheet(papers, { ...sheet, labels }) });
+              setMessage(labels ? "Sheet labels on" : "Sheet labels off");
+            }}
+          />
+          Print the deck name and page number in the margin
+        </label>
+        <TestSheetPanel sheet={sheet} />
+      </SettingsSection>
+      <SettingsSection title="Backup">
+        <BackupPanel
+          library={library}
+          papers={papers}
+          onPapers={(next) => dispatch({ type: "papers", papers: next })}
+          onRestored={() => setRestores((n) => n + 1)}
+        />
+      </SettingsSection>
+    </SettingsDialog>
   );
 
   if (!deck) {
@@ -331,7 +396,9 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         <ImportForm onLoad={load} />
         {savedDecks}
         <h2>Printer and cutter setup</h2>
-        {setup}
+        <p className="hint">Paper, sheet measurements, a test sheet and backups are in Settings.</p>
+        <div>{settingsButton}</div>
+        {settings}
       </main>
     );
   }
@@ -344,14 +411,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
 
   const pickingCard = picking && deck.cards[picking.cardKey];
   const copies = countCopies(printedEntries(deck));
-  const basics = countBasicLands(deck);
   const { source } = deck;
   const latest = refresh.status === "found" ? refresh.latest : null;
   const changes = latest ? findChanges(deck, latest) : [];
   const refreshNote = {
     idle: "",
     checking: "Checking Archidekt",
-    found: changes.length === 0 ? "Up to date with Archidekt" : "",
+    found: changes.length === 0 ? "Up to date" : "",
     failed: "",
   }[refresh.status];
   return (
@@ -379,7 +445,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           <p>
             {plural(copies, "card")} on {plural(pages.length, "page")}
           </p>
-          <p className="hint">{saving.problem ? "Not saved" : saving.savedId ? "Saved in this browser" : "Saving"}</p>
+          <p className="hint">{saving.problem ? "Not saved" : saving.savedId ? "Saved" : "Saving"}</p>
           <p role="status" className="hint">
             {refreshNote}
           </p>
@@ -399,16 +465,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               onChange={(e) => setPageWidth(e.target.valueAsNumber)}
             />
           </label>
-          <label className="field-inline">
-            <input type="checkbox" checked={showGuides} onChange={(e) => setShowGuides(e.target.checked)} />
-            Cut lines, bleed and marks
-          </label>
           <button type="button" aria-disabled={history.past.length === 0} onClick={() => step("undo")}>
             Undo
           </button>
           <button type="button" aria-disabled={history.future.length === 0} onClick={() => step("redo")}>
             Redo
           </button>
+          {settingsButton}
         </div>
       </header>
 
@@ -425,15 +488,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             pages={pages}
             paper={paper}
             hasProblems={problems.length > 0}
-            onCardBack={(face) =>
-              change({ type: "card-back", face }, face ? "Card back added to every sheet" : "Card back removed")
-            }
-            onLabels={(labels) => {
-              dispatch({ type: "papers", papers: withSheet(papers, { ...sheet, labels }) });
-              setMessage(labels ? "Sheet labels on" : "Sheet labels off");
-            }}
+            onSettings={() => setShowSettings(true)}
           />
-          {setup}
           {deck.notes.length > 0 && (
             <ul className="notes" aria-label="About this deck">
               {deck.notes.map((note) => (
@@ -449,20 +505,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             }}
           />
           <BlurryNotice deck={deck} onPick={(card) => setPicking({ cardKey: card.key, sharpOnly: true })} />
-          {basics > 0 && (
-            <label className="field-inline basics">
-              <input
-                type="checkbox"
-                checked={deck.includeBasicLands}
-                onChange={(e) =>
-                  change(
-                    { type: "include-basic-lands", include: e.target.checked },
-                    e.target.checked ? `${plural(basics, "basic land")} added` : `${plural(basics, "basic land")} left out`,
-                  )
-                }
-              />
-              Print basic lands ({basics})
-            </label>
+          {basics > 0 && !deck.includeBasicLands && (
+            <p className="hint">{plural(basics, "basic land")} left out. You can print them from Settings.</p>
           )}
           <CardList
             ref={listRef}
@@ -547,6 +591,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           onClear={clearSelection}
         />
       )}
+      {settings}
       {latest && changes.length > 0 && (
         <RefreshDialog
           changes={changes}

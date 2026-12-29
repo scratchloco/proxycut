@@ -456,8 +456,7 @@ input[type="range"] {
   outline: none;
 }
 
-.panel .saved-decks h2,
-.saved-decks h3 {
+.panel .saved-decks h2 {
   font-size: 1rem;
 }
 
@@ -483,19 +482,6 @@ input[type="range"] {
   gap: 8px;
 }
 
-.saved-decks .field {
-  display: grid;
-  gap: 4px;
-}
-
-.saved-decks .field > label {
-  font-weight: 600;
-}
-
-.saved-decks input[type="file"] {
-  max-width: 100%;
-}
-
 button.danger {
   border-color: var(--danger);
   color: var(--danger);
@@ -509,19 +495,6 @@ progress {
 .print-files {
   display: grid;
   gap: 10px;
-}
-
-.print-files input[type="file"] {
-  max-width: 100%;
-}
-
-.print-files .field {
-  display: grid;
-  gap: 4px;
-}
-
-.print-files .field > label {
-  font-weight: 600;
 }
 
 select {
@@ -850,6 +823,50 @@ select {
   text-align: left;
 }
 
+/* Room for the title, which stays in view and must not cover what has keyboard focus. */
+.move-dialog.settings {
+  width: min(640px, calc(100vw - 32px));
+  padding: 0 20px 20px;
+  scroll-padding-top: 72px;
+}
+
+.settings-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -20px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.settings-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.settings-section h3 {
+  font-size: 1rem;
+}
+
+.settings-section > .field {
+  display: grid;
+  gap: 4px;
+}
+
+.settings-section > .field > label {
+  font-weight: 600;
+}
+
+.settings-section input[type="file"] {
+  max-width: 100%;
+}
+
 .refresh-dialog {
   width: min(560px, calc(100vw - 32px));
 }
@@ -949,5 +966,14 @@ select {
 
   .card-list h3 {
     top: 0;
+  }
+
+  .move-dialog.settings {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
   }
 }
