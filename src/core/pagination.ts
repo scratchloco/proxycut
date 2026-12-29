@@ -1,0 +1,74 @@
+import { sidesOf, type DeckCard, type Sides } from "./cards";
+import { cardFor, printedEntries, type Deck, type Entry } from "./deck";
+
+/** The copies of one entry that land on one page. */
+export interface PageRow {
+  entry: Entry;
+  card: DeckCard;
+  quantity: number;
+}
+
+export interface Page {
+  /** Counted across the whole print job, from 1. */
+  number: number;
+  sides: Sides;
+  /** Counted among pages with the same number of sides, from 0. */
+  index: number;
+  rows: readonly PageRow[];
+  /** One item per filled slot, in slot order. */
+  slots: readonly PageRow[];
+}
+
+/**
+ * Puts every copy on a page. The card list and the page previews both read this result, so they
+ * cannot disagree. Double-faced cards get their own pages, because only those are fed twice.
+ */
+export function paginate(deck: Deck, capacity: number, options: { keepEmpty?: boolean } = {}): Page[] {
+  const pages: Page[] = [];
+  for (const sides of ["one-sided", "two-sided"] as const) {
+    const entries = printedEntries(deck).filter((e) => sidesOf(cardFor(deck, e)) === sides);
+    fillPages(entries, capacity).forEach((counts, index) => {
+      const rows = entries.flatMap((entry): PageRow[] => {
+        const quantity = counts.get(entry.id) ?? 0;
+        return quantity > 0 ? [{ entry, card: cardFor(deck, entry), quantity }] : [];
+      });
+      if (rows.length === 0 && !options.keepEmpty) return;
+      const slots = rows.flatMap((row) => Array.from({ length: row.quantity }, () => row));
+      pages.push({ number: pages.length + 1, sides, index, rows, slots });
+    });
+  }
+  return pages;
+}
+
+/** Copies of each entry, page by page. */
+function fillPages(entries: readonly Entry[], capacity: number): Map<string, number>[] {
+  const pages: Map<string, number>[] = [];
+  const used: number[] = [];
+  const place = (page: number, entry: Entry, wanted: number): number => {
+    while (pages.length <= page) {
+      pages.push(new Map());
+      used.push(0);
+    }
+    const count = Math.min(wanted, capacity - (used[page] ?? 0));
+    if (count > 0) {
+      pages[page]?.set(entry.id, (pages[page].get(entry.id) ?? 0) + count);
+      used[page] = (used[page] ?? 0) + count;
+    }
+    return count;
+  };
+
+  const overflow = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.pinnedPage === null) continue;
+    overflow.set(entry.id, entry.quantity - place(entry.pinnedPage, entry, entry.quantity));
+  }
+  let page = 0;
+  for (const entry of entries) {
+    let left = entry.pinnedPage === null ? entry.quantity : (overflow.get(entry.id) ?? 0);
+    while (left > 0) {
+      left -= place(page, entry, left);
+      if (left > 0) page += 1;
+    }
+  }
+  return pages;
+}

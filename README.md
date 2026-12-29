@@ -1,3 +1,39 @@
 # ProxyMoxy
 
 A web page that turns a Magic: The Gathering decklist into sheets you can print and cut, for personal playtesting.
+
+Paste an Archidekt link or a decklist. ProxyMoxy finds the exact versions on Scryfall and shows every page next to a card list grouped by page. Change quantities, remove cards or move them between pages, and undo anything.
+
+PDFs, cut files and upscaling are not built yet.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 22.12 or newer.
+
+```sh
+npm install
+npm run dev
+```
+
+Then open the address it prints.
+
+## Put it online
+
+ProxyMoxy runs on Cloudflare's free plan, as a page plus a small helper that fetches Archidekt decks. Sign in with `npx wrangler login`, then:
+
+```sh
+npm run deploy
+```
+
+## Work on it
+
+`npm run check` runs the type check, lint, tests and build.
+
+| Folder | What it does |
+| --- | --- |
+| `src/import` | Reads Archidekt decks and pasted lists, and finds each version on Scryfall |
+| `src/core` | Decides what goes on each page and where everything sits on the sheet, in millimetres |
+| `src/ui` | The screen |
+| `worker` | The helper that fetches Archidekt decks |
+
+Never commit card images, decklists or print files. This repository is public.
