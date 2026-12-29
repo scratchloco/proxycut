@@ -199,7 +199,21 @@ function readSource(value: unknown): DeckSource | null {
   const source = fields(value, "source");
   const archidektId = text(source["archidektId"], "source");
   if (!/^\d+$/.test(archidektId)) damaged("source");
-  return { archidektId, copies: record(source["copies"], "source", (copies) => whole(copies, 0, "source")) };
+  const leftOut = source["leftOut"];
+  return {
+    archidektId,
+    copies: record(source["copies"], "source", (copies) => whole(copies, 0, "source")),
+    ...(leftOut !== undefined && {
+      leftOut: list(leftOut, "source").map((item) => {
+        const group = fields(item, "source");
+        return {
+          name: text(group["name"], "source"),
+          count: whole(group["count"], 1, "source"),
+          included: flag(group["included"], "source"),
+        };
+      }),
+    }),
+  };
 }
 
 function checkFormat(value: Fields): void {

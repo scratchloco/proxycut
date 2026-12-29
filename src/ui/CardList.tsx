@@ -1,7 +1,11 @@
-import type { Ref } from "react";
-import { cardName, isBlurry, isCustom, printingOf } from "../core/cards";
+import { useId, useState, type Ref } from "react";
+import { cardName, facesOf, isBlurry, isCustom, printingOf } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
+import { plural } from "../import/request";
+import { dragSource, dropTarget, type Dragged } from "./drag";
+import { IconButton } from "./IconButton";
+import { Menu } from "./Menu";
 
 interface CardListProps {
   ref: Ref<HTMLElement>;
@@ -17,69 +21,162 @@ interface CardListProps {
   onAddCustom: () => void;
   onTokens: () => void;
   onPickVersion: (row: PageRow) => void;
+  onSelectPage: (page: Page) => void;
+  onClearPage: (page: Page) => void;
+  canDrop: (page: Page, dragged: Dragged) => boolean;
+  onDrop: (page: Page, dragged: Dragged) => void;
 }
 
+const matches = ({ card }: PageRow, filter: string): boolean => {
+  const printing = printingOf(card);
+  const text = [cardName(card), printing?.setName, printing?.setCode, printing?.collectorNumber].join(" ").toLowerCase();
+  return filter
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+};
+
 export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actions }: CardListProps) {
+  const id = useId();
+  const [filter, setFilter] = useState("");
+  const wanted = filter.trim();
+  const shown = pages
+    .map((page) => ({ page, rows: wanted ? page.rows.filter((row) => matches(row, wanted)) : page.rows }))
+    .filter(({ rows }) => rows.length > 0);
+  const found = shown.reduce((sum, { rows }) => sum + rows.length, 0);
   return (
     <section ref={ref} className="card-list" aria-label="Cards by page" tabIndex={-1}>
-      <div className="card-list-title">
-        <h2>Cards by page</h2>
-        <div className="saved-deck-actions">
-          <button type="button" onClick={onTokens}>
-            Tokens
-          </button>
-          <button type="button" onClick={onAddCustom}>
-            Add Custom
-          </button>
-        </div>
+      <h2 className="visually-hidden">Cards by page</h2>
+      <div className="card-list-tools">
+        <label htmlFor={`${id}-filter`} className="visually-hidden">
+          Filter cards
+        </label>
+        <input
+          id={`${id}-filter`}
+          type="search"
+          placeholder="Filter cards"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+        <Menu
+          label="Add Card"
+          items={[
+            { label: "Custom Card", onSelect: onAddCustom },
+            { label: "Token", onSelect: onTokens },
+          ]}
+        >
+          <span aria-hidden="true">+ </span>Add Card
+        </Menu>
       </div>
-      {pages.map((page) => (
-        <section key={`${page.sides}-${page.index}`} aria-labelledby={`list-page-${page.number}`}>
-          <h3 id={`list-page-${page.number}`}>
-            Page {page.number}
-            {page.sides === "two-sided" && ", two-sided"}
-            {page.ownSheet && ", own sheet"}
-            <span className="count">
-              {page.slots.length} of {capacity} slots
-            </span>
-          </h3>
-          <ul>
-            {page.rows.map((row) => (
-              <CardRow key={row.entry.id} row={row} page={page} {...actions} />
-            ))}
-          </ul>
-        </section>
+      <p role="status" className="hint filter-result">
+        {wanted && (found === 0 ? "No cards match" : `${plural(found, "card")} found`)}
+      </p>
+      {shown.map(({ page, rows }) => (
+        <PageSection
+          key={`${page.sides}-${page.index}`}
+          page={page}
+          rows={rows}
+          capacity={capacity}
+          isFiltered={wanted !== ""}
+          {...actions}
+        />
       ))}
     </section>
   );
 }
 
-type CardRowProps = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom" | "onTokens"> & { row: PageRow; page: Page };
+type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom" | "onTokens">;
+
+interface PageSectionProps extends Actions {
+  page: Page;
+  rows: readonly PageRow[];
+  capacity: number;
+  /** Matches are always shown, even on a closed page. */
+  isFiltered: boolean;
+}
+
+function PageSection({ page, rows, capacity, isFiltered, canDrop, onDrop, onSelectPage, onClearPage, ...actions }: PageSectionProps) {
+  const [closed, setClosed] = useState(false);
+  const [over, setOver] = useState(false);
+  const open = isFiltered || !closed;
+  const free = capacity - page.slots.length;
+  const drop = dropTarget({ canDrop: (d) => canDrop(page, d), onDrop: (d) => onDrop(page, d), setOver });
+  return (
+    <section aria-label={`Page ${page.number} cards`} data-over={over} {...drop}>
+      <div className="page-heading">
+        <h3>
+          <button type="button" aria-expanded={open} onClick={() => setClosed(open)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 10l5 5 5-5" />
+            </svg>
+            Page {page.number}
+            {page.sides === "two-sided" && ", two-sided"}
+            {page.ownSheet && ", own sheet"}
+          </button>
+        </h3>
+        {free > 0 && <span className="badge">{free} free</span>}
+        <span className="count">
+          {page.slots.length}/{capacity} slots
+        </span>
+        <Menu
+          label={`More for page ${page.number}`}
+          className="more"
+          items={[
+            { label: "Select page", onSelect: () => onSelectPage(page) },
+            { label: "Clear page", onSelect: () => onClearPage(page) },
+          ]}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 12h.01M12 12h.01M18 12h.01" />
+          </svg>
+        </Menu>
+      </div>
+      {open && (
+        <ul>
+          {rows.map((row) => (
+            <CardRow key={row.entry.id} row={row} page={page} {...actions} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "canDrop" | "onDrop"> & { row: PageRow; page: Page };
 
 function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
   const isSelected = selected.has(entry.id);
+  const art = facesOf(card)?.[0].previewUrl;
+  const thumbnail = art ? <img src={art} alt="" width={24} height={34} loading="lazy" /> : <span className="no-art" />;
   return (
     <li
       className="card-row"
       data-row={`${page.number}:${card.key}`}
+      data-spot={`${page.number}:${entry.id}`}
       data-selected={isSelected}
       tabIndex={-1}
     >
+      <input
+        type="checkbox"
+        id={`select-${page.number}-${entry.id}`}
+        checked={isSelected}
+        onChange={() => onToggle(row, page)}
+      />
+      {isCustom(card) ? (
+        <span className="thumbnail">{thumbnail}</span>
+      ) : (
+        // The same action has a named button beside it, so the keyboard and screen readers skip this one.
+        <button type="button" className="thumbnail" aria-hidden="true" tabIndex={-1} onClick={() => onPickVersion(row)}>
+          {thumbnail}
+        </button>
+      )}
       <div className="card-row-main">
-        <label className="card-name">
-          <input type="checkbox" checked={isSelected} onChange={() => onToggle(row, page)} />
+        <label className="card-name" htmlFor={`select-${page.number}-${entry.id}`}>
           {name}
         </label>
-        {isCustom(card) && (
-          <span className="custom-icon" role="img" aria-label="Custom card" title="Custom card">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01" />
-            </svg>
-          </span>
-        )}
         <p className="card-version">
           {printing && (
             <a href={printing.scryfallUrl} target="_blank" rel="noreferrer" title={printing.setName}>
@@ -87,15 +184,12 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
               <span className="visually-hidden">, {name} on Scryfall, opens in a new tab</span>
             </a>
           )}
-          {!isCustom(card) && (
-            <button
-              type="button"
-              className="link"
-              aria-label={printing ? `Change art of ${name}` : `Choose a version of ${name}`}
-              onClick={() => onPickVersion(row)}
-            >
-              {printing ? "Change art" : "Choose a version"}
-            </button>
+          {isCustom(card) && (
+            <span className="custom-icon" role="img" aria-label="Custom card" title="Custom card">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01" />
+              </svg>
+            </span>
           )}
           {isBlurry(card) && <span className="tag blurry">Blurry scan</span>}
           {entry.pinnedPage !== null && !page.ownSheet && !isCustom(card) && <span className="tag">Placed by hand</span>}
@@ -109,7 +203,14 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
             </span>
           )}
         </p>
-        {card.version.status === "missing" && <p className="needs-version">Needs a version. {card.version.reason}</p>}
+        {card.version.status === "missing" && (
+          <p className="needs-version">
+            Needs a version. {card.version.reason}{" "}
+            <button type="button" className="link" aria-label={`Choose a version of ${name}`} onClick={() => onPickVersion(row)}>
+              Choose a version
+            </button>
+          </p>
+        )}
         {card.version.status === "unconfirmed" && (
           <p className="needs-version">
             Version not in your list.{" "}
@@ -119,32 +220,28 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
           </p>
         )}
       </div>
-      <div className="card-row-actions">
-        <div className="stepper" role="group" aria-label={`Copies of ${name}`}>
-          <button
-            type="button"
-            aria-label={`One fewer ${name}`}
-            aria-disabled={entry.quantity <= 1}
-            onClick={() => entry.quantity > 1 && onQuantity(row, entry.quantity - 1)}
-          >
-            <span aria-hidden="true">−</span>
-          </button>
-          <span className="quantity">{entry.quantity}</span>
-          <button
-            type="button"
-            aria-label={`One more ${name}`}
-            aria-disabled={entry.quantity >= MAX_COPIES}
-            onClick={() => entry.quantity < MAX_COPIES && onQuantity(row, entry.quantity + 1)}
-          >
-            <span aria-hidden="true">+</span>
-          </button>
+      <div className="row-cluster">
+        {/* Kept in reach of the keyboard and screen readers while they are out of sight. */}
+        <div className="card-row-actions">
+          {!isCustom(card) && (
+            <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" onClick={() => onPickVersion(row)} />
+          )}
+          <span {...dragSource(row, quantity)}>
+            <IconButton icon="move" label={`Move ${name} to another page`} tip="Move, or drag to a page" onClick={() => onMove(row, page)} />
+          </span>
+          <IconButton icon="remove" label={`Remove ${name} from page ${page.number}`} tip="Remove" onClick={() => onRemove(row)} />
         </div>
-        <button type="button" aria-label={`Move ${name} to another page`} onClick={() => onMove(row, page)}>
-          Move
-        </button>
-        <button type="button" aria-label={`Remove ${name} from page ${page.number}`} onClick={() => onRemove(row)}>
-          Remove
-        </button>
+        <Menu
+          label={`${name}, ${plural(entry.quantity, "copy", "copies")}`}
+          className="quantity"
+          staysOpen
+          items={[
+            { label: "Increase", disabled: entry.quantity >= MAX_COPIES, onSelect: () => onQuantity(row, entry.quantity + 1) },
+            { label: "Decrease", disabled: entry.quantity <= 1, onSelect: () => onQuantity(row, entry.quantity - 1) },
+          ]}
+        >
+          {entry.quantity}
+        </Menu>
       </div>
     </li>
   );

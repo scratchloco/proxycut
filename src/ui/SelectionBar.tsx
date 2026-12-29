@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { BleedStyle } from "../core/bleed";
 import { facesOf, isCustom, type DeckCard } from "../core/cards";
 import { countCopies, type Entry } from "../core/deck";
@@ -7,6 +8,7 @@ interface SelectionBarProps {
   entries: readonly Entry[];
   /** The cards those entries are copies of. */
   cards: readonly DeckCard[];
+  onMove: () => void;
   onRegroup: () => void;
   onPickVersion: (card: DeckCard) => void;
   onCheckCards: (on: boolean) => void;
@@ -22,6 +24,7 @@ export const twoFaced = (cards: readonly DeckCard[]): DeckCard[] => cards.filter
 export function SelectionBar({
   entries,
   cards,
+  onMove,
   onRegroup,
   onPickVersion,
   onCheckCards,
@@ -35,47 +38,60 @@ export function SelectionBar({
   const styles = new Set(cards.map((c) => c.bleedStyle ?? "auto"));
   const [style] = styles;
   const [only, ...others] = cards;
+  const [open, setOpen] = useState(false);
   return (
     <section className="selection-bar" aria-label="Selected cards">
-      <p>
-        <strong>{plural(cards.length, "card")} selected</strong>
-        {copies > cards.length && `, ${plural(copies, "copy", "copies")}`}
-      </p>
-      <button type="button" aria-keyshortcuts="Control+G Meta+G" title="Ctrl+G or Cmd+G" onClick={onRegroup}>
-        Regroup into {cards.length === 1 ? "its" : "their"} own sheet
-      </button>
-      {only && others.length === 0 && !isCustom(only) && (
-        <button type="button" onClick={() => onPickVersion(only)}>
-          Change art
+      <div>
+        <p>
+          <strong>{cards.length} selected</strong>
+          {copies > cards.length && <span className="hint"> ({plural(copies, "copy", "copies")})</span>}
+        </p>
+        <button type="button" onClick={onMove}>
+          Move to page
         </button>
-      )}
-      {doubleFaced.length > 0 && (
-        <button type="button" onClick={() => onCheckCards(!allCheckCards)}>
-          {allCheckCards ? "Print two-sided" : "Print both faces on one side"}
+        <button type="button" aria-keyshortcuts="Delete" title="Delete" onClick={onRemove}>
+          Remove
         </button>
-      )}
-      <label className="field-inline">
-        Bleed
-        <select
-          value={styles.size === 1 ? style : "mixed"}
-          onChange={({ target: { value } }) => onBleedStyle(value === "extend" || value === "mirror" ? value : null)}
-        >
-          {styles.size > 1 && (
-            <option value="mixed" disabled>
-              Mixed
-            </option>
+        <button type="button" aria-keyshortcuts="Escape" title="Esc" onClick={onClear}>
+          Clear
+        </button>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          More
+        </button>
+      </div>
+      {open && (
+        <div>
+          <button type="button" aria-keyshortcuts="Control+G Meta+G" title="Ctrl+G or Cmd+G" onClick={onRegroup}>
+            Regroup into {cards.length === 1 ? "its" : "their"} own sheet
+          </button>
+          {only && others.length === 0 && !isCustom(only) && (
+            <button type="button" onClick={() => onPickVersion(only)}>
+              Change art
+            </button>
           )}
-          <option value="auto">Automatic</option>
-          <option value="extend">Extend border</option>
-          <option value="mirror">Mirror art</option>
-        </select>
-      </label>
-      <button type="button" aria-keyshortcuts="Delete" title="Delete" onClick={onRemove}>
-        Remove
-      </button>
-      <button type="button" aria-keyshortcuts="Escape" title="Esc" onClick={onClear}>
-        Clear selection
-      </button>
+          {doubleFaced.length > 0 && (
+            <button type="button" onClick={() => onCheckCards(!allCheckCards)}>
+              {allCheckCards ? "Print two-sided" : "Print both faces on one side"}
+            </button>
+          )}
+          <label className="field-inline">
+            Bleed
+            <select
+              value={styles.size === 1 ? style : "mixed"}
+              onChange={({ target: { value } }) => onBleedStyle(value === "extend" || value === "mirror" ? value : null)}
+            >
+              {styles.size > 1 && (
+                <option value="mixed" disabled>
+                  Mixed
+                </option>
+              )}
+              <option value="auto">Automatic</option>
+              <option value="extend">Extend border</option>
+              <option value="mirror">Mirror art</option>
+            </select>
+          </label>
+        </div>
+      )}
     </section>
   );
 }

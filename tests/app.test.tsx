@@ -55,7 +55,7 @@ function bothViews() {
     );
   const previews = screen
     .getAllByRole("group", { name: /^Cards on page \d+$/ })
-    .map((page) => names(within(page).getAllByRole("button")));
+    .map((page) => names(within(page).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"))));
   return { list, previews };
 }
 
@@ -93,8 +93,15 @@ it("adds copies, and basic lands only when asked", async () => {
   await user.click(screen.getByRole("button", { name: "Settings" }));
   await user.click(screen.getByRole("checkbox", { name: "Print basic lands (1)" }));
   expect(bothViews().list.flat()).toContain("Forest");
-  await user.click(screen.getByRole("button", { name: "One more Card 1" }));
-  expect(bothViews().previews[0]?.slice(0, 2)).toEqual(["Card 1", "Card 1"]);
+  await user.click(screen.getByRole("button", { name: "Card 1, 1 copy" }));
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(screen.getByRole("button", { name: "Card 1, 1 copy" })).toBeTruthy();
+  await user.keyboard("{ArrowUp}{Enter}{Enter}");
+  // The menu stays open to add several.
+  expect(bothViews().previews[0]?.slice(0, 4)).toEqual(["Card 1", "Card 1", "Card 1", "Card 2"]);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Card 1, 3 copies" }));
 });
 
 it("selects cards in either view, then regroups, undoes and removes them", async () => {
@@ -102,9 +109,10 @@ it("selects cards in either view, then regroups, undoes and removes them", async
   const before = bothViews();
   await user.click(screen.getByRole("checkbox", { name: "Card 2" }));
   await user.click(within(screen.getByRole("group", { name: "Cards on page 1" })).getByRole("button", { name: "Card 4" }));
-  expect(screen.getByText("2 cards selected", { selector: "strong" })).toBeTruthy();
+  expect(screen.getByText("2 selected", { selector: "strong" })).toBeTruthy();
   expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Card 4" }).checked).toBe(true);
 
+  await user.click(screen.getByRole("button", { name: "More" }));
   await user.click(screen.getByRole("button", { name: "Regroup into their own sheet" }));
   const after = bothViews();
   expect(after.previews).toEqual(after.list);
@@ -131,7 +139,8 @@ it("adds a custom card to the list and the pages, marked with an icon", async ()
   });
   URL.createObjectURL = () => "blob:custom";
   const user = await loadDeck();
-  await user.click(screen.getByRole("button", { name: "Add Custom" }));
+  await user.click(screen.getByRole("button", { name: "Add Card" }));
+  await user.click(screen.getByRole("menuitem", { name: "Custom Card" }));
   const dialog = within(screen.getByRole("dialog"));
   await user.type(dialog.getByLabelText("Name"), "Early");
   await user.click(dialog.getByRole("button", { name: "Add card" }));
@@ -223,7 +232,7 @@ it("offers the printer setup before any deck is loaded", async () => {
 it("keeps every option in Settings, and deck actions on the main screen", async () => {
   const user = await loadDeck();
   expect(screen.queryByText("Sheet measurements")).toBeNull();
-  expect(screen.getByText("1 basic land left out. You can print them from Settings.")).toBeTruthy();
+  expect(screen.getByText("1 basic land hidden")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
@@ -286,6 +295,7 @@ it("prints a double-faced card on one side, and changes the bleed of a selection
   await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
   expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
   await user.click(screen.getByRole("checkbox", { name: "Day // Night" }));
+  await user.click(screen.getByRole("button", { name: "More" }));
   await user.click(screen.getByRole("button", { name: "Print both faces on one side" }));
   expect(screen.queryByRole("button", { name: /^Two-sided sheets/ })).toBeNull();
   expect(screen.getByText("Check card")).toBeTruthy();
@@ -351,7 +361,8 @@ it("says so when a change cannot be saved, and saves again once it can", async (
   expect(await screen.findByText(/^Your latest changes are not saved, because this browser's storage is full/)).toBeTruthy();
   expect(screen.getByText("Not saved")).toBeTruthy();
   tables.put = put;
-  await user.click(screen.getByRole("button", { name: "One more Card 1" }));
+  await user.click(screen.getByRole("button", { name: "Card 1, 1 copy" }));
+  await user.click(screen.getByRole("menuitem", { name: "Increase" }));
   await screen.findByText("Saved");
   expect(screen.queryByText(/storage is full/)).toBeNull();
 });
@@ -377,7 +388,7 @@ it("warns about blurry scans and swaps in a version the person picks", async () 
   vi.stubGlobal("fetch", (url: string) =>
     Promise.resolve(Response.json(url.includes("search") ? { data: versions } : { prints_search_uri: "https://api.scryfall.com/cards/search?q=x" })),
   );
-  await user.click(screen.getByRole("button", { name: "Change art of Card 2" }));
+  await user.click(within(screen.getByRole("region", { name: "Cards by page" })).getByRole("button", { name: "Change art of Card 2" }));
   await user.click(await screen.findByRole("radio", { name: /OLD 7/ }));
   await user.click(screen.getByRole("button", { name: "Use this version" }));
   expect(document.activeElement?.textContent).toContain("Card 2");
@@ -430,4 +441,77 @@ it("changes how the pages look from the dock, without changing the deck", async 
   await user.click(dock.getByRole("button", { name: "Zoom in" }));
   expect(dock.getByLabelText("Zoom").textContent).toBe("125%");
   expect(bothViews()).toEqual(before);
+});
+
+it("brings maybeboard cards and basic lands back from the notice", async () => {
+  const deckRow = (n: number, category: string) => ({
+    quantity: 1,
+    categories: [category],
+    card: {
+      uid: `tst-${n}`,
+      collectorNumber: String(n),
+      edition: { editioncode: "tst" },
+      oracleCard: { name: n === 30 ? "Forest" : `Card ${n}` },
+    },
+  });
+  const cards = [deckRow(1, "Main"), deckRow(2, "Maybeboard"), deckRow(3, "Maybeboard"), deckRow(30, "Main")];
+  const categories = [{ name: "Main", includedInDeck: true }, { name: "Maybeboard", includedInDeck: false }];
+  vi.stubGlobal("fetch", (url: string) =>
+    Promise.resolve(Response.json(url.startsWith("/api/") ? { name: "Linked deck", categories, cards } : { data: CARDS })),
+  );
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
+  await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
+  await user.click(screen.getByRole("button", { name: "Load deck" }));
+
+  expect(await screen.findByText("2 maybeboard & 1 basic land hidden")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Manage" }));
+  await user.click(screen.getByRole("checkbox", { name: "Show Maybeboard (2)" }));
+  await waitFor(() => expect(bothViews().list).toEqual([["Card 1", "Card 2", "Card 3"]]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(screen.getByRole("checkbox", { name: "Show basic lands (1)" }));
+  expect(screen.getByText("All cards shown")).toBeTruthy();
+
+  // A refresh keeps the choice.
+  await user.click(screen.getByRole("button", { name: "Re-sync from Archidekt" }));
+  await screen.findByText("Up to date");
+  await user.click(screen.getByRole("checkbox", { name: "Show Maybeboard (2)" }));
+  await waitFor(() => expect(bothViews().list.flat()).toEqual(["Card 1", "Forest"]));
+
+  // Anything else that changed on Archidekt is shown first.
+  cards.push(deckRow(4, "Main"));
+  await user.click(screen.getByRole("checkbox", { name: "Show Maybeboard (2)" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("button", { name: "Apply 3 changes" })).toBeTruthy();
+  expect(bothViews().list.flat()).toEqual(["Card 1", "Forest"]);
+});
+
+it("filters the list, and closes, selects, moves and clears whole pages", async () => {
+  const user = await loadDeck();
+  const page = (n: number) => within(within(screen.getByRole("region", { name: "Cards by page" })).getByRole("region", { name: `Page ${n} cards` }));
+  await user.type(screen.getByLabelText("Filter cards"), "card 9");
+  expect(within(screen.getByRole("region", { name: "Cards by page" })).getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByText("1 card found")).toBeTruthy();
+  await user.clear(screen.getByLabelText("Filter cards"));
+
+  await user.click(screen.getByRole("button", { name: "Page 1", expanded: true }));
+  expect(screen.queryByRole("checkbox", { name: "Card 1" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Page 1", expanded: false }));
+
+  await user.click(screen.getByRole("button", { name: "More for page 2" }));
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "More for page 2" }));
+  await user.keyboard("{Enter}{Enter}");
+  expect(screen.getByText("2 selected")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Move to page" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Page 1" }));
+  expect(bothViews().list[0]).toContain("Card 9");
+  expect(bothViews().list[0]).toHaveLength(8);
+  expect(page(1).getByText("8/8 slots")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "More for page 1" }));
+  await user.click(screen.getByRole("menuitem", { name: "Clear page" }));
+  expect(bothViews().list.flat()).not.toContain("Card 9");
+  expect(bothViews().list.flat()).toHaveLength(3);
 });
