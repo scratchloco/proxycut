@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ImportError } from "../import/errors";
-import { importDeck, type ImportedDeck } from "../import/importDeck";
+import type { Deck } from "../core/deck";
+import { importDeck } from "../import/importDeck";
 
-export function ImportForm({ onLoad }: { onLoad: (deck: ImportedDeck) => void }) {
+export function ImportForm({ onLoad }: { onLoad: (deck: Deck) => void }) {
   const id = useId();
   const [text, setText] = useState("");
   const [progress, setProgress] = useState<string | null>(null);

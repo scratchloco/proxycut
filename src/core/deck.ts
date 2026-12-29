@@ -8,6 +8,15 @@ export interface Entry {
   quantity: number;
   /** Position among the pages with the same number of sides, or null to flow automatically. */
   pinnedPage: number | null;
+  /** Keeps the pinned page to itself: cards that flow automatically do not fill its spare slots. */
+  ownSheet?: boolean;
+}
+
+/** Where a deck came from, and what it held when it was last loaded or refreshed. */
+export interface DeckSource {
+  archidektId: string;
+  /** Copies of each card, by card key. */
+  copies: Readonly<Record<string, number>>;
 }
 
 export interface Deck {
@@ -16,15 +25,21 @@ export interface Deck {
   /** In print order. */
   entries: readonly Entry[];
   includeBasicLands: boolean;
+  /** Things the person should know, such as cards that were left out on purpose. */
+  notes: readonly string[];
+  /** Null for a pasted list, which has nowhere to refresh from. */
+  source: DeckSource | null;
 }
 
 export const MAX_COPIES = 500;
 
-export function cardFor(deck: Deck, entry: Entry): DeckCard {
-  const card = deck.cards[entry.cardKey];
-  if (!card) throw new Error(`Entry ${entry.id} points at a card that is not in the deck`);
+export function cardByKey(deck: Deck, key: string): DeckCard {
+  const card = deck.cards[key];
+  if (!card) throw new Error(`The deck has no card ${key}`);
   return card;
 }
+
+export const cardFor = (deck: Deck, entry: Entry): DeckCard => cardByKey(deck, entry.cardKey);
 
 const isBasicLand = (deck: Deck, entry: Entry): boolean =>
   printingOf(cardFor(deck, entry))?.isBasicLand ?? false;
@@ -44,6 +59,9 @@ export type DeckAction =
   | { type: "remove-copies"; entryId: string; count: number }
   | { type: "move-copies"; entryId: string; count: number; toPage: number }
   | { type: "unpin"; entryId: string }
+  | { type: "remove-entries"; entryIds: readonly string[] }
+  /** Puts cards on new pages that nothing else flows into. */
+  | { type: "regroup"; entryIds: readonly string[] }
   /** Accepts Scryfall's pick for one card, or for every card that still needs a yes. */
   | { type: "confirm-versions"; cardKeys: readonly string[] }
   | { type: "include-basic-lands"; include: boolean };
@@ -63,8 +81,12 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
     case "unpin": {
       const entry = deck.entries.find((e) => e.id === action.entryId);
       if (!entry || entry.pinnedPage === null) return deck;
-      return tidy(addCopies(withQuantity(deck, entry.id, 0), entry, null, entry.quantity), capacity);
+      return tidy(addCopies(withQuantity(deck, entry.id, 0), entry.cardKey, null, entry.quantity), capacity);
     }
+    case "remove-entries":
+      return tidy({ ...deck, entries: deck.entries.filter((e) => !action.entryIds.includes(e.id)) }, capacity);
+    case "regroup":
+      return tidy(regroup(deck, action.entryIds, capacity), capacity);
     case "confirm-versions": {
       const cards = { ...deck.cards };
       for (const key of action.cardKeys) {
@@ -103,16 +125,16 @@ function setQuantity(deck: Deck, entryId: string, wanted: number, capacity: numb
   // A page only holds so many. Copies that do not fit beside the pinned ones flow to other pages.
   const room = roomOnPage(deck, sidesOf(cardFor(deck, entry)), entry.pinnedPage, capacity);
   const pinned = Math.min(quantity, entry.quantity + room);
-  return addCopies(withQuantity(deck, entryId, pinned), entry, null, quantity - pinned);
+  return addCopies(withQuantity(deck, entryId, pinned), entry.cardKey, null, quantity - pinned);
 }
 
-/** Adds copies next to `like`, joining an entry for the same card and page if there is one. */
-function addCopies(deck: Deck, like: Entry, pinnedPage: number | null, count: number): Deck {
+/** Adds copies beside the card's others, joining an entry for the same page if there is one. */
+function addCopies(deck: Deck, cardKey: string, pinnedPage: number | null, count: number): Deck {
   if (count <= 0) return deck;
-  const twin = deck.entries.find((e) => e.cardKey === like.cardKey && e.pinnedPage === pinnedPage);
+  const twin = deck.entries.find((e) => e.cardKey === cardKey && e.pinnedPage === pinnedPage);
   if (twin) return withQuantity(deck, twin.id, twin.quantity + count);
-  const entry: Entry = { id: freshId(deck, like.cardKey), cardKey: like.cardKey, quantity: count, pinnedPage };
-  const after = deck.entries.findLastIndex((e) => e.cardKey === like.cardKey);
+  const entry: Entry = { id: freshId(deck, cardKey), cardKey, quantity: count, pinnedPage };
+  const after = deck.entries.findLastIndex((e) => e.cardKey === cardKey);
   const at = after === -1 ? deck.entries.length : after + 1;
   return { ...deck, entries: deck.entries.toSpliced(at, 0, entry) };
 }
@@ -131,12 +153,60 @@ function moveCopies(deck: Deck, entryId: string, count: number, toPage: number, 
   if (moving <= 0) return deck;
   if (moving > roomOnPage(deck, sidesOf(cardFor(deck, entry)), toPage, capacity)) return deck;
   // Added before the old copies go, so a card that moves completely keeps its place in the order.
-  const added = addCopies(deck, entry, toPage, moving);
+  const added = addCopies(deck, entry.cardKey, toPage, moving);
   return withQuantity(added, entry.id, entry.quantity - moving);
 }
 
+function regroup(deck: Deck, entryIds: readonly string[], capacity: number): Deck {
+  const chosen = deck.entries.filter((e) => entryIds.includes(e.id));
+  const placed = new Map<string, Entry[]>();
+  for (const sides of ["one-sided", "two-sided"] as const) {
+    const keys = new Set(chosen.map((e) => e.cardKey).filter((key) => sidesOf(cardByKey(deck, key)) === sides));
+    let page = paginate(deck, capacity, { keepEmpty: true }).filter((p) => p.sides === sides).length;
+    let room = capacity;
+    for (const cardKey of keys) {
+      const own: Entry[] = [];
+      let left = countCopies(chosen.filter((e) => e.cardKey === cardKey));
+      while (left > 0) {
+        if (room === 0) {
+          page += 1;
+          room = capacity;
+        }
+        const quantity = Math.min(left, room);
+        const id = freshId({ ...deck, entries: [...deck.entries, ...own] }, cardKey);
+        own.push({ id, cardKey, quantity, pinnedPage: page, ownSheet: true });
+        left -= quantity;
+        room -= quantity;
+      }
+      placed.set(cardKey, own);
+    }
+  }
+  // Each card keeps its place in the deck's order, in case it is placed automatically again.
+  const entries = deck.entries.flatMap((entry) => {
+    if (!entryIds.includes(entry.id)) return [entry];
+    const own = placed.get(entry.cardKey) ?? [];
+    placed.delete(entry.cardKey);
+    return own;
+  });
+  return { ...deck, entries };
+}
+
+/** Changes how many copies of a card there are in all, leaving cards placed by hand alone if it can. */
+export function setTotalCopies(deck: Deck, cardKey: string, total: number): Deck {
+  const own = deck.entries.filter((e) => e.cardKey === cardKey);
+  let extra = countCopies(own) - total;
+  if (extra <= 0) return addCopies(deck, cardKey, null, -extra);
+  let next = deck;
+  for (const entry of [...own].reverse().sort((a, b) => Number(a.pinnedPage !== null) - Number(b.pinnedPage !== null))) {
+    const removed = Math.min(extra, entry.quantity);
+    next = withQuantity(next, entry.id, entry.quantity - removed);
+    extra -= removed;
+  }
+  return next;
+}
+
 /** Closes up pages that a change left empty, so page numbers never skip. */
-function tidy(deck: Deck, capacity: number): Deck {
+export function tidy(deck: Deck, capacity: number): Deck {
   const newIndex = new Map<string, number>();
   for (const page of paginate(deck, capacity, { keepEmpty: true })) {
     if (page.rows.length === 0) continue;

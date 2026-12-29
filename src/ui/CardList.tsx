@@ -2,14 +2,14 @@ import type { Ref } from "react";
 import { cardName, printingOf } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
-import type { Selection } from "./App";
 
 interface CardListProps {
   ref: Ref<HTMLElement>;
   pages: readonly Page[];
   capacity: number;
-  selection: Selection | null;
-  onSelect: (selection: Selection) => void;
+  /** Ids of the selected entries. */
+  selected: ReadonlySet<string>;
+  onToggle: (row: PageRow, page: Page) => void;
   onQuantity: (row: PageRow, quantity: number) => void;
   onRemove: (row: PageRow) => void;
   onMove: (row: PageRow, page: Page) => void;
@@ -25,6 +25,7 @@ export function CardList({ ref, pages, capacity, ...actions }: CardListProps) {
           <h3 id={`list-page-${page.number}`}>
             Page {page.number}
             {page.sides === "two-sided" && ", two-sided"}
+            {page.ownSheet && ", own sheet"}
             <span className="count">
               {page.slots.length} of {capacity} slots
             </span>
@@ -42,27 +43,23 @@ export function CardList({ ref, pages, capacity, ...actions }: CardListProps) {
 
 type CardRowProps = Omit<CardListProps, "ref" | "pages" | "capacity"> & { row: PageRow; page: Page };
 
-function CardRow({ row, page, selection, onSelect, onQuantity, onRemove, onMove, onConfirm }: CardRowProps) {
+function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
-  const selected = selection?.cardKey === card.key && selection.page === page.number;
+  const isSelected = selected.has(entry.id);
   return (
     <li
       className="card-row"
       data-row={`${page.number}:${card.key}`}
-      data-selected={selected}
+      data-selected={isSelected}
       tabIndex={-1}
     >
       <div className="card-row-main">
-        <button
-          type="button"
-          className="card-name"
-          aria-pressed={selected}
-          onClick={() => onSelect({ cardKey: card.key, page: page.number })}
-        >
+        <label className="card-name">
+          <input type="checkbox" checked={isSelected} onChange={() => onToggle(row, page)} />
           {name}
-        </button>
+        </label>
         <p className="card-version">
           {printing && (
             <a href={printing.scryfallUrl} target="_blank" rel="noreferrer" title={printing.setName}>
@@ -70,7 +67,7 @@ function CardRow({ row, page, selection, onSelect, onQuantity, onRemove, onMove,
               <span className="visually-hidden">, {name} on Scryfall, opens in a new tab</span>
             </a>
           )}
-          {entry.pinnedPage !== null && <span className="tag">Placed by hand</span>}
+          {entry.pinnedPage !== null && !page.ownSheet && <span className="tag">Placed by hand</span>}
           {quantity < entry.quantity && (
             <span className="tag">
               {quantity} of {entry.quantity} on this page

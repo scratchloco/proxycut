@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { changeDeck, type Deck } from "../src/core/deck";
+import { paginate } from "../src/core/pagination";
+import { applyChanges, findChanges } from "../src/core/refresh";
+import { fromArchidekt, testDeck } from "./helpers";
+
+type Cards = Parameters<typeof testDeck>[0];
+const linked = (cards: Cards): Deck => fromArchidekt(testDeck(cards));
+const summary = (deck: Deck, latest: Deck) => findChanges(deck, latest).map((c) => `${c.kind} ${c.card.key} ${c.before}>${c.after}`);
+const show = (deck: Deck): string[] => paginate(deck, 8).map((p) => p.rows.map((r) => `${r.quantity}${r.card.key}`).join(" "));
+const applyAll = (deck: Deck, latest: Deck): Deck => applyChanges(deck, latest, findChanges(deck, latest), 8);
+
+describe("refreshing", () => {
+  const deck = linked([{ key: "old", name: "Opt", quantity: 1 }, { key: "a", quantity: 2 }, { key: "b", quantity: 1 }]);
+  const latest = linked([{ key: "new", name: "Opt", quantity: 1 }, { key: "a", quantity: 4 }, { key: "c", quantity: 1 }]);
+
+  it("finds new art, new cards, removals and quantities", () => {
+    expect(summary(deck, latest)).toEqual(["version new 1>1", "quantity a 2>4", "added c 0>1", "removed b 1>0"]);
+    expect(summary(deck, deck)).toEqual([]);
+  });
+
+  it("applies them, with new art taking the old card's place", () => {
+    const refreshed = applyAll(deck, latest);
+    expect(show(refreshed)).toEqual(["1new 4a 1c"]);
+    expect(findChanges(refreshed, latest)).toEqual([]);
+  });
+
+  it("keeps new art on the page the old version was placed on", () => {
+    const grouped = changeDeck(deck, { type: "regroup", entryIds: ["old/e0"] }, 8);
+    const pages = paginate(applyAll(grouped, latest), 8);
+    expect(pages.map((p) => [p.ownSheet, ...p.rows.map((r) => r.card.key)])).toEqual([[false, "a", "c"], [true, "new"]]);
+  });
+
+  it("lets go of the page when the new version has a different number of sides", () => {
+    const placed = linked([{ key: "old", name: "Opt", quantity: 1, page: 0 }]);
+    const flipped = linked([{ key: "new", name: "Opt", quantity: 1, twoSided: true }]);
+    expect(applyAll(placed, flipped).entries).toMatchObject([{ cardKey: "new", quantity: 1, pinnedPage: null }]);
+  });
+
+  it("flags cards changed in both places, and leaves cards only changed here alone", () => {
+    let mine = changeDeck(deck, { type: "set-quantity", entryId: "a/e1", quantity: 3 }, 8);
+    expect(findChanges(mine, latest).filter((c) => c.changedHere).map((c) => c.card.key)).toEqual(["a"]);
+    mine = changeDeck(deck, { type: "remove-entries", entryIds: ["a/e1"] }, 8);
+    expect(summary(mine, deck)).toEqual([]);
+  });
+
+  it("does not offer a change again after it was turned down", () => {
+    const kept = applyChanges(deck, latest, [], 8);
+    expect(show(kept)).toEqual(show(deck));
+    expect(findChanges(kept, latest)).toEqual([]);
+  });
+
+  it("takes copies that flow automatically before ones placed by hand", () => {
+    const placed = changeDeck(linked([{ key: "a", quantity: 4 }, { key: "b", quantity: 1 }]), { type: "regroup", entryIds: ["b/e1"] }, 8);
+    const split = changeDeck(placed, { type: "move-copies", entryId: "a/e0", count: 2, toPage: 1 }, 8);
+    const fewer = linked([{ key: "a", quantity: 2 }, { key: "b", quantity: 1 }]);
+    expect(show(applyAll(split, fewer))).toEqual(["2a 1b"]);
+  });
+});

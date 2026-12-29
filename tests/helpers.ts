@@ -26,6 +26,8 @@ export function twoFacedCard(name: string, set: string, number: string): Scryfal
 
 interface TestCard {
   key: string;
+  /** The card's name, when several versions share one. */
+  name?: string;
   quantity: number;
   twoSided?: boolean;
   basic?: boolean;
@@ -36,15 +38,15 @@ interface TestCard {
 export function testDeck(cards: TestCard[]): Deck {
   const face = { name: "", previewUrl: "p", printUrl: "p" };
   const byKey: Record<string, DeckCard> = {};
-  const entries = cards.map(({ key, quantity, twoSided, basic, page }, i): Entry => {
+  const entries = cards.map(({ key, name = key, quantity, twoSided, basic, page }, i): Entry => {
     byKey[key] = {
       key,
-      request: { name: key },
+      request: { name },
       version: {
         status: "exact",
         printing: {
           scryfallId: key,
-          name: key,
+          name,
           setCode: "tst",
           setName: "Test",
           collectorNumber: "1",
@@ -58,5 +60,11 @@ export function testDeck(cards: TestCard[]): Deck {
     };
     return { id: `${key}/e${i}`, cardKey: key, quantity, pinnedPage: page ?? null };
   });
-  return { name: "Test deck", cards: byKey, entries, includeBasicLands: false };
+  return { name: "Test deck", cards: byKey, entries, includeBasicLands: false, notes: [], source: null };
+}
+
+/** The same deck, as if it had just been loaded from Archidekt. */
+export function fromArchidekt(deck: Deck): Deck {
+  const copies = Object.fromEntries(deck.entries.map((e) => [e.cardKey, e.quantity]));
+  return { ...deck, source: { archidektId: "1", copies } };
 }

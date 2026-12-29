@@ -120,7 +120,7 @@ describe("versions", () => {
 describe("importing", () => {
   it("joins the same printing listed twice", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: [scryfallCard("Sol Ring", "cmm", "217")] })));
-    const { deck } = await importDeck("1 Sol Ring (cmm) 217\n2 Sol Ring (cmm) 217 *F*");
+    const deck = await importDeck("1 Sol Ring (cmm) 217\n2 Sol Ring (cmm) 217 *F*");
     expect(deck.entries.map((e) => e.quantity)).toEqual([3]);
   });
 

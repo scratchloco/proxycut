@@ -2,15 +2,15 @@ import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from "rea
 import { cardName, printingOf } from "../core/cards";
 import type { Page, PageRow } from "../core/pagination";
 import { backSlot, type Rect, type SheetLayout } from "../core/sheet";
-import type { Selection } from "./App";
 
 interface PagePreviewProps {
   page: Page;
   layout: SheetLayout;
   columns: number;
   showGuides: boolean;
-  selection: Selection | null;
-  onSelect: (selection: Selection) => void;
+  /** Ids of the selected entries. */
+  selected: ReadonlySet<string>;
+  onToggle: (row: PageRow, page: Page) => void;
   /** Whether a dragged card may land here. */
   canDrop: (entryId: string) => boolean;
   onDrop: (entryId: string) => void;
@@ -25,6 +25,7 @@ export function PagePreview(props: PagePreviewProps) {
     <section className="page" data-page={page.number} aria-labelledby={`preview-page-${page.number}`}>
       <h2 id={`preview-page-${page.number}`}>
         Page {page.number}
+        {page.ownSheet && ", own sheet"}
         {page.sides === "two-sided" && ", front"}
       </h2>
       <Sheet {...props} side="front" />
@@ -43,8 +44,8 @@ function Sheet({
   layout,
   columns,
   showGuides,
-  selection,
-  onSelect,
+  selected,
+  onToggle,
   canDrop,
   onDrop,
   side,
@@ -56,8 +57,7 @@ function Sheet({
   const { paper, cornerRadius } = layout;
   // On the back, each card sits behind its own front once the sheet is turned over.
   const placed = page.slots.map((row, i) => ({ row, slot: side === "front" ? i : backSlot(i, columns) }));
-  const isSelected = (row: PageRow): boolean =>
-    selection?.cardKey === row.card.key && selection.page === page.number;
+  const isSelected = (row: PageRow): boolean => selected.has(row.entry.id);
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[event.key];
@@ -146,7 +146,7 @@ function Sheet({
               }}
               onKeyDown={onKeyDown}
               onFocus={() => setFocused(i)}
-              onClick={() => onSelect({ cardKey: row.card.key, page: page.number })}
+              onClick={() => onToggle(row, page)}
               onDragStart={(event) => {
                 dragged = row.entry.id;
                 event.dataTransfer.effectAllowed = "move";
