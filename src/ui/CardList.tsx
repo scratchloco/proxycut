@@ -1,7 +1,9 @@
-import type { Ref } from "react";
+import { useState, type Ref } from "react";
 import { cardName, isBlurry, isCustom, printingOf } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
+import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
+import { mainStatus, statusWords, UpscaleMark } from "./UpscaleMark";
 
 interface CardListProps {
   ref: Ref<HTMLElement>;
@@ -17,9 +19,15 @@ interface CardListProps {
   onAddCustom: () => void;
   onTokens: () => void;
   onPickVersion: (row: PageRow) => void;
+  stateOf: StateOf;
+  onCompare: (row: PageRow) => void;
 }
 
 export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actions }: CardListProps) {
+  const [onlyUnsettled, setOnlyUnsettled] = useState(false);
+  const { stateOf } = actions;
+  const settledOn = (page: Page): number => page.slots.filter(({ card }) => isCardSettled(card, stateOf)).length;
+  const shown = onlyUnsettled ? pages.filter((page) => settledOn(page) < page.slots.length) : pages;
   return (
     <section ref={ref} className="card-list" aria-label="Cards by page" tabIndex={-1}>
       <div className="card-list-title">
@@ -33,18 +41,23 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actio
           </button>
         </div>
       </div>
-      {pages.map((page) => (
+      <label className="field-inline">
+        <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />
+        Only show cards that are not upscaled
+      </label>
+      {onlyUnsettled && shown.length === 0 && <p>Every card is upscaled or keeps its original art.</p>}
+      {shown.map((page) => (
         <section key={`${page.sides}-${page.index}`} aria-labelledby={`list-page-${page.number}`}>
           <h3 id={`list-page-${page.number}`}>
             Page {page.number}
             {page.sides === "two-sided" && ", two-sided"}
             {page.ownSheet && ", own sheet"}
             <span className="count">
-              {page.slots.length} of {capacity} slots
+              {page.slots.length} of {capacity} slots, {settledOn(page)} upscaled
             </span>
           </h3>
           <ul>
-            {page.rows.map((row) => (
+            {page.rows.filter((row) => !onlyUnsettled || !isCardSettled(row.card, stateOf)).map((row) => (
               <CardRow key={row.entry.id} row={row} page={page} {...actions} />
             ))}
           </ul>
@@ -56,11 +69,12 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actio
 
 type CardRowProps = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom" | "onTokens"> & { row: PageRow; page: Page };
 
-function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion }: CardRowProps) {
+function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
   const isSelected = selected.has(entry.id);
+  const status = mainStatus(cardStatuses(card, stateOf));
   return (
     <li
       className="card-row"
@@ -95,6 +109,17 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
               onClick={() => onPickVersion(row)}
             >
               {printing ? "Change art" : "Choose a version"}
+            </button>
+          )}
+          {status && (
+            <button
+              type="button"
+              className="link upscale-status"
+              aria-label={`${statusWords(card, stateOf)}, compare art of ${name}`}
+              onClick={() => onCompare(row)}
+            >
+              <UpscaleMark status={status} />
+              {statusWords(card, stateOf)}
             </button>
           )}
           {isBlurry(card) && <span className="tag blurry">Blurry scan</span>}

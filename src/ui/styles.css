@@ -888,6 +888,98 @@ select {
   margin-top: 20px;
 }
 
+.upscale-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.upscale-status svg {
+  flex: none;
+  width: 16px;
+}
+
+.upscale-mark circle {
+  fill: #4d5a57;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
+.upscale-mark path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) circle {
+  fill: #1f5c57;
+}
+
+.upscale-mark[data-status="working"] circle {
+  fill: #0b57d0;
+}
+
+.upscale-mark[data-status="failed"] circle {
+  fill: #a3221b;
+}
+
+.sides {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.compare {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.compare-art {
+  position: relative;
+  width: min(100%, 340px);
+  margin: 0 auto;
+}
+
+.compare[data-zoomed="true"] .compare-art {
+  width: 1200px;
+}
+
+.compare-art img {
+  display: block;
+  width: 100%;
+  border-radius: 4.76% / 3.41%;
+}
+
+.compare-art img + img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.compare-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #000000;
+}
+
+.only-original {
+  width: min(100%, 260px);
+  margin: 0 auto;
+  border-radius: 4.76% / 3.41%;
+}
+
+.settings-section input[type="range"] {
+  width: 100%;
+}
+
 .settings-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

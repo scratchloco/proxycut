@@ -27,7 +27,7 @@ export function twoFacedCard(name: string, set: string, number: string): Scryfal
 
 /** Saves to memory, copying everything in and out as a browser does. */
 export function memoryTables(): Tables {
-  const tables = { decks: new Map<string, unknown>(), pictures: new Map<string, unknown>(), settings: new Map<string, unknown>() };
+  const tables = { decks: new Map<string, unknown>(), pictures: new Map<string, unknown>(), settings: new Map<string, unknown>(), upscaled: new Map<string, unknown>() };
   let last: Promise<unknown> = Promise.resolve();
   return {
     get: (table, key) => Promise.resolve(structuredClone(tables[table].get(key))),

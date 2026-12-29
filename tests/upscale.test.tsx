@@ -1,0 +1,203 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Pixels } from "../src/core/bleed";
+import { changeDeck } from "../src/core/deck";
+import { paginate } from "../src/core/pagination";
+import { artKey, placeCards } from "../src/core/printPlan";
+import { cardStatuses, isCardSettled, picturesToUpscale } from "../src/core/upscale";
+import { crc32, makeZip } from "../src/core/zip";
+import { createLibrary } from "../src/storage/library";
+import type { Tables } from "../src/storage/tables";
+import { App } from "../src/ui/App";
+import { EngineError, halvesToFloats, looksAlike, startEngine } from "../src/upscale/engine";
+import { memoryTables, scryfallCard, testDeck } from "./helpers";
+
+vi.mock("../src/upscale/engine", async (original) => ({
+  ...(await original<typeof import("../src/upscale/engine")>()),
+  canUpscale: () => true,
+  startEngine: vi.fn(),
+}));
+// jsdom cannot read or write pictures. Real browsers are checked separately.
+vi.mock("../src/upscale/pictures", () => ({
+  loadOriginal: (face: { printUrl: string }) =>
+    face.printUrl.includes("tst-3") ? Promise.reject(new Error("broken")) : Promise.resolve(new Blob(["art"])),
+  readyToUpscale: (_: Blob, face: { printUrl: string }) =>
+    Promise.resolve(face.printUrl.includes("tst-2") ? null : { width: 1, height: 1, data: new Uint8ClampedArray(4) }),
+  toJpeg: () => Promise.resolve(new Blob(["larger art"])),
+  fromOtherApp: () => Promise.resolve(new Blob(["art from Upscayl"])),
+}));
+
+const CARDS = [1, 2, 3].map((n) => scryfallCard(`Card ${n}`, "tst", String(n)));
+let tables: Tables;
+
+beforeEach(() => {
+  tables = memoryTables();
+  history.replaceState(null, "", "/");
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: CARDS })));
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  URL.createObjectURL = () => "blob:art";
+  URL.revokeObjectURL = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  vi.mocked(startEngine).mockResolvedValue({ upscale: (picture) => Promise.resolve(picture), close: () => undefined });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function loadDeck() {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
+  await user.click(screen.getByLabelText("Archidekt link or decklist"));
+  await user.paste(CARDS.map((c) => `1 ${c.name} (tst) ${c.collector_number}`).join("\n"));
+  await user.click(screen.getByRole("button", { name: "Load deck" }));
+  await screen.findByRole("heading", { name: "Cards by page" });
+  return user;
+}
+
+const closeDialog = async () => {
+  screen.getByRole("dialog").dispatchEvent(new Event("close"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+};
+
+describe("upscaling a deck", () => {
+  it("marks every card, keeps finished pictures after a reload, and lets one keep its original", async () => {
+    const user = await loadDeck();
+    expect(screen.getByText("3 of 8 slots, 0 upscaled")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Print this deck" }));
+    expect(screen.getByText(/3 pictures are not upscaled/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "upscale them first" }));
+    await user.click(screen.getByRole("button", { name: "Upscale 3 pictures" }));
+    await screen.findByRole("button", { name: "Upscale 1 picture" });
+    await closeDialog().catch(() => undefined);
+    await closeDialog();
+
+    expect(screen.getByText("3 of 8 slots, 2 upscaled")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Already sharp, compare art of Card 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upscaling failed, compare art of Card 3" })).toBeTruthy();
+    const preview = within(screen.getByRole("group", { name: "Cards on page 1" }));
+    expect(preview.getByRole("button", { name: "Card 1" }).title).toBe("Upscaled");
+
+    await user.click(screen.getByRole("checkbox", { name: "Only show cards that are not upscaled" }));
+    expect(screen.queryByRole("checkbox", { name: "Card 1" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Card 3" })).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: "Only show cards that are not upscaled" }));
+
+    await screen.findByText("Saved");
+    cleanup();
+    render(<App library={createLibrary(tables)} />);
+    await user.click(await screen.findByRole("button", { name: "Upscaled, compare art of Card 1" }));
+    expect(await screen.findByAltText("Upscaled art on the right")).toBeTruthy();
+    expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+    await user.click(screen.getByRole("checkbox", { name: "Print the original art for this card" }));
+    await closeDialog();
+    expect(screen.getByRole("button", { name: "Original kept, compare art of Card 1" })).toBeTruthy();
+  });
+
+  it("says why it cannot upscale and leaves the cards as they were", async () => {
+    vi.mocked(startEngine).mockRejectedValue(new EngineError("This browser cannot upscale."));
+    const user = await loadDeck();
+    await user.click(screen.getByRole("button", { name: "Upscale art" }));
+    await user.click(screen.getByRole("button", { name: "Upscale 3 pictures" }));
+    expect(await screen.findByText("This browser cannot upscale.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upscale 3 pictures" }).getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("tries again with simpler numbers when the graphics chip fails", async () => {
+    vi.mocked(startEngine).mockResolvedValueOnce({ upscale: () => Promise.reject(new Error("noise")), close: () => undefined });
+    const user = await loadDeck();
+    await user.click(screen.getByRole("button", { name: "Not upscaled, compare art of Card 1" }));
+    await user.click(screen.getByRole("button", { name: "Upscale this card" }));
+    expect(await screen.findByAltText("Upscaled art on the right")).toBeTruthy();
+    expect(vi.mocked(startEngine)).toHaveBeenLastCalledWith(["f32"]);
+  });
+
+  it("matches pictures from Upscayl by the code in their names", async () => {
+    const saved: { name: string }[] = [];
+    HTMLAnchorElement.prototype.click = function () {
+      saved.push({ name: this.download });
+    };
+    const user = await loadDeck();
+    await user.click(screen.getByRole("button", { name: "Upscale art" }));
+    const { pictureCode } = await import("../src/storage/upscaled");
+    const code = await pictureCode({ name: "", previewUrl: "", printUrl: "https://cards.scryfall.io/tst-1.png" });
+    const file = (name: string) => new File(["x"], name, { type: "image/png" });
+    await user.upload(screen.getByLabelText("Add upscaled pictures"), [file(`card-1-${code}_upscayl_4x.png`), file("holiday.png")]);
+    expect(await screen.findByText(/^1 picture added. 1 file was skipped/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upscale 2 pictures" })).toBeTruthy();
+  });
+});
+
+describe("finished pictures", () => {
+  const face = (n: string) => ({ name: n, previewUrl: "", printUrl: `https://cards.scryfall.io/${n}.png` });
+
+  it("are deleted with the last deck that uses them", async () => {
+    const library = createLibrary(tables);
+    const deck = testDeck([{ key: "a", quantity: 1 }]);
+    await library.save(deck);
+    const [used] = picturesToUpscale(paginate(deck, 8), null);
+    if (!used) throw new Error("The deck has no pictures");
+    await library.upscaled.put(used.face, new Blob(["a"]));
+    await library.upscaled.put(face("gone"), new Blob(["b"]));
+    await library.upscaled.markSharp(face("gone-too"));
+    await library.tidy();
+    expect([...(await library.upscaled.list()).keys()]).toEqual([used.face.printUrl]);
+  });
+
+  it("still work until the page closes when there is no room to save them", async () => {
+    tables.put = () => Promise.reject(new DOMException("", "QuotaExceededError"));
+    const { upscaled } = createLibrary(tables);
+    expect(await upscaled.put(face("a"), new Blob(["abc"]))).toBe(false);
+    expect((await upscaled.get(face("a")))?.size).toBe(3);
+  });
+});
+
+it("prints the original of a card that keeps it, and drops that choice with the art", () => {
+  const deck = testDeck([{ key: "a", quantity: 1 }]);
+  const kept = changeDeck(deck, { type: "keep-original", cardKey: "a", on: true }, 8);
+  const [page] = paginate(kept, 8);
+  const card = kept.cards["a"];
+  const printing = card?.version.status === "exact" ? card.version.printing : null;
+  const art = page && placeCards(page, "front", 4, null)[0]?.art;
+  if (!card || !printing || !art) throw new Error("The test deck has no art");
+  expect(artKey(art)).toMatch(/^original /);
+  expect(cardStatuses(card, () => "none")).toEqual(["original"]);
+  expect(isCardSettled(card, () => "none")).toBe(true);
+  expect(picturesToUpscale(paginate(kept, 8), null)).toEqual([]);
+
+  const other = { ...printing, faces: [{ ...printing.faces[0], printUrl: "https://cards.scryfall.io/new.png" }] as const };
+  const swapped = changeDeck(kept, { type: "pick-version", cardKey: "a", printing: other }, 8);
+  expect(swapped.cards["a"]?.keepOriginal).toBeUndefined();
+  expect(changeDeck(kept, { type: "keep-original", cardKey: "a", on: false }, 8).cards["a"]?.keepOriginal).toBeUndefined();
+});
+
+describe("engine checks", () => {
+  const picture = (size: number, value: (x: number, y: number) => number): Pixels => ({
+    width: size,
+    height: size,
+    data: Uint8ClampedArray.from({ length: size * size * 4 }, (_, i) => value((i >> 2) % size, Math.floor((i >> 2) / size))),
+  });
+
+  it("accept a picture without its printed dots, and refuse noise or black", () => {
+    const dots = picture(64, (x, y) => ((x + y) % 2 ? 180 : 60));
+    expect(looksAlike(dots, picture(128, () => 120))).toBe(true);
+    expect(looksAlike(dots, picture(128, () => 0))).toBe(false);
+  });
+
+  it("read 16-bit floats", () => {
+    expect([...halvesToFloats(Uint16Array.of(0x3c00, 0xc000, 0x3555, 0x0001, 0x8000))]).toEqual([1, -2, 0.333251953125, 2 ** -24, -0]);
+  });
+});
+
+it("makes a ZIP with a correct checksum and sizes", async () => {
+  expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
+  const zip = await makeZip([{ name: "a.txt", content: new Blob(["hello"]) }]);
+  expect(zip.size).toBe(30 + 5 + 5 + 46 + 5 + 22);
+});

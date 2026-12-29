@@ -9,9 +9,9 @@ export interface Tables {
   alone<T>(job: () => Promise<T>): Promise<T>;
 }
 
-export type TableName = "decks" | "pictures" | "settings";
+export type TableName = "decks" | "pictures" | "settings" | "upscaled";
 
-const TABLES: readonly TableName[] = ["decks", "pictures", "settings"];
+const TABLES: readonly TableName[] = ["decks", "pictures", "settings", "upscaled"];
 const DATABASE = "proxymoxy";
 
 /** The browser's own storage. */
@@ -56,9 +56,11 @@ export function browserTables(): Tables {
 
 function openDatabase(onClosed: () => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
+    const request = indexedDB.open(DATABASE, 2);
     request.onupgradeneeded = () => {
-      for (const table of TABLES) request.result.createObjectStore(table);
+      // Someone who used an earlier version already has some of the tables.
+      const { result } = request;
+      for (const table of TABLES) if (!result.objectStoreNames.contains(table)) result.createObjectStore(table);
     };
     request.onerror = () => reject(request.error ?? new Error("The browser's storage did not open"));
     request.onsuccess = () => {

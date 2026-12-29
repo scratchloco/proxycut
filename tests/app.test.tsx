@@ -246,7 +246,7 @@ it("opens decks, printing and settings from the menu, and names each icon", asyn
   const user = await loadDeck();
   expect(screen.queryByRole("dialog")).toBeNull();
   const menu = within(screen.getByRole("navigation", { name: "Menu" }));
-  expect(names(menu.getAllByRole("button"))).toEqual(["Decks", "Print this deck", "Settings"]);
+  expect(names(menu.getAllByRole("button"))).toEqual(["Decks", "Upscale art", "Print this deck", "Settings"]);
 
   await user.hover(menu.getByRole("button", { name: "Decks" }));
   expect(menu.getByText("Decks").className).toBe("tooltip");

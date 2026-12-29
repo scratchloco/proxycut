@@ -5,11 +5,14 @@ import type { Drawing } from "./drawing";
 import type { Page, PageRow } from "./pagination";
 import { backSlot, type Rect } from "./sheet";
 
-/** What goes in one slot. The preview and the print files both draw from this. */
+/**
+ * What goes in one slot. The preview and the print files both draw from this. `original` prints the
+ * standard art, even if there is an upscaled picture.
+ */
 export type SlotArt =
-  | { kind: "face"; face: CardFace; bleedStyle: BleedStyle | "auto" }
+  | { kind: "face"; face: CardFace; bleedStyle: BleedStyle | "auto"; original: boolean }
   /** Both faces of a card, small, on one side. */
-  | { kind: "check"; faces: readonly [CardFace, CardFace] };
+  | { kind: "check"; faces: readonly [CardFace, CardFace]; original: boolean };
 
 export interface PlacedCard {
   row: PageRow;
@@ -33,25 +36,28 @@ export function placeCards(page: Page, side: Side, columns: number, cardBack: Ca
 function frontArt(card: DeckCard): SlotArt | null {
   const faces = facesOf(card);
   if (!faces) return null;
-  return card.asCheckCard && faces.length === 2 ? { kind: "check", faces } : faceArt(card, faces[0]);
+  return card.asCheckCard && faces.length === 2 ? { kind: "check", faces, original: card.keepOriginal ?? false } : faceArt(card, faces[0]);
 }
 
 function backArt(card: DeckCard, cardBack: CardFace | null): SlotArt | null {
   const faces = facesOf(card);
   if (!faces) return null;
   if (sidesOf(card) === "two-sided" && faces[1]) return faceArt(card, faces[1]);
-  return cardBack && { kind: "face", face: cardBack, bleedStyle: "auto" };
+  return cardBack && { kind: "face", face: cardBack, bleedStyle: "auto", original: false };
 }
 
 const faceArt = (card: DeckCard, face: CardFace): SlotArt => ({
   kind: "face",
   face,
   bleedStyle: card.bleedStyle ?? (printingOf(card)?.borderColor === "borderless" ? "mirror" : "auto"),
+  original: card.keepOriginal ?? false,
 });
 
 /** The same for every slot that prints the same picture, so each one is only prepared once. */
-export const artKey = (art: SlotArt): string =>
-  art.kind === "face" ? `${art.bleedStyle} ${art.face.printUrl}` : `check ${art.faces.map((f) => f.printUrl).join(" ")}`;
+export function artKey(art: SlotArt): string {
+  const key = art.kind === "face" ? `${art.bleedStyle} ${art.face.printUrl}` : `check ${art.faces.map((f) => f.printUrl).join(" ")}`;
+  return art.original ? `original ${key}` : key;
+}
 
 /** How each face sits on a check card: turned a quarter to the right and shrunk, front face on top. */
 export function checkCardPlaces(card: Rect): { x: number; y: number; scale: number }[] {

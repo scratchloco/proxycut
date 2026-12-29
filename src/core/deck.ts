@@ -87,6 +87,8 @@ export type DeckAction =
   | { type: "check-cards"; cardKeys: readonly string[]; on: boolean }
   /** Null lets the app decide. */
   | { type: "bleed-style"; cardKeys: readonly string[]; style: BleedStyle | null }
+  /** Prints a card's standard art instead of the upscaled picture. */
+  | { type: "keep-original"; cardKey: string; on: boolean }
   | { type: "card-back"; face: CardFace | null }
   | { type: "include-basic-lands"; include: boolean };
 
@@ -149,6 +151,12 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
         cards[key] = card;
       }
       return { ...deck, cards };
+    }
+    case "keep-original": {
+      const card = { ...cardByKey(deck, action.cardKey) };
+      if (action.on) card.keepOriginal = true;
+      else delete card.keepOriginal;
+      return { ...deck, cards: { ...deck.cards, [card.key]: card } };
     }
     case "card-back":
       return { ...deck, cardBack: action.face };

@@ -14,6 +14,7 @@ import { applyChanges, findChanges, type DeckChange } from "../core/refresh";
 import { record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
+import { isSettled, picturesToUpscale } from "../core/upscale";
 import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
@@ -24,6 +25,7 @@ import { BackupPanel } from "./BackupPanel";
 import { BlurryNotice } from "./BlurryNotice";
 import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
+import { CompareDialog } from "./CompareDialog";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { IconButton } from "./IconButton";
 import { ImportForm } from "./ImportForm";
@@ -38,6 +40,8 @@ import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { lostPicturesNotice, useAutosave } from "./useAutosave";
+import { UpscalePanel } from "./UpscalePanel";
+import { useUpscaler } from "./useUpscaler";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
 
@@ -96,7 +100,7 @@ interface Spot {
   page: number;
 }
 
-type MenuDialog = "decks" | "print" | "settings";
+type MenuDialog = "decks" | "upscale" | "print" | "settings";
 
 type RefreshState =
   | { status: "idle" | "checking" }
@@ -122,11 +126,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [message, setMessage] = useState("");
   const saving = useAutosave(library, history.present, start);
   const [dialog, setDialog] = useState<MenuDialog | null>(null);
-  /** Settings were opened from the print dialog, so closing them goes back there. */
+  /** This dialog was opened from the print dialog, so closing it goes back there. */
   const [backToPrint, setBackToPrint] = useState(false);
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
+  const upscaler = useUpscaler(library.upscaled, sheet.card);
+  const [comparing, setComparing] = useState<string | null>(null);
+  const [showStatus, setShowStatus] = useState(true);
   const [showGuides, setShowGuides] = useState(true);
   const [pageWidth, setPageWidth] = useState(420);
   const listRef = useRef<HTMLElement>(null);
@@ -321,21 +328,31 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   );
 
   const basics = deck ? countBasicLands(deck) : 0;
+  const closeDialog = (): void => {
+    setDialog(backToPrint ? "print" : null);
+    setBackToPrint(false);
+  };
+  const openFromPrint = (next: MenuDialog): void => {
+    setBackToPrint(true);
+    setDialog(next);
+  };
+
   const settings = (
     <PanelDialog
       key="settings"
       title="Settings"
       message={message}
-      onClose={() => {
-        setDialog(backToPrint ? "print" : null);
-        setBackToPrint(false);
-      }}
+      onClose={closeDialog}
     >
       {deck && (
         <SettingsSection title="Page previews">
           <label className="field-inline">
             <input type="checkbox" checked={showGuides} onChange={(e) => setShowGuides(e.target.checked)} />
             Show cut lines, bleed and marks
+          </label>
+          <label className="field-inline">
+            <input type="checkbox" checked={showStatus} onChange={(e) => setShowStatus(e.target.checked)} />
+            Show which cards are upscaled
           </label>
         </SettingsSection>
       )}
@@ -420,18 +437,26 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         pages={pages}
         paper={paper}
         hasProblems={problems.length > 0}
-        onSettings={() => {
-          setBackToPrint(true);
-          setDialog("settings");
-        }}
+        notUpscaled={
+          picturesToUpscale(pages, deck.cardBack).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length
+        }
+        findUpscaled={library.upscaled.get}
+        onSettings={() => openFromPrint("settings")}
+        onUpscale={() => openFromPrint("upscale")}
       />
     </PanelDialog>
   );
-  const dialogs = dialog && { decks: decksDialog, print: printDialog, settings }[dialog];
+  const upscaleDialog = deck && (
+    <PanelDialog key="upscale" title="Upscale art" message={message} onClose={closeDialog}>
+      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} />
+    </PanelDialog>
+  );
+  const dialogs = dialog && { decks: decksDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
 
   const menu = (
     <nav className="menu" aria-label="Menu">
       <IconButton icon="decks" label="Decks" opensDialog onClick={() => setDialog("decks")} />
+      {deck && <IconButton icon="upscale" label="Upscale art" opensDialog onClick={() => setDialog("upscale")} />}
       {deck && <IconButton icon="print" label="Print this deck" opensDialog onClick={() => setDialog("print")} />}
       <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />
     </nav>
@@ -460,6 +485,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     focusNext.current = page ? { cardKey, page: page.number } : "list";
   };
 
+  const comparedCard = comparing && deck.cards[comparing];
   const pickingCard = picking && deck.cards[picking.cardKey];
   const copies = countCopies(printedEntries(deck));
   const { source } = deck;
@@ -491,6 +517,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             {plural(copies, "card")} on {plural(pages.length, "page")}
           </p>
           <p className="hint">{saving.problem ? "Not saved" : saving.savedId ? "Saved" : "Saving"}</p>
+          {upscaler.progress && (
+            <p className="hint">
+              Upscaling, {upscaler.progress.done} of {upscaler.progress.total} done
+            </p>
+          )}
           <p role="status" className="hint">
             {refreshNote}
           </p>
@@ -567,6 +598,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             onAddCustom={() => setAddingCustom(true)}
             onTokens={() => setChoosingTokens(true)}
             onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
+            stateOf={upscaler.stateOf}
+            onCompare={(row) => setComparing(row.card.key)}
             onMove={(row, page) => setMoving({ row, page })}
             onConfirm={(row) => {
               changedCard.current = row.card.key;
@@ -588,6 +621,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               columns={sheet.columns}
               cardBack={deck.cardBack}
               showGuides={showGuides}
+              stateOf={showStatus ? upscaler.stateOf : null}
               selected={selectedIds}
               onToggle={(row, from) => toggle(row, from, "preview")}
               canDrop={(entryId) => {
@@ -653,6 +687,21 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             const version = `${printing.setName} ${printing.collectorNumber}`;
             change(action, `${cardName(pickingCard)} now uses ${version}`);
           }}
+        />
+      )}
+      {comparedCard && (
+        <CompareDialog
+          card={comparedCard}
+          upscaler={upscaler}
+          store={library.upscaled}
+          onKeepOriginal={(on) => {
+            const name = cardName(comparedCard);
+            change(
+              { type: "keep-original", cardKey: comparedCard.key, on },
+              on ? `${name} prints its original art` : `${name} prints its upscaled art`,
+            );
+          }}
+          onClose={() => setComparing(null)}
         />
       )}
       {choosingTokens && (

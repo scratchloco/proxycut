@@ -14,7 +14,7 @@ export async function makeTestSheet(sheet: SheetSettings): Promise<Uint8Array<Ar
     const version = versions[index];
     if (version?.status !== "exact") throw new ImportError("Scryfall did not send the two sample cards. Try again.");
     const { faces, borderColor } = version.printing;
-    return preparePrintArt({ kind: "face", face: faces[0], bleedStyle: borderColor === "borderless" ? "mirror" : "extend" }, sheet);
+    return preparePrintArt({ kind: "face", face: faces[0], bleedStyle: borderColor === "borderless" ? "mirror" : "extend", original: true }, { sheet });
   };
   const [solidBorder, borderless] = await Promise.all([load(0), load(1)]);
   return testSheetPdf(sheet, { solidBorder, borderless });
