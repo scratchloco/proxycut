@@ -10,7 +10,8 @@ interface PagePreviewProps {
   layout: SheetLayout;
   columns: number;
   cardBack: CardFace | null;
-  showGuides: boolean;
+  showCuts: boolean;
+  showBleed: boolean;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
   onToggle: (row: PageRow, page: Page) => void;
@@ -48,7 +49,8 @@ function Sheet({
   layout,
   columns,
   cardBack,
-  showGuides,
+  showCuts,
+  showBleed,
   selected,
   onToggle,
   canDrop,
@@ -104,7 +106,7 @@ function Sheet({
             <rect {...centered(rectAt(layout.slots, 0))} rx={cornerRadius} />
           </clipPath>
         </defs>
-        {showGuides && placed.map(({ slot }) => <rect key={slot} className="bleed" {...rectAt(layout.bleeds, slot)} />)}
+        {showBleed && placed.map(({ slot }) => <rect key={slot} className="bleed" {...rectAt(layout.bleeds, slot)} />)}
         {layout.slots.map((slot, i) => (
           <rect key={i} className="slot" {...slot} rx={cornerRadius} />
         ))}
@@ -120,7 +122,7 @@ function Sheet({
             </g>
           );
         })}
-        {showGuides && (
+        {showCuts && (
           <>
             {layout.slots.map((slot, i) => (
               <rect key={i} className="cut-line" {...slot} rx={cornerRadius} />

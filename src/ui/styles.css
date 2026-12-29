@@ -1,20 +1,37 @@
 :root {
   color-scheme: light dark;
-  --surface: light-dark(#ffffff, #1b1e1d);
-  --canvas: light-dark(#eef1f0, #111413);
-  --text: light-dark(#17201e, #edf2f0);
-  --muted: light-dark(#4d5a57, #a9b7b3);
-  --line: light-dark(#d3dad8, #353c3a);
-  --control-line: light-dark(#75827f, #7f8d89);
-  --accent: light-dark(#1f5c57, #7cc9c0);
-  --on-accent: light-dark(#ffffff, #0d1f1d);
-  --accent-soft: light-dark(#e0efed, #1f3a37);
-  --danger: light-dark(#a3221b, #ffb1a8);
-  --warning-soft: light-dark(#fdf1d7, #3a3018);
-  --focus: light-dark(#0b57d0, #a8c7fa);
-  font: 16px/1.5 system-ui, sans-serif;
+  --surface: light-dark(#ffffff, #1e293b);
+  --canvas: light-dark(#f3f4f6, #0f172a);
+  --dots: light-dark(#d9dce1, #263349);
+  --text: light-dark(#111827, #f9fafb);
+  /* #6b7280 is just too light on the gray canvas (4.39:1), so this is the nearest shade that passes. */
+  --muted: light-dark(#666d7a, #a3b1c6);
+  --line: light-dark(#e5e7eb, #334155);
+  /* Outlines that show where a control is need 3:1, which the hairline color does not reach. */
+  --control-line: light-dark(#868b95, #7688a1);
+  --accent: light-dark(#0f766e, #2dd4bf);
+  --accent-core: light-dark(#0d9488, #14b8a6);
+  --accent-soft: light-dark(#e6f4f2, #24403f);
+  --primary: #0f766e;
+  --on-primary: #ffffff;
+  --saved: #10b981;
+  --logo-moxy: light-dark(#0f766e, #2dd4bf);
+  --danger: light-dark(#b42318, #fca5a5);
+  --warning-soft: light-dark(#fdf1d7, #3f3a26);
+  --focus: light-dark(#0d9488, #2dd4bf);
+  --shadow: 0 4px 20px rgb(0 0 0 / 6%);
+  --shadow-float: 0 6px 24px rgb(0 0 0 / 18%);
+  font: 16px/1.5 "Inter Variable", Inter, system-ui, sans-serif;
   color: var(--text);
   background: var(--canvas);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 *,
@@ -45,10 +62,10 @@ textarea {
 }
 
 button {
-  min-height: 32px;
+  min-height: 36px;
   padding: 4px 12px;
   border: 1px solid var(--control-line);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   cursor: pointer;
 }
@@ -66,20 +83,33 @@ button[aria-disabled="true"] {
 
 button.primary {
   min-height: 40px;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  padding: 4px 16px;
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
 }
 
 button.primary:hover:not([aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  background: color-mix(in srgb, var(--primary) 85%, #000000);
 }
 
 button.primary[aria-disabled="true"] {
   border-color: var(--control-line);
   background: var(--line);
   color: var(--text);
+}
+
+::file-selector-button {
+  min-height: 32px;
+  margin-right: 10px;
+  padding: 4px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 button.link {
@@ -173,35 +203,150 @@ a {
 }
 
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 24px;
-  padding: 10px 20px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
-}
-
-.toolbar-title {
-  flex: 1;
 }
 
 .toolbar-title,
 .toolbar-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.toolbar h1 {
-  color: var(--accent);
-  font-size: 1.125rem;
+.toolbar .primary {
+  margin-left: 8px;
+  white-space: nowrap;
 }
 
-.toolbar strong {
-  margin-right: 8px;
+.toolbar [role="status"] {
+  white-space: nowrap;
+}
+
+.logo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.logo b {
+  color: var(--logo-moxy);
+}
+
+.logo svg {
+  height: 34px;
+}
+
+.logo[data-large="true"] {
+  gap: 16px;
+  font-size: 2.5rem;
+}
+
+.logo[data-large="true"] svg {
+  height: 84px;
+}
+
+.logo-frame {
+  fill: #ffffff;
+  stroke: #111827;
+  stroke-width: 28;
+}
+
+.logo-left {
+  fill: #0f766e;
+}
+
+.logo-right {
+  fill: #10b981;
+}
+
+.deck-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  margin-left: 12px;
+  padding: 4px 8px;
+  border-color: transparent;
+}
+
+.deck-name strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-name svg {
+  flex: none;
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.saved-pill {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-color: var(--line);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.saved-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--control-line);
+}
+
+.saved-pill[data-state="Saved"]::before {
+  background: var(--saved);
+}
+
+.saved-pill[data-state="Not saved"] {
+  color: var(--danger);
+}
+
+.saved-pill[data-state="Not saved"]::before {
+  background: var(--danger);
+}
+
+.stats {
+  padding: 2px 12px;
+  border-radius: 14px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.stats,
+.count,
+.quantity,
+.card-version,
+.dock,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
 .field-inline {
@@ -214,12 +359,26 @@ a {
 input[type="checkbox"] {
   width: 18px;
   height: 18px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-core);
 }
 
-input[type="range"] {
-  width: 140px;
-  accent-color: var(--accent);
+@media (max-width: 1040px) {
+  /* The name of the deck matters more here. Screen readers still get the app's name. */
+  .toolbar .logo span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .toolbar {
+    column-gap: 12px;
+  }
+
+  .toolbar .deck-name {
+    margin-left: 0;
+  }
 }
 
 .workspace {
@@ -396,7 +555,7 @@ input[type="range"] {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-core);
 }
 
 .choice img {
@@ -484,7 +643,7 @@ button.danger {
 
 progress {
   width: 100%;
-  accent-color: var(--accent);
+  accent-color: var(--accent-core);
 }
 
 .print-files {
@@ -664,25 +823,30 @@ select {
 .icon-button {
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
+  border-color: transparent;
 }
 
 .icon-button svg {
-  width: 22px;
+  width: 20px;
 }
 
-.menu {
-  display: flex;
-  gap: 8px;
+.icon-button[aria-disabled="true"] {
+  border-color: transparent;
 }
 
-.welcome .menu {
+.icon-button[aria-disabled="true"]:not([data-busy="true"]) svg {
+  opacity: 0.55;
+}
+
+.welcome-settings {
   position: absolute;
   top: 10px;
-  right: 20px;
+  right: 16px;
 }
 
 .tooltip {
@@ -697,13 +861,18 @@ select {
   white-space: nowrap;
 }
 
-/* The menu is at the edge of the screen, so its labels grow inward. */
-.menu .tooltip {
+/* These are at the edge of the screen, so their labels grow inward. */
+:is(.toolbar-actions, .welcome-settings) .tooltip {
   right: 0;
 }
 
+.dock .tooltip {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .icon-button[aria-disabled="true"] svg {
+  .icon-button[data-busy="true"] svg {
     animation: turn 1s linear infinite;
   }
 }
@@ -729,13 +898,66 @@ select {
 
 /* Pages */
 
+.canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--canvas) radial-gradient(var(--dots) 1px, transparent 1.5px) 0 0 / 20px 20px;
+}
+
 .pages {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--page-width), 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, min(var(--page-width), 100%));
   align-content: start;
-  gap: 24px;
-  padding: 20px;
+  justify-content: center;
+  gap: 28px;
+  height: 100%;
+  padding: 20px 24px 96px;
   overflow-y: auto;
+}
+
+.dock {
+  position: absolute;
+  right: 24px;
+  bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 48px);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  font-size: 0.875rem;
+}
+
+.dock-zoom {
+  display: flex;
+  align-items: center;
+}
+
+.dock output {
+  min-width: 44px;
+  text-align: center;
+}
+
+.dock button:not(.icon-button) {
+  min-height: 36px;
+  border-color: transparent;
+  border-radius: 18px;
+}
+
+.dock button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Not told apart by color alone. */
+.dock button[aria-pressed="true"]::before {
+  content: "✓ " / "";
 }
 
 .page h2,
@@ -753,7 +975,7 @@ select {
 .sheet {
   position: relative;
   background: #ffffff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  box-shadow: var(--shadow);
 }
 
 .sheet[data-over="true"] {
@@ -996,19 +1218,36 @@ select {
     height: auto;
   }
 
-  /* Keeps the menu at the top right. */
   .toolbar {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
+    padding: 6px 12px;
   }
 
-  .toolbar .menu {
-    grid-area: 1 / 2;
+  .toolbar-title {
+    grid-column: 1 / -1;
+  }
+
+  .toolbar-title [role="status"]:empty {
+    display: none;
   }
 
   .toolbar-actions {
+    gap: 0;
     grid-column: 1 / -1;
+  }
+
+  .toolbar .primary {
+    margin-left: auto;
+    padding: 4px 12px;
+  }
+
+  /* There is no room for this beside the buttons. */
+  .stats {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 0 8px;
+    background: none;
   }
 
   .workspace {
@@ -1022,7 +1261,23 @@ select {
 
   .sidebar,
   .pages {
+    height: auto;
     overflow: visible;
+  }
+
+  /* Stays in reach while the pages scroll by. */
+  .dock {
+    position: sticky;
+    right: auto;
+    bottom: 12px;
+    justify-content: center;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    margin: 0 auto 12px;
+  }
+
+  .pages {
+    padding: 16px 12px;
   }
 
   .card-list h3 {
