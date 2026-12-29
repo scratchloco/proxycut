@@ -2141,10 +2141,10 @@ button.upscale-status {
 
 .upscale-status svg {
   flex: none;
-  width: 16px;
+  width: 20px;
 }
 
-.upscale-mark circle {
+.upscale-mark > circle {
   fill: var(--paper-text);
   stroke: var(--paper);
   stroke-width: 1.5;
@@ -2158,15 +2158,24 @@ button.upscale-status {
   stroke-linejoin: round;
 }
 
-.upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) circle {
+/* A thinner line leaves room inside the eye. */
+.upscale-mark:is([data-status="none"], [data-status="upscaled"], [data-status="sharp"]) path {
+  stroke-width: 2;
+}
+
+.upscale-mark .pupil {
+  fill: var(--paper);
+}
+
+.upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) > circle {
   fill: var(--paper-accent);
 }
 
-.upscale-mark[data-status="working"] circle {
+.upscale-mark[data-status="working"] > circle {
   fill: var(--paper-select);
 }
 
-.upscale-mark[data-status="failed"] circle {
+.upscale-mark[data-status="failed"] > circle {
   fill: var(--paper-danger);
 }
 

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { DeckCard } from "../core/cards";
 import { cardStatuses, type StateOf, type UpscaleStatus } from "../core/upscale";
 
@@ -11,13 +12,15 @@ export const STATUS_WORDS: Record<UpscaleStatus, string> = {
   failed: "Upscaling failed",
 };
 
-/** Each status has its own shape, so nobody has to tell the colors apart. */
+const EYE = "M4 12C6 8.3 8.8 6.6 12 6.6S18 8.3 20 12C18 15.7 15.2 17.4 12 17.4S6 15.7 4 12z";
+
+/** Each status has its own shape, so nobody has to tell the colors apart. The eye of `none` is blurry. */
 const SHAPES: Record<UpscaleStatus, string> = {
-  none: "M7 12h10",
+  none: EYE,
   waiting: "M7 12h.01M12 12h.01M17 12h.01",
   working: "M12 7v5l3 3",
-  upscaled: "M7 12.5l3.5 3.5L17 9",
-  sharp: "M7 12.5l3.5 3.5L17 9",
+  upscaled: EYE,
+  sharp: EYE,
   original: "M8 7h8v10H8z",
   failed: "M12 7v6M12 16.5h.01",
 };
@@ -43,10 +46,20 @@ interface UpscaleMarkProps {
 }
 
 export function UpscaleMark({ status, place }: UpscaleMarkProps) {
+  const blur = useId();
+  const isBlurry = status === "none";
   return (
     <svg className="upscale-mark" data-status={status} viewBox="0 0 24 24" aria-hidden="true" {...place}>
+      {isBlurry && (
+        <filter id={blur} filterUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <feGaussianBlur stdDeviation="0.75" />
+        </filter>
+      )}
       <circle cx="12" cy="12" r="11" />
-      <path d={SHAPES[status]} />
+      <g filter={isBlurry ? `url(#${blur})` : undefined}>
+        <path d={SHAPES[status]} />
+        {SHAPES[status] === EYE && <circle className="pupil" cx="12" cy="12" r="2.8" />}
+      </g>
     </svg>
   );
 }

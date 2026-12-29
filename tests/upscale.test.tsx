@@ -11,6 +11,7 @@ import { crc32, makeZip } from "../src/core/zip";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
+import { UpscaleMark } from "../src/ui/UpscaleMark";
 import { EngineError, halvesToFloats, looksAlike, startEngine } from "../src/upscale/engine";
 import { memoryTables, scryfallCard, testDeck } from "./helpers";
 
@@ -214,6 +215,22 @@ it("prints the original of a card that keeps it, and drops that choice with the 
   const swapped = changeDeck(kept, { type: "pick-version", cardKey: "a", printing: other }, 8);
   expect(swapped.cards["a"]?.keepOriginal).toBeUndefined();
   expect(changeDeck(kept, { type: "keep-original", cardKey: "a", on: false }, 8).cards["a"]?.keepOriginal).toBeUndefined();
+});
+
+it("shows a blurry eye for art that is not upscaled, and a clear one for art that is", () => {
+  const { container } = render(
+    <>
+      <UpscaleMark status="none" />
+      <UpscaleMark status="none" />
+      <UpscaleMark status="upscaled" />
+      <UpscaleMark status="failed" />
+    </>,
+  );
+  const marks = [...container.querySelectorAll(".upscale-mark")];
+  expect(marks.map((mark) => mark.querySelector(".pupil") !== null)).toEqual([true, true, true, false]);
+  expect(marks.map((mark) => mark.querySelector("feGaussianBlur") !== null)).toEqual([true, true, false, false]);
+  // Each blur needs its own id, because hiding one mark must not change another.
+  expect(new Set(marks.slice(0, 2).map((mark) => mark.querySelector("filter")?.id)).size).toBe(2);
 });
 
 describe("engine checks", () => {
