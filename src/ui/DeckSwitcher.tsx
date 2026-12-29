@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Deck } from "../core/deck";
 import type { Library } from "../storage/library";
+import { DeckNameField } from "./DeckNameField";
 import { ImportForm } from "./ImportForm";
 import { SavedDecks } from "./SavedDecks";
 
@@ -13,10 +14,13 @@ interface DeckSwitcherProps {
   onLoad: (deck: Deck) => void;
   /** Opens the dialog that takes a pasted decklist. */
   onPaste: () => void;
+  /** Only for decks that keep the name they are given here. */
+  onRename?: (name: string) => void;
+  onDuplicate?: () => void;
 }
 
 /** The deck title in the header. It opens a panel to switch decks or load a new one. */
-export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad, onPaste }: DeckSwitcherProps) {
+export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad, onPaste, onRename, onDuplicate }: DeckSwitcherProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -33,9 +37,14 @@ export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad
     if (!open || !element) return;
     element.querySelector<HTMLElement>(".deck-panel button")?.focus();
     const onPointerDown = (event: PointerEvent): void => {
-      if (event.target instanceof Node && !element.contains(event.target)) close();
+      if (event.target instanceof Node && !element.contains(event.target)) {
+        // Closing takes the name field away, so a new name has to be kept first.
+        if (document.activeElement instanceof HTMLInputElement && element.contains(document.activeElement)) document.activeElement.blur();
+        close();
+      }
     };
     const onFocusOut = (event: FocusEvent): void => {
+      if (!(event.target instanceof Node && element.contains(event.target))) return;
       if (event.relatedTarget instanceof Node && !element.contains(event.relatedTarget)) close();
     };
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -46,11 +55,12 @@ export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad
       title.current?.focus();
     };
     document.addEventListener("pointerdown", onPointerDown);
-    element.addEventListener("focusout", onFocusOut);
+    // On the document, so that the name field hears that it lost focus before this closes it.
+    document.addEventListener("focusout", onFocusOut);
     element.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
-      element.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("focusout", onFocusOut);
       element.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
@@ -102,6 +112,16 @@ export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad
             >
               Paste a decklist instead
             </button>
+          )}
+          {!adding && onRename && onDuplicate && (
+            <DeckNameField
+              name={name}
+              onRename={onRename}
+              onDuplicate={() => {
+                close();
+                onDuplicate();
+              }}
+            />
           )}
           <SavedDecks
             library={library}

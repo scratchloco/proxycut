@@ -428,6 +428,16 @@ a {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.deck-panel form.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.deck-panel form.field > label {
+  font-weight: 600;
+}
+
 .deck-panel li:last-child {
   border-bottom: 0;
 }
@@ -539,6 +549,7 @@ input[type="number"] {
 }
 
 input[type="checkbox"] {
+  flex: none;
   width: 18px;
   height: 18px;
   accent-color: var(--accent-core);
@@ -599,6 +610,14 @@ input[type="checkbox"] {
 .measurements {
   display: grid;
   gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.measurements legend {
+  padding: 0 0 4px;
+  font-weight: 600;
 }
 
 .measurements > div {
@@ -630,22 +649,26 @@ input[type="checkbox"] {
 
 .paper {
   display: grid;
-  gap: 8px;
-  padding: 12px 0 0;
+  gap: 10px;
 }
 
-.paper details > :not(summary) {
-  margin-top: 8px;
+/* Always there so that screen readers announce it, so it gives back its gap when empty. */
+.paper > [role="alert"]:empty {
+  margin-top: -10px;
 }
 
-.paper summary,
+.paper details > .field-inline {
+  display: flex;
+}
+
+.paper .measurements + .measurements {
+  margin-top: 16px;
+}
+
 .notice summary {
   min-height: 24px;
-  cursor: pointer;
-}
-
-.notice summary {
   font-weight: 600;
+  cursor: pointer;
 }
 
 .notice ul {
@@ -668,7 +691,7 @@ input[type="checkbox"] {
 }
 
 .paper textarea,
-.paper input,
+.paper input:not([type="checkbox"]),
 .picker input:is([type="text"], [type="search"], [type="number"]) {
   min-height: 36px;
   padding: 4px 10px;
