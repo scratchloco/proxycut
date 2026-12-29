@@ -271,11 +271,73 @@ a {
   fill: #10b981;
 }
 
+.deck-switcher {
+  position: relative;
+  min-width: 0;
+}
+
+.deck-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 12px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  justify-items: start;
+  width: 400px;
+  max-height: calc(100dvh - 90px);
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.deck-panel > :not(.link) {
+  width: 100%;
+}
+
+.new-deck {
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.deck-panel .import {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.deck-panel li:last-child {
+  border-bottom: 0;
+}
+
+.import-line {
+  display: flex;
+  gap: 8px;
+}
+
+.import-line input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.import-line input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .deck-name {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   margin-left: 12px;
   padding: 4px 8px;
@@ -621,13 +683,18 @@ input[type="checkbox"] {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px 12px;
-  padding: 8px 0;
+  gap: 4px 8px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line);
 }
 
-.saved-decks li > div:first-child {
+.saved-decks li > :first-child {
+  display: grid;
   flex: 1 1 160px;
+  align-content: center;
+  min-height: 52px;
+  padding: 4px 8px;
+  text-align: left;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -636,6 +703,14 @@ input[type="checkbox"] {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.saved-deck-open {
+  border-color: transparent;
+}
+
+.saved-decks li .tooltip {
+  right: 0;
 }
 
 button.danger {
@@ -1528,8 +1603,24 @@ button.quantity {
     padding: 6px 12px;
   }
 
+  .toolbar {
+    position: relative;
+  }
+
   .toolbar-title {
     grid-column: 1 / -1;
+  }
+
+  /* As wide as the screen, under the deck title. */
+  .deck-switcher {
+    position: static;
+  }
+
+  .deck-panel {
+    top: 56px;
+    right: 8px;
+    left: 8px;
+    width: auto;
   }
 
   .toolbar-title [role="status"]:empty {

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { SavedDataError } from "../core/savedDeck";
 import { plural } from "../import/request";
 import type { DeckSummary, Library } from "../storage/library";
+import { IconButton } from "./IconButton";
 import { saveProblem } from "./useAutosave";
 
 interface SavedDecksProps {
@@ -17,6 +18,16 @@ interface SavedDecksProps {
 const takeFocus = (button: HTMLButtonElement | null): void => button?.focus();
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+const details = ({ copies, updatedAt }: DeckSummary): string =>
+  copies === null ? "" : `${plural(copies, "card")}, changed ${WHEN.format(new Date(updatedAt))}`;
+
+const about = (deck: DeckSummary) => (
+  <>
+    <strong>{deck.name}</strong>{" "}
+    {deck.copies !== null && <span className="hint">{details(deck)}</span>}
+  </>
+);
 
 export function SavedDecks({ library, openId, savedCount, onOpen }: SavedDecksProps) {
   const id = useId();
@@ -74,16 +85,25 @@ export function SavedDecks({ library, openId, savedCount, onOpen }: SavedDecksPr
         <ul>
           {decks.map((deck) => (
             <li key={deck.id}>
-              <div>
-                <strong>{deck.name}</strong>
-                {deck.copies !== null && (
-                  <p className="hint">
-                    {plural(deck.copies, "card")}, changed {WHEN.format(new Date(deck.updatedAt))}
-                  </p>
-                )}
-              </div>
+              {deck.id === openId || deck.copies === null ? (
+                <div>{about(deck)}</div>
+              ) : (
+                <button
+                  type="button"
+                  className="saved-deck-open"
+                  aria-label={`Open ${deck.name} ${details(deck)}`}
+                  onClick={() =>
+                    void attempt(async () => {
+                      await onOpen(deck.id);
+                      return "";
+                    })
+                  }
+                >
+                  {about(deck)}
+                </button>
+              )}
               {deck.id === openId ? (
-                <p className="hint">Open now</p>
+                <span className="hint">Open now</span>
               ) : deleting === deck.id ? (
                 <div className="saved-deck-actions" role="group" aria-label={`Delete ${deck.name} for good?`}>
                   <button type="button" className="danger" onClick={() => remove(deck)}>
@@ -97,25 +117,7 @@ export function SavedDecks({ library, openId, savedCount, onOpen }: SavedDecksPr
                   </button>
                 </div>
               ) : (
-                <div className="saved-deck-actions">
-                  {deck.copies !== null && (
-                    <button
-                      type="button"
-                      aria-label={`Open ${deck.name}`}
-                      onClick={() =>
-                        void attempt(async () => {
-                          await onOpen(deck.id);
-                          return "";
-                        })
-                      }
-                    >
-                      Open
-                    </button>
-                  )}
-                  <button type="button" aria-label={`Delete ${deck.name}`} onClick={() => setDeleting(deck.id)}>
-                    Delete
-                  </button>
-                </div>
+                <IconButton icon="remove" label={`Delete ${deck.name}`} tip="Delete" onClick={() => setDeleting(deck.id)} />
               )}
             </li>
           ))}

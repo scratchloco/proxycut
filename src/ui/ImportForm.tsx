@@ -1,17 +1,27 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ImportError } from "../import/errors";
 import type { Deck } from "../core/deck";
+import { archidektDeckId } from "../import/archidekt";
 import { importDeck } from "../import/importDeck";
 
-export function ImportForm({ onLoad }: { onLoad: (deck: Deck) => void }) {
+interface ImportFormProps {
+  /** One line for a link, in place of a box that also takes a decklist. */
+  linkOnly?: boolean;
+  onLoad: (deck: Deck) => void;
+}
+
+export function ImportForm({ linkOnly = false, onLoad }: ImportFormProps) {
   const id = useId();
   const [text, setText] = useState("");
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (linkOnly) input.current?.focus();
+  }, [linkOnly]);
 
   const submit = async (): Promise<void> => {
     if (request.current) return;
@@ -20,6 +30,9 @@ export function ImportForm({ onLoad }: { onLoad: (deck: Deck) => void }) {
     setError(null);
     setProgress("Reading the deck");
     try {
+      if (linkOnly && !archidektDeckId(text)) {
+        throw new ImportError("Paste an Archidekt deck link, like archidekt.com/decks/123456.");
+      }
       const imported = await importDeck(text, { signal: controller.signal, onProgress: setProgress });
       setText("");
       onLoad(imported);
@@ -34,14 +47,58 @@ export function ImportForm({ onLoad }: { onLoad: (deck: Deck) => void }) {
     }
   };
 
+  const onSubmit = (event: { preventDefault: () => void }): void => {
+    event.preventDefault();
+    void submit();
+  };
+  const loadButton = (
+    <button type="submit" className="primary" aria-disabled={progress !== null}>
+      {linkOnly ? "Open" : "Load deck"}
+    </button>
+  );
+  const problem = (
+    <p id={`${id}-error`} role="alert" className="error">
+      {error}
+    </p>
+  );
+  const field = {
+    id: `${id}-text`,
+    value: text,
+    spellCheck: false,
+    "aria-invalid": error !== null,
+    onChange: (event: { target: { value: string } }) => setText(event.target.value),
+  };
+
+  if (linkOnly) {
+    return (
+      <form className="import" aria-busy={progress !== null} onSubmit={onSubmit}>
+        <label htmlFor={field.id}>Archidekt link</label>
+        <div className="import-line">
+          <input
+            ref={input}
+            {...field}
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            autoComplete="off"
+            placeholder="archidekt.com/decks/123456"
+            aria-describedby={`${id}-error`}
+          />
+          {loadButton}
+        </div>
+        {problem}
+        <p role="status" className="hint">
+          {progress}
+        </p>
+      </form>
+    );
+  }
+
   return (
     <form
       className="import"
       aria-busy={progress !== null}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
+      onSubmit={onSubmit}
     >
       <label htmlFor={`${id}-text`}>Archidekt link or decklist</label>
       <p id={`${id}-hint`} className="hint">
@@ -49,22 +106,14 @@ export function ImportForm({ onLoad }: { onLoad: (deck: Deck) => void }) {
         collector numbers get the exact versions.
       </p>
       <textarea
-        id={`${id}-text`}
         ref={input}
+        {...field}
         rows={4}
-        value={text}
-        spellCheck={false}
         aria-describedby={`${id}-hint ${id}-error`}
-        aria-invalid={error !== null}
-        onChange={(event) => setText(event.target.value)}
       />
-      <p id={`${id}-error`} role="alert" className="error">
-        {error}
-      </p>
+      {problem}
       <div className="import-actions">
-        <button type="submit" className="primary" aria-disabled={progress !== null}>
-          Load deck
-        </button>
+        {loadButton}
         <span role="status">{progress}</span>
       </div>
     </form>
