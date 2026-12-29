@@ -10,8 +10,12 @@
   },
   // Holds the decks of people who log in, one place for each person.
   "migrations": [{ "tag": "accounts", "new_sqlite_classes": ["Account"] }],
-  // Add ACCESS_TEAM and ACCESS_AUDIENCE here to turn accounts on. The readme says where they come from.
-  "vars": {},
+  // Whose logins to believe. Not secret: Cloudflare shows both in the address of the login page. Without
+  // them, accounts are off. The readme says where they come from.
+  "vars": {
+    "ACCESS_TEAM": "https://throbbing-rain-2ef2.cloudflareaccess.com",
+    "ACCESS_AUDIENCE": "bad08dc45891584ee4b379c90a2384e0462e474dfa07fca2c519d35548eb8bd8"
+  },
   // Cloudflare refuses to build pull request previews without this, even when it is empty. Previews have
   // no accounts, because they do not get the settings above.
   "previews": {}
