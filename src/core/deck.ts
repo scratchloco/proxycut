@@ -21,6 +21,8 @@ export interface DeckSource {
 }
 
 export interface Deck {
+  /** Stays the same through every change and refresh. */
+  id: string;
   name: string;
   cards: Readonly<Record<string, DeckCard>>;
   /** In print order. */

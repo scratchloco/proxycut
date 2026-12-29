@@ -1,9 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createLibrary } from "../src/storage/library";
+import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
-import { scryfallCard, twoFacedCard } from "./helpers";
+import { memoryTables, scryfallCard, twoFacedCard } from "./helpers";
 
 const CARDS = [
   ...Array.from({ length: 9 }, (_, i) => scryfallCard(`Card ${i + 1}`, "tst", String(i + 1))),
@@ -12,7 +14,10 @@ const CARDS = [
 ];
 const LIST = [...CARDS.map((c) => `1 ${c.name} (tst) ${c.collector_number}`), "1 Nobody (tst) 99"].join("\n");
 
+let tables: Tables;
 beforeEach(() => {
+  tables = memoryTables();
+  history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: CARDS })));
   // jsdom has no scrolling or modal dialogs. Real browsers are checked separately.
   Element.prototype.scrollIntoView = () => undefined;
@@ -27,7 +32,8 @@ afterEach(() => {
 
 async function loadDeck() {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App library={createLibrary(tables)} />);
+  await screen.findByRole("heading", { level: 1 });
   await user.click(screen.getByLabelText("Archidekt link or decklist"));
   await user.paste(LIST);
   await user.click(screen.getByRole("button", { name: "Load deck" }));
@@ -161,7 +167,8 @@ it("shows what changed on Archidekt before changing the deck", async () => {
     return Promise.resolve(Response.json({ name: "Linked deck", categories: [], cards: archidekt.cards }));
   });
   const user = userEvent.setup();
-  render(<App />);
+  render(<App library={createLibrary(tables)} />);
+  await screen.findByRole("heading", { level: 1 });
   await user.type(screen.getByRole("textbox"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   const refresh = await screen.findByRole("button", { name: "Refresh from Archidekt" });
@@ -202,14 +209,16 @@ it("warns when a measurement does not work, and can reset it", async () => {
 });
 
 it("offers the printer setup before any deck is loaded", async () => {
-  render(<App />);
+  render(<App library={createLibrary(tables)} />);
+  await screen.findByRole("heading", { level: 1 });
   await userEvent.setup().click(screen.getByText("Test sheet"));
   expect(screen.getByText(/255.75 mm wide and 177.25 mm high/)).toBeTruthy();
 });
 
 it("explains a failed load and puts focus back in the box", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App library={createLibrary(tables)} />);
+  await screen.findByRole("heading", { level: 1 });
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   expect((await screen.findByText(/Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
   expect(document.activeElement).toBe(screen.getByRole("textbox"));
@@ -244,4 +253,64 @@ it("says which art could not be loaded instead of making a PDF with gaps", async
   await user.click(screen.getByRole("button", { name: /^Two-sided sheets/ }));
   expect(await screen.findByText(/^Could not load the art for (Day|Night)\./, {}, { timeout: 4000 })).toBeTruthy();
   expect(screen.getByText("1 slot will print empty, because a card needs a version.")).toBeTruthy();
+});
+
+it("brings the deck and every change back after a reload, and lists it with the recent decks", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Remove Card 1 from page 1" }));
+  await screen.findByText("Saved in this browser");
+  const before = bothViews();
+  cleanup();
+  render(<App library={createLibrary(tables)} />);
+  await screen.findByRole("heading", { name: "Cards by page" });
+  expect(bothViews()).toEqual(before);
+  await waitFor(() => expect(screen.getByText("Open now")).toBeTruthy());
+
+  cleanup();
+  history.replaceState(null, "", "/");
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Open Pasted decklist" }));
+  await screen.findByRole("heading", { name: "Cards by page" });
+  expect(bothViews()).toEqual(before);
+});
+
+it("deletes a saved deck only after a second click", async () => {
+  const user = await loadDeck();
+  await screen.findByText("Saved in this browser");
+  cleanup();
+  history.replaceState(null, "", "/");
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Delete Pasted decklist" }));
+  expect(document.activeElement?.textContent).toBe("Keep");
+  await user.click(screen.getByRole("button", { name: "Delete for good" }));
+  await screen.findByText("Pasted decklist deleted");
+  expect(await tables.keys("decks")).toEqual([]);
+  expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+});
+
+it("says so when a change cannot be saved, and saves again once it can", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const put = tables.put;
+  tables.put = () => Promise.reject(new DOMException("", "QuotaExceededError"));
+  const user = await loadDeck();
+  expect(await screen.findByText(/^Your latest changes are not saved, because this browser's storage is full/)).toBeTruthy();
+  expect(screen.getByText("Not saved")).toBeTruthy();
+  tables.put = put;
+  await user.click(screen.getByRole("button", { name: "One more Card 1" }));
+  await screen.findByText("Saved in this browser");
+  expect(screen.queryByText(/storage is full/)).toBeNull();
+});
+
+it("still works in a browser that blocks storage, and says that nothing is saved", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const blocked = () => Promise.reject(new DOMException("", "SecurityError"));
+  tables = { get: blocked, all: blocked, keys: blocked, put: blocked, remove: blocked, alone: (job) => job() };
+  render(<App library={createLibrary(tables)} />);
+  await screen.findByText(/^Your changes are not saved/);
+  // It must stay, not only flash up while the page opens.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByText(/^Your changes are not saved/)).toBeTruthy();
+  cleanup();
+  await loadDeck();
+  expect(await screen.findByText(/^Your changes are not saved/)).toBeTruthy();
 });
