@@ -177,6 +177,7 @@ function readCard(value: unknown, key: string): DeckCard {
     version: readVersion(card["version"]),
     ...(card["picked"] === true && { picked: true }),
     ...(card["asCheckCard"] === true && { asCheckCard: true }),
+    ...(card["keepOriginal"] === true && { keepOriginal: true }),
     ...(style !== undefined && { bleedStyle: style as BleedStyle }),
   };
 }

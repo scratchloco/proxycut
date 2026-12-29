@@ -6,6 +6,8 @@ import { IconButton } from "./IconButton";
 import type { Page, PageRow } from "../core/pagination";
 import { checkCardPlaces, hasBack, placeCards, type SlotArt } from "../core/printPlan";
 import type { Rect, SheetLayout } from "../core/sheet";
+import { cardStatuses, type StateOf, type UpscaleStatus } from "../core/upscale";
+import { mainStatus, STATUS_WORDS, UpscaleMark } from "./UpscaleMark";
 
 interface PagePreviewProps {
   page: Page;
@@ -14,6 +16,8 @@ interface PagePreviewProps {
   cardBack: CardFace | null;
   showCuts: boolean;
   showBleed: boolean;
+  /** Null hides the upscale marks. */
+  stateOf: StateOf | null;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
   onToggle: (row: PageRow, page: Page) => void;
@@ -51,6 +55,7 @@ function Sheet({
   cardBack,
   showCuts,
   showBleed,
+  stateOf,
   selected,
   onToggle,
   canDrop,
@@ -65,6 +70,12 @@ function Sheet({
   const { paper, cornerRadius } = layout;
   const placed = placeCards(page, side, columns, cardBack);
   const isSelected = (row: PageRow): boolean => selected.has(row.entry.id);
+
+  /** The status of what this slot prints, which on the back can be the card back. */
+  const statusOf = (row: PageRow, art: SlotArt | null): UpscaleStatus | null => {
+    if (!stateOf || !art) return null;
+    return art.kind === "check" || art.original ? mainStatus(cardStatuses(row.card, stateOf)) : stateOf(art.face);
+  };
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[event.key];
@@ -98,12 +109,14 @@ function Sheet({
         ))}
         {placed.map(({ row, slot, art }) => {
           const rect = rectAt(layout.slots, slot);
+          const status = statusOf(row, art);
           return (
             <g key={slot}>
               <text className="slot-name" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2}>
                 {art ? "Loading art" : side === "front" ? "Needs a version" : "Blank"}
               </text>
               {art && <SlotPicture art={art} rect={rect} clipPath={`url(#${id}-${slot})`} faceClip={`url(#${id}-face)`} />}
+              {status && <UpscaleMark status={status} place={{ x: rect.x + rect.width - 9, y: rect.y + rect.height - 9, width: 7, height: 7 }} />}
               {isSelected(row) && <rect className="selected" {...rect} rx={cornerRadius} />}
             </g>
           );
@@ -119,9 +132,10 @@ function Sheet({
       </svg>
       {/* Arrow keys move between cards, so the Tab key only stops at one card per sheet. */}
       <div ref={cards} role="group" aria-label={label}>
-        {placed.map(({ row, slot }, i) => {
+        {placed.map(({ row, slot, art }, i) => {
           const rect = rectAt(layout.slots, slot);
           const tabIndex = i === Math.min(focused, placed.length - 1) ? 0 : -1;
+          const status = statusOf(row, art);
           return (
             <div
               key={slot}
@@ -138,6 +152,7 @@ function Sheet({
                 type="button"
                 className="slot-button"
                 aria-label={cardName(row.card)}
+                title={status ? STATUS_WORDS[status] : undefined}
                 aria-pressed={isSelected(row)}
                 tabIndex={tabIndex}
                 onKeyDown={onKeyDown}

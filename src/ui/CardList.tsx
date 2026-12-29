@@ -2,10 +2,12 @@ import { useId, useState, type Ref } from "react";
 import { cardName, facesOf, isBlurry, isCustom, printingOf } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
+import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
 import { plural } from "../import/request";
 import { dragSource, dropTarget, type Dragged } from "./drag";
 import { IconButton } from "./IconButton";
 import { Menu } from "./Menu";
+import { mainStatus, statusWords, UpscaleMark } from "./UpscaleMark";
 
 interface CardListProps {
   ref: Ref<HTMLElement>;
@@ -25,6 +27,8 @@ interface CardListProps {
   onClearPage: (page: Page) => void;
   canDrop: (page: Page, dragged: Dragged) => boolean;
   onDrop: (page: Page, dragged: Dragged) => void;
+  stateOf: StateOf;
+  onCompare: (row: PageRow) => void;
 }
 
 const matches = ({ card }: PageRow, filter: string): boolean => {
@@ -39,9 +43,16 @@ const matches = ({ card }: PageRow, filter: string): boolean => {
 export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actions }: CardListProps) {
   const id = useId();
   const [filter, setFilter] = useState("");
+  const [onlyUnsettled, setOnlyUnsettled] = useState(false);
+  const { stateOf } = actions;
   const wanted = filter.trim();
   const shown = pages
-    .map((page) => ({ page, rows: wanted ? page.rows.filter((row) => matches(row, wanted)) : page.rows }))
+    .map((page) => ({
+      page,
+      rows: page.rows.filter(
+        (row) => (!wanted || matches(row, wanted)) && (!onlyUnsettled || !isCardSettled(row.card, stateOf)),
+      ),
+    }))
     .filter(({ rows }) => rows.length > 0);
   const found = shown.reduce((sum, { rows }) => sum + rows.length, 0);
   return (
@@ -68,7 +79,12 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actio
           <span aria-hidden="true">+ </span>Add Card
         </Menu>
       </div>
+      <label className="field-inline only-unsettled">
+        <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />
+        Only show cards that are not upscaled
+      </label>
       <p role="status" className="hint filter-result">
+        {!wanted && onlyUnsettled && found === 0 && "Every card is upscaled or keeps its original art."}
         {wanted && (found === 0 ? "No cards match" : `${plural(found, "card")} found`)}
       </p>
       {shown.map(({ page, rows }) => (
@@ -77,7 +93,7 @@ export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actio
           page={page}
           rows={rows}
           capacity={capacity}
-          isFiltered={wanted !== ""}
+          isFiltered={wanted !== "" || onlyUnsettled}
           {...actions}
         />
       ))}
@@ -99,6 +115,7 @@ function PageSection({ page, rows, capacity, isFiltered, canDrop, onDrop, onSele
   const [closed, setClosed] = useState(false);
   const [over, setOver] = useState(false);
   const open = isFiltered || !closed;
+  const settled = page.slots.filter(({ card }) => facesOf(card) && isCardSettled(card, actions.stateOf)).length;
   const free = capacity - page.slots.length;
   const drop = dropTarget({ canDrop: (d) => canDrop(page, d), onDrop: (d) => onDrop(page, d), setOver });
   return (
@@ -116,7 +133,7 @@ function PageSection({ page, rows, capacity, isFiltered, canDrop, onDrop, onSele
         </h3>
         {free > 0 && <span className="badge">{free} free</span>}
         <span className="count">
-          {page.slots.length}/{capacity} slots
+          {page.slots.length}/{capacity} slots{settled > 0 && `, ${settled} upscaled`}
         </span>
         <Menu
           label={`More for page ${page.number}`}
@@ -144,13 +161,14 @@ function PageSection({ page, rows, capacity, isFiltered, canDrop, onDrop, onSele
 
 type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "canDrop" | "onDrop"> & { row: PageRow; page: Page };
 
-function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion }: CardRowProps) {
+function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
   const isSelected = selected.has(entry.id);
   const art = facesOf(card)?.[0].previewUrl;
   const thumbnail = art ? <img src={art} alt="" width={24} height={34} loading="lazy" /> : <span className="no-art" />;
+  const status = mainStatus(cardStatuses(card, stateOf));
   return (
     <li
       className="card-row"
@@ -190,6 +208,17 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
                 <path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01" />
               </svg>
             </span>
+          )}
+          {status && (
+            <button
+              type="button"
+              className="upscale-status"
+              title={statusWords(card, stateOf)}
+              aria-label={`${statusWords(card, stateOf)}, compare art of ${name}`}
+              onClick={() => onCompare(row)}
+            >
+              <UpscaleMark status={status} />
+            </button>
           )}
           {isBlurry(card) && <span className="tag blurry">Blurry scan</span>}
           {entry.pinnedPage !== null && !page.ownSheet && !isCustom(card) && <span className="tag">Placed by hand</span>}

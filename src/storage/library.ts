@@ -3,6 +3,7 @@ import {
   FORMAT,
   mapOwnPictures,
   ownFaces,
+  pictureAddress,
   pictureHash,
   readBackup,
   readPapers,
@@ -16,6 +17,7 @@ import { STARTING_PAPERS, withSheet, type Papers } from "../core/papers";
 import { LETTER_SHEET } from "../core/sheet";
 import { hashOf, keepPicture, pageAddress, pictureBlob, savedAddress } from "./pictures";
 import type { Tables } from "./tables";
+import { createUpscaledStore, pictureOfKey } from "./upscaled";
 
 /** A deck in the list of recent decks. */
 export interface DeckSummary {
@@ -66,6 +68,8 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
   }
 
   return {
+    upscaled: createUpscaledStore(tables),
+
     /**
      * Saves a deck, and returns the id it was saved under. If another tab changed the saved deck, this
      * one is saved as a separate copy, so neither loses anything.
@@ -134,15 +138,22 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
 
     remove: (id: string): Promise<void> => tables.alone(() => tables.remove("decks", id)),
 
-    /** Deletes pictures that no saved deck uses. */
+    /** Deletes pictures that no saved deck uses, and their upscaled copies. */
     tidy: (): Promise<void> =>
       tables.alone(async () => {
         const used = new Set<string>();
         for (const stored of await tables.all("decks")) {
           // Works on the raw text, so a deck this version cannot read still keeps its pictures.
-          for (const [, hash] of JSON.stringify(stored).matchAll(/"picture:([0-9a-f]{64})"/g)) if (hash) used.add(hash);
+          for (const [, address] of JSON.stringify(stored).matchAll(/"(https:[^"]+|picture:[0-9a-f]{64})"/g)) {
+            if (address) used.add(address);
+          }
         }
-        for (const hash of await tables.keys("pictures")) if (!used.has(hash)) await tables.remove("pictures", hash);
+        for (const hash of await tables.keys("pictures")) {
+          if (!used.has(pictureAddress(hash))) await tables.remove("pictures", hash);
+        }
+        for (const key of await tables.keys("upscaled")) {
+          if (!used.has(pictureOfKey(key))) await tables.remove("upscaled", key);
+        }
       }),
 
     async papers(): Promise<Papers> {

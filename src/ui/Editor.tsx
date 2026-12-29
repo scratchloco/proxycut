@@ -15,6 +15,7 @@ import { applyChanges, findChanges, onlyMoves, type DeckChange } from "../core/r
 import { record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
+import { isSettled, picturesToUpscale } from "../core/upscale";
 import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
@@ -26,6 +27,7 @@ import { BlurryNotice } from "./BlurryNotice";
 import { CanvasDock, pageWidth, type Zoom } from "./CanvasDock";
 import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
+import { CompareDialog } from "./CompareDialog";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import type { Dragged } from "./drag";
 import { DeckSwitcher } from "./DeckSwitcher";
@@ -48,6 +50,8 @@ import { TokenPicker } from "./TokenPicker";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
 import { lostPicturesNotice, useAutosave } from "./useAutosave";
 import { useLinkedHover } from "./useLinkedHover";
+import { UpscalePanel } from "./UpscalePanel";
+import { useUpscaler } from "./useUpscaler";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
 
@@ -106,7 +110,7 @@ interface Spot {
   page: number;
 }
 
-type MenuDialog = "decks" | "print" | "settings";
+type MenuDialog = "decks" | "upscale" | "print" | "settings";
 
 type RefreshState =
   | { status: "idle" | "checking" }
@@ -132,7 +136,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [message, setMessage] = useState("");
   const saving = useAutosave(library, history.present, start);
   const [dialog, setDialog] = useState<MenuDialog | null>(null);
-  /** Settings were opened from the print dialog, so closing them goes back there. */
+  /** This dialog was opened from the print dialog, so closing it goes back there. */
   const [backToPrint, setBackToPrint] = useState(false);
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks, so the list of recent decks knows to look again. */
@@ -141,6 +145,9 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [showBleed, setShowBleed] = useState(true);
   const [zoom, setZoom] = useState<Zoom>(100);
   const [theme, setTheme] = useState<Theme>(savedTheme);
+  const upscaler = useUpscaler(library.upscaled, sheet.card);
+  const [comparing, setComparing] = useState<string | null>(null);
+  const [showStatus, setShowStatus] = useState(true);
   const listRef = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   useLinkedHover(workspace, deck !== null);
@@ -393,15 +400,21 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const basics = deck ? countBasicLands(deck) : 0;
   const showBasics = (include: boolean): void =>
     change({ type: "include-basic-lands", include }, `${plural(basics, "basic land")} ${include ? "added" : "left out"}`);
+  const closeDialog = (): void => {
+    setDialog(backToPrint ? "print" : null);
+    setBackToPrint(false);
+  };
+  const openFromPrint = (next: MenuDialog): void => {
+    setBackToPrint(true);
+    setDialog(next);
+  };
+
   const settings = (
     <PanelDialog
       key="settings"
       title="Settings"
       message={message}
-      onClose={() => {
-        setDialog(backToPrint ? "print" : null);
-        setBackToPrint(false);
-      }}
+      onClose={closeDialog}
     >
       <SettingsSection title="Appearance">
         <div className="field">
@@ -432,6 +445,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           <label className="field-inline">
             <input type="checkbox" checked={showBleed} onChange={(e) => setShowBleed(e.target.checked)} />
             Show bleed
+          </label>
+          <label className="field-inline">
+            <input type="checkbox" checked={showStatus} onChange={(e) => setShowStatus(e.target.checked)} />
+            Show which cards are upscaled
           </label>
         </SettingsSection>
       )}
@@ -511,14 +528,21 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         pages={pages}
         paper={paper}
         hasProblems={problems.length > 0}
-        onSettings={() => {
-          setBackToPrint(true);
-          setDialog("settings");
-        }}
+        notUpscaled={
+          picturesToUpscale(pages, deck.cardBack).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length
+        }
+        findUpscaled={library.upscaled.get}
+        onSettings={() => openFromPrint("settings")}
+        onUpscale={() => openFromPrint("upscale")}
       />
     </PanelDialog>
   );
-  const dialogs = dialog && { decks: decksDialog, print: printDialog, settings }[dialog];
+  const upscaleDialog = deck && (
+    <PanelDialog key="upscale" title="Upscale art" message={message} onClose={closeDialog}>
+      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} />
+    </PanelDialog>
+  );
+  const dialogs = dialog && { decks: decksDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
 
   const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />;
 
@@ -547,6 +571,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
 
   const selectedSides = new Set(selectedCards.map(sidesOf));
   const [firstSide] = selectedSides;
+  const comparedCard = comparing && deck.cards[comparing];
   const pickingCard = picking && deck.cards[picking.cardKey];
   const copies = countCopies(printedEntries(deck));
   const { source } = deck;
@@ -587,10 +612,17 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         </div>
         <p className="stats">
           {plural(copies, "card")} <span aria-hidden="true">·</span> {plural(pages.length, "page")}
+          {upscaler.progress && (
+            <>
+              {" "}
+              <span aria-hidden="true">·</span> {upscaler.progress.done} of {upscaler.progress.total} upscaled
+            </>
+          )}
         </p>
         <div className="toolbar-actions">
           <IconButton icon="undo" label="Undo" disabled={history.past.length === 0} onClick={() => step("undo")} />
           <IconButton icon="redo" label="Redo" disabled={history.future.length === 0} onClick={() => step("redo")} />
+          <IconButton icon="upscale" label="Upscale art" opensDialog onClick={() => setDialog("upscale")} />
           {settingsButton}
           <button
             type="button"
@@ -652,6 +684,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             onAddCustom={() => setAddingCustom(true)}
             onTokens={() => setChoosingTokens(true)}
             onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
+            stateOf={upscaler.stateOf}
+            onCompare={(row) => setComparing(row.card.key)}
             onMove={(row, page) => setMoving({ row, page })}
             onSelectPage={(page) => {
               const next = new Set([...selected, ...page.rows.map((r) => r.entry)].map((e) => e.id));
@@ -706,6 +740,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
                 cardBack={deck.cardBack}
                 showCuts={showCuts}
                 showBleed={showBleed}
+                stateOf={showStatus ? upscaler.stateOf : null}
                 selected={selectedIds}
                 onToggle={(row, from) => toggle(row, from, "preview")}
                 canDrop={(dragged) => canDrop(page, dragged)}
@@ -754,6 +789,21 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             const version = `${printing.setName} ${printing.collectorNumber}`;
             change(action, `${cardName(pickingCard)} now uses ${version}`);
           }}
+        />
+      )}
+      {comparedCard && (
+        <CompareDialog
+          card={comparedCard}
+          upscaler={upscaler}
+          store={library.upscaled}
+          onKeepOriginal={(on) => {
+            const name = cardName(comparedCard);
+            change(
+              { type: "keep-original", cardKey: comparedCard.key, on },
+              on ? `${name} prints its original art` : `${name} prints its upscaled art`,
+            );
+          }}
+          onClose={() => setComparing(null)}
         />
       )}
       {choosingTokens && (

@@ -3,11 +3,12 @@ import { facesOf } from "../core/cards";
 import type { Deck } from "../core/deck";
 import type { Page } from "../core/pagination";
 import { printFiles, type PrintFile } from "../core/printPlan";
+import type { FindUpscaled } from "../export/cardArt";
 import type { Paper } from "../core/papers";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { blurryCards } from "./BlurryNotice";
-import { save } from "./save";
+import { fileName, save } from "./save";
 
 interface DeckPrintPanelProps {
   deck: Deck;
@@ -15,12 +16,25 @@ interface DeckPrintPanelProps {
   paper: Paper;
   /** The sheet measurements do not work, so nothing can print. */
   hasProblems: boolean;
+  /** Pictures that would print sharper once upscaled. */
+  notUpscaled: number;
+  findUpscaled: FindUpscaled;
   onSettings: () => void;
+  onUpscale: () => void;
 }
 
 const FILE_NAMES = { "one-sided": "One-sided sheets", "two-sided": "Two-sided sheets" } as const;
 
-export function DeckPrintPanel({ deck, pages, paper, hasProblems, onSettings }: DeckPrintPanelProps) {
+export function DeckPrintPanel({
+  deck,
+  pages,
+  paper,
+  hasProblems,
+  notUpscaled,
+  findUpscaled,
+  onSettings,
+  onUpscale,
+}: DeckPrintPanelProps) {
   const { sheet } = paper;
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [status, setStatus] = useState("");
@@ -52,6 +66,7 @@ export function DeckPrintPanel({ deck, pages, paper, hasProblems, onSettings }: 
         file,
         pageCount: pages.length,
         settings: sheet,
+        findUpscaled,
         signal: controller.signal,
         onProgress: (done, total) => setProgress({ done, total }),
       });
@@ -117,6 +132,15 @@ export function DeckPrintPanel({ deck, pages, paper, hasProblems, onSettings }: 
       </p>
       {hasProblems && <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>}
       {empty > 0 && <p className="needs-version">{plural(empty, "slot")} will print empty, because a card needs a version.</p>}
+      {notUpscaled > 0 && (
+        <p>
+          {plural(notUpscaled, "picture is", "pictures are")} not upscaled. You can print anyway, or{" "}
+          <button type="button" className="link" onClick={onUpscale}>
+            upscale them first
+          </button>
+          .
+        </p>
+      )}
       {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
       <p>
         Paper: <strong>{paper.name}</strong>{" "}
@@ -132,10 +156,4 @@ export function DeckPrintPanel({ deck, pages, paper, hasProblems, onSettings }: 
       </p>
     </div>
   );
-}
-
-/** A deck name that every computer accepts as a file name. */
-function fileName(deckName: string): string {
-  const safe = deckName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-  return safe.slice(0, 60) || "deck";
 }
