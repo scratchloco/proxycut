@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.local
+coverage/
+
+# Never commit card art, decks or print files: this repository is public.
+/decks/
+/art/
+/exports/
+*.pdf
+*.dxf
+*.tsbuildinfo
