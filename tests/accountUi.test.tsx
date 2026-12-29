@@ -59,13 +59,20 @@ it("copies the decks and presets of this browser after a login", async () => {
   const here = memoryTables();
   await createLibrary(here).save(deck);
   await createLibrary(here).savePapers(withPaper(STARTING_PAPERS, { notes: "Mine" }));
-  const { user, library } = await openApp(here);
-  await screen.findByText("casper@example.com");
-  expect(screen.queryByRole("button", { name: /^Open Test deck/ })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "Copy 1 deck from this browser to your account" }));
-  expect(await screen.findByRole("button", { name: /^Open Test deck/ })).toBeTruthy();
-  expect(screen.getByText("1 deck copied to your account")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^Copy/ })).toBeNull();
+  const { user, library, view } = await openApp(here);
+  await user.click(await screen.findByRole("button", { name: "Account" }));
+  expect(screen.getByText("casper@example.com")).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "Log out" }).getAttribute("href")).toMatch(/^\/cdn-cgi\/access\/logout\?returnTo=http/);
+  const { violations } = await axe.run(view.container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+  expect(violations).toEqual([]);
+  expect(screen.queryByRole("group", { name: "Recent decks" })).toBeNull();
+  await user.click(await screen.findByRole("menuitem", { name: "Copy 1 decklist to my account" }));
+  expect(await screen.findByText("1 decklist copied to your account")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Account" }));
+  await user.click(screen.getByRole("button", { name: "Account" }));
+  await user.click(screen.getByRole("menuitem", { name: "Copy decklists to my account" }));
+  expect(await screen.findByText("Every decklist in this browser is already in your account")).toBeTruthy();
   await waitFor(async () => expect((await library.papers()).list[0].notes).toBe("Mine"));
 });
 
@@ -111,4 +118,25 @@ it("does not start with empty presets when the account cannot be opened", async 
   render(<App library={library} account={account} />);
   expect((await screen.findByRole("alert")).textContent).toMatch(/cannot reach your account/);
   expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+});
+
+it("keeps the decks of someone who is logged in inside the account menu", async () => {
+  const other = (await connect(memoryTables())).library;
+  await other.save(deck);
+  await other.save({ ...deck, id: "second", name: "Second deck" });
+  const { user, view } = await openApp();
+  const button = await screen.findByRole("button", { name: "Account" });
+  expect(screen.queryByRole("heading", { name: "Recent decks" })).toBeNull();
+  await user.click(button);
+  await screen.findByRole("group", { name: "Recent decks" });
+  const { violations } = await axe.run(view.container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+  expect(violations).toEqual([]);
+  await user.click(screen.getByRole("menuitem", { name: /^Test deck 2 cards/ }));
+  await screen.findByRole("button", { name: "Test deck, switch decks" });
+  // The open deck is not offered again.
+  await user.click(screen.getByRole("button", { name: "Account" }));
+  expect(await screen.findByRole("menuitem", { name: /^Second deck/ })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("menuitem", { name: /^Test deck/ })).toBeNull());
+  await user.click(screen.getByRole("menuitem", { name: "All saved decks" }));
+  expect(await screen.findByRole("dialog", { name: "Decks" })).toBeTruthy();
 });

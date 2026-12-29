@@ -29,7 +29,7 @@ import { plural } from "../import/request";
 import { LOG_IN, LOGGED_OUT, type Account } from "../storage/account";
 import type { Library } from "../storage/library";
 import { canUpscale } from "../upscale/engine";
-import { AccountPanel } from "./AccountPanel";
+import { AccountMenu } from "./AccountMenu";
 import { AddCustomDialog } from "./AddCustomDialog";
 import { BackupPanel } from "./BackupPanel";
 import { BlurryNotice } from "./BlurryNotice";
@@ -588,10 +588,14 @@ export function Editor({ library, account, start }: { library: Library; account:
     setDialog(next);
   };
 
-  const accountPanel = (
-    <AccountPanel
+  const accountMenu = (
+    <AccountMenu
       account={account}
+      library={library}
+      openId={isEditing ? saving.savedId : null}
       changes={restores}
+      onOpen={openSaved}
+      onAll={() => setDialog("decks")}
       onCopied={(copied) => {
         const merged = mergePapers(papers, copied);
         if (merged !== papers) dispatch({ type: "papers", papers: merged });
@@ -648,7 +652,6 @@ export function Editor({ library, account, start }: { library: Library; account:
           ))}
         </select>
       </SettingsSection>
-      {account.status !== "off" && <SettingsSection title="Account">{accountPanel}</SettingsSection>}
       <SettingsSection title="Backup">
         <BackupPanel
           library={library}
@@ -723,6 +726,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   if (!deck || atHome) {
     return (
       <main className="welcome">
+        {accountMenu}
         <Logo large />
         <ImportForm linkOnly beside={settingsButton} onLoad={load} onCopy={(link) => startCopying(link, false)} />
         <button type="button" className="link" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
@@ -734,13 +738,15 @@ export function Editor({ library, account, start }: { library: Library; account:
             Go back to {deck.name}
           </button>
         )}
-        <RecentDecks
-          library={library}
-          savedCount={saving.count + restores}
-          onOpen={openSaved}
-          onAll={() => setDialog("decks")}
-        />
-        {accountPanel}
+        {/* Someone who is logged in has them in the account menu. */}
+        {account.status !== "in" && (
+          <RecentDecks
+            library={library}
+            savedCount={saving.count + restores}
+            onOpen={openSaved}
+            onAll={() => setDialog("decks")}
+          />
+        )}
         {dialogs}
       </main>
     );
@@ -828,6 +834,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             Print / Export PDF
           </button>
         </div>
+        {accountMenu}
       </header>
 
       <div ref={workspace} className="workspace">

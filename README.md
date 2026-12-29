@@ -37,7 +37,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 ## Good to know
 
 - **Without a login, decks are saved only in the browser you made them in.** They do not sync between devices, and clearing the browser's data deletes them. Safari can also delete them after 7 days of use without a visit. To move or protect them, download a backup in Settings and restore it in the other browser.
-- **People who were invited can log in** to save decks and paper presets online and open them on any device. If two devices change the same deck, both versions are kept. Pictures you add and upscaled art stay on the device where you added or made them.
+- **People who were invited can log in** at the top right to save decks and paper presets online and open them on any device. If two devices change the same deck, both versions are kept. Pictures you add and upscaled art stay on the device where you added or made them.
 - **Upscaling needs a browser with WebGPU.** Start with Chrome on a Mac. A computer is faster than a phone.
 - **Not tested yet:** printing and cutting on real paper, Safari, real phones, and the copy steps on the real Moxfield and MTGGoldfish sites. Testing so far has been in Chrome, at desktop and phone sizes. The sheet measurements are starting values, so rely on your own test sheet.
 

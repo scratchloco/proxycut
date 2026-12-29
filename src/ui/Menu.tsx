@@ -1,23 +1,45 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-export interface MenuItem {
+interface MenuAction {
   label: string;
+  /** Tells apart items with the same label. */
+  id?: string;
+  /** A second, quieter line. */
+  detail?: string;
   disabled?: boolean;
   onSelect: () => void;
+}
+
+/** Goes to another page. */
+interface MenuLink {
+  label: string;
+  href: string;
+}
+
+export type MenuItem = MenuAction | MenuLink;
+
+export interface MenuGroup {
+  label: string;
+  items: readonly MenuItem[];
 }
 
 interface MenuProps {
   /** Read by screen readers. The visible content can be shorter. */
   label: string;
   className?: string;
+  /** Shown above the items. */
+  heading?: string;
+  /** Shown before the other items, each under its label. */
+  groups?: readonly MenuGroup[];
   items: readonly MenuItem[];
+  onOpen?: () => void;
   /** For actions that are often repeated, such as adding a copy. */
   staysOpen?: boolean;
   children: ReactNode;
 }
 
 /** A button with a short list of actions. Arrow keys move through it, and Escape closes it. */
-export function Menu({ label, className, items, staysOpen = false, children }: MenuProps) {
+export function Menu({ label, className, heading, groups = [], items, onOpen, staysOpen = false, children }: MenuProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -49,6 +71,33 @@ export function Menu({ label, className, items, staysOpen = false, children }: M
     } else if (event.key === "Tab") setOpen(false);
   };
 
+  const show = (item: MenuItem): ReactNode =>
+    "href" in item ? (
+      <a key={item.label} role="menuitem" tabIndex={-1} href={item.href}>
+        {item.label}
+      </a>
+    ) : (
+      <button
+        key={item.id ?? item.label}
+        type="button"
+        role="menuitem"
+        tabIndex={-1}
+        aria-disabled={item.disabled}
+        onClick={() => {
+          if (item.disabled) return;
+          if (staysOpen) return item.onSelect();
+          setOpen(false);
+          // Dialogs send focus back to whatever had it when they opened.
+          button.current?.focus();
+          item.onSelect();
+        }}
+      >
+        {item.label}
+        {item.detail && " "}
+        {item.detail && <span className="hint">{item.detail}</span>}
+      </button>
+    );
+
   return (
     <div ref={root} className="menu">
       <button
@@ -59,31 +108,29 @@ export function Menu({ label, className, items, staysOpen = false, children }: M
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
       >
         {children}
       </button>
       {open && (
-        <div id={id} role="menu" tabIndex={-1} aria-label={label} onKeyDown={onKeyDown}>
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              aria-disabled={item.disabled}
-              onClick={() => {
-                if (item.disabled) return;
-                if (staysOpen) return item.onSelect();
-                setOpen(false);
-                // Dialogs send focus back to whatever had it when they opened.
-                button.current?.focus();
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
+        <div id={id} role="menu" tabIndex={-1} aria-label={heading ? `${label}, ${heading}` : label} onKeyDown={onKeyDown}>
+          {heading && (
+            <span className="menu-heading" aria-hidden="true">
+              {heading}
+            </span>
+          )}
+          {groups.map((group) => (
+            <div key={group.label} role="group" aria-label={group.label}>
+              <span className="menu-heading" aria-hidden="true">
+                {group.label}
+              </span>
+              {group.items.map(show)}
+            </div>
           ))}
+          {items.map(show)}
         </div>
       )}
     </div>
