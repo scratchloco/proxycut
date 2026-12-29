@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { customCard } from "../src/core/customCard";
 import { changeDeck, type Deck } from "../src/core/deck";
+import { activePaper, addPaper, mergePapers, removePaper, STARTING_PAPERS, withPaper } from "../src/core/papers";
 import { ownFaces, readSavedDeck } from "../src/core/savedDeck";
 import { cardsPerPage, LETTER_SHEET } from "../src/core/sheet";
 import { createLibrary } from "../src/storage/library";
@@ -105,16 +106,41 @@ describe("saved decks", () => {
   });
 });
 
-describe("sheet measurements", () => {
+describe("paper presets", () => {
   it("come back, and use the starting value for anything newer than the save", async () => {
     const library = createLibrary(tables);
-    await library.saveSheet({ ...LETTER_SHEET, gap: 2 }, LETTER_SHEET);
-    const older = { ...((await tables.get("settings", "sheet")) as Partial<typeof LETTER_SHEET>) };
-    delete older.labels;
-    await tables.put("settings", "sheet", older);
-    expect(await library.sheet(LETTER_SHEET)).toEqual({ ...LETTER_SHEET, gap: 2 });
-    await library.saveSheet(LETTER_SHEET, LETTER_SHEET);
+    const papers = withPaper(STARTING_PAPERS, { notes: "Four passes", sheet: { ...LETTER_SHEET, gap: 2 } });
+    await library.savePapers(papers);
+    const older = structuredClone(await tables.get("settings", "papers")) as { list: { sheet: Partial<typeof LETTER_SHEET> }[] };
+    for (const paper of older.list) delete paper.sheet.labels;
+    await tables.put("settings", "papers", older);
+    expect(await library.papers()).toEqual(papers);
+    await library.savePapers(STARTING_PAPERS);
     expect(await tables.keys("settings")).toEqual([]);
+  });
+
+  it("keep measurements that were saved before there were presets", async () => {
+    const library = createLibrary(tables);
+    await tables.put("settings", "sheet", { ...LETTER_SHEET, gap: 2 });
+    const papers = await library.papers();
+    expect(activePaper(papers).sheet.gap).toBe(2);
+    await library.savePapers(papers);
+    expect(await tables.keys("settings")).toEqual(["papers"]);
+  });
+
+  it("change only the one in use, and never run out", () => {
+    const copied = withPaper(addPaper(STARTING_PAPERS, "new"), { name: "Thin" });
+    expect(copied.list.map((p) => p.name)).toEqual(["Gloss photo paper", "Matte paper, laminated", "Thin"]);
+    const one = removePaper(removePaper(copied));
+    expect(one.list).toHaveLength(1);
+    expect(removePaper(one)).toBe(one);
+  });
+
+  it("from a backup are added, without changing the ones here", () => {
+    const mine = withPaper(STARTING_PAPERS, { notes: "Mine" });
+    const theirs = addPaper(withPaper(STARTING_PAPERS, { notes: "Theirs" }), "new");
+    expect(mergePapers(STARTING_PAPERS, theirs)).toBe(theirs);
+    expect(mergePapers(mine, theirs).list.map((p) => [p.id, p.notes])).toEqual([["gloss", "Mine"], ["matte", ""], ["new", "Theirs"]]);
   });
 });
 
@@ -123,14 +149,21 @@ describe("backup file", () => {
     const deck = await richDeck();
     const here = createLibrary(tables);
     const { id } = await here.save(deck);
-    const file = await here.backup({ ...LETTER_SHEET, gap: 2 });
+    const papers = withPaper(STARTING_PAPERS, { notes: "Four passes" });
+    const file = await here.backup(papers);
 
     const otherTables = memoryTables();
     const there = createLibrary(otherTables);
-    expect(await there.restore(file, LETTER_SHEET)).toEqual({ added: 1, alreadyHere: 0, sheet: { ...LETTER_SHEET, gap: 2 } });
+    expect(await there.restore(file)).toEqual({ added: 1, alreadyHere: 0, papers });
     expect(await otherTables.get("decks", id)).toEqual(await tables.get("decks", id));
     expect((await otherTables.keys("pictures")).sort()).toEqual((await tables.keys("pictures")).sort());
-    expect(await there.restore(file, LETTER_SHEET)).toMatchObject({ added: 0, alreadyHere: 1 });
+    expect(await there.restore(file)).toMatchObject({ added: 0, alreadyHere: 1 });
+  });
+
+  it("reads the first backups, which held one set of measurements", async () => {
+    const old = { kind: "proxymoxy-backup", format: 1, createdAt: new Date().toISOString(), sheet: { ...LETTER_SHEET, gap: 2 }, decks: [], pictures: {} };
+    const { papers } = await createLibrary(tables).restore(JSON.stringify(old));
+    expect(papers && activePaper(papers).sheet.gap).toBe(2);
   });
 
   it("never replaces a deck that changed since", async () => {
@@ -139,7 +172,7 @@ describe("backup file", () => {
     await library.save(deck);
     const file = await library.backup(null);
     await library.save({ ...deck, name: "Newer" });
-    await library.restore(file, LETTER_SHEET);
+    await library.restore(file);
     expect((await library.recent()).map((d) => d.name).sort()).toEqual(["Newer", "Test deck"]);
   });
 
@@ -148,7 +181,7 @@ describe("backup file", () => {
     await library.save(await richDeck());
     const file = await library.backup(null);
     const target = memoryTables();
-    const restore = (json: string) => createLibrary(target).restore(json, LETTER_SHEET);
+    const restore = (json: string) => createLibrary(target).restore(json);
     await expect(restore("not json")).rejects.toThrow("not a ProxyMoxy backup");
     await expect(restore(JSON.stringify({ ...JSON.parse(file), format: 2 }))).rejects.toThrow("newer version");
     await expect(restore(file.replaceAll("https://cards.scryfall.io", "https://example.com"))).rejects.toThrow("damaged");

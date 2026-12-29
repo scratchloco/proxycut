@@ -38,7 +38,10 @@ export function RefreshDialog({ changes, onApply, onClose }: RefreshDialogProps)
                 {describe(change)}
                 {change.changedHere && (
                   <strong className="change-conflict">
-                    You changed this card here, to {plural(change.here, "copy", "copies")}. Tick to use Archidekt&apos;s.
+                    {change.pickedHere
+                      ? "You picked your own version here."
+                      : `You changed this card here, to ${plural(change.here, "copy", "copies")}.`}{" "}
+                    Tick to use Archidekt&apos;s.
                   </strong>
                 )}
               </span>

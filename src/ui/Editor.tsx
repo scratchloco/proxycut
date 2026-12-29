@@ -12,25 +12,30 @@ import {
 } from "../core/deck";
 import { applyChanges, findChanges, type DeckChange } from "../core/refresh";
 import { record, redo, startHistory, undo, type History } from "../core/history";
+import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
-import { cardsPerPage, layOutSheet, sheetProblems, type SheetSettings } from "../core/sheet";
+import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
 import type { Library } from "../storage/library";
 import { AddCustomDialog } from "./AddCustomDialog";
+import { BlurryNotice } from "./BlurryNotice";
 import { CardList } from "./CardList";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
+import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
 import { RefreshDialog } from "./RefreshDialog";
 import { SavedDecks } from "./SavedDecks";
 import { SelectionBar, twoFaced } from "./SelectionBar";
 import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
+import { TokenPicker } from "./TokenPicker";
 import { lostPicturesNotice, useAutosave } from "./useAutosave";
 import { VersionNotice } from "./VersionNotice";
+import { VersionPicker } from "./VersionPicker";
 
 /** What was saved, read once when the page opens. */
 export interface Startup {
@@ -43,19 +48,20 @@ export interface Startup {
 
 export interface PrintJob {
   deck: Deck | null;
-  sheet: SheetSettings;
+  papers: Papers;
 }
 
 type JobAction =
   | { type: "load"; deck: Deck }
   | { type: "deck"; action: DeckAction }
   | { type: "refresh"; latest: Deck; chosen: readonly DeckChange[] }
-  | { type: "sheet"; sheet: SheetSettings }
+  | { type: "papers"; papers: Papers }
   | { type: "undo" }
   | { type: "redo" };
 
 function changeJob(history: History<PrintJob>, action: JobAction): History<PrintJob> {
   const job = history.present;
+  const capacity = cardsPerPage(activePaper(job.papers).sheet);
   switch (action.type) {
     case "load": {
       const next = { ...job, deck: action.deck };
@@ -63,16 +69,16 @@ function changeJob(history: History<PrintJob>, action: JobAction): History<Print
     }
     case "deck": {
       if (!job.deck) return history;
-      const deck = changeDeck(job.deck, action.action, cardsPerPage(job.sheet));
+      const deck = changeDeck(job.deck, action.action, capacity);
       return deck === job.deck ? history : record(history, { ...job, deck });
     }
     case "refresh": {
       if (!job.deck) return history;
-      const deck = applyChanges(job.deck, action.latest, action.chosen, cardsPerPage(job.sheet));
+      const deck = applyChanges(job.deck, action.latest, action.chosen, capacity);
       return record(history, { ...job, deck });
     }
-    case "sheet":
-      return record(history, { ...job, sheet: action.sheet });
+    case "papers":
+      return record(history, { ...job, papers: action.papers });
     case "undo":
       return undo(history);
     case "redo":
@@ -96,13 +102,17 @@ const isTyping = (target: EventTarget | null): boolean =>
 
 export function Editor({ library, start }: { library: Library; start: Startup }) {
   const [history, dispatch] = useReducer(changeJob, start.job, startHistory<PrintJob>);
-  const { deck, sheet } = history.present;
+  const { deck, papers } = history.present;
+  const paper = activePaper(papers);
+  const { sheet } = paper;
   /** Ids of the selected entries. Undo can bring entries back, so ids that are gone are ignored. */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [refresh, setRefresh] = useState<RefreshState>({ status: "idle" });
   const refreshRequest = useRef<AbortController | null>(null);
   const [moving, setMoving] = useState<{ row: PageRow; page: Page } | null>(null);
   const [addingCustom, setAddingCustom] = useState(false);
+  const [picking, setPicking] = useState<{ cardKey: string; sharpOnly: boolean } | null>(null);
+  const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
   const saving = useAutosave(library, history.present, start);
   const [showGuides, setShowGuides] = useState(true);
@@ -279,9 +289,9 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       library={library}
       openId={deck && saving.savedId}
       savedCount={saving.count}
-      sheet={sheet}
+      papers={papers}
       onOpen={openSaved}
-      onSheet={(next) => dispatch({ type: "sheet", sheet: next })}
+      onPapers={(next) => dispatch({ type: "papers", papers: next })}
     />
   );
 
@@ -293,11 +303,18 @@ export function Editor({ library, start }: { library: Library; start: Startup })
 
   const setup = (
     <>
+      <PaperPanel
+        papers={papers}
+        onChange={(next, announcement) => {
+          dispatch({ type: "papers", papers: next });
+          setMessage(announcement);
+        }}
+      />
       <SheetPanel
         sheet={sheet}
         problems={problems}
         onChange={(next) => {
-          dispatch({ type: "sheet", sheet: next });
+          dispatch({ type: "papers", papers: withSheet(papers, next) });
           setMessage("Sheet measurements changed");
         }}
       />
@@ -319,6 +336,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     );
   }
 
+  /** Moves focus to a card's row once a change is made. */
+  const focusCard = (action: DeckAction, cardKey: string): void => {
+    const page = paginate(changeDeck(deck, action, capacity), capacity).find((p) => p.rows.some((r) => r.card.key === cardKey));
+    focusNext.current = page ? { cardKey, page: page.number } : "list";
+  };
+
+  const pickingCard = picking && deck.cards[picking.cardKey];
   const copies = countCopies(printedEntries(deck));
   const basics = countBasicLands(deck);
   const { source } = deck;
@@ -399,13 +423,13 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           <DeckPrintPanel
             deck={deck}
             pages={pages}
-            sheet={sheet}
+            paper={paper}
             hasProblems={problems.length > 0}
             onCardBack={(face) =>
               change({ type: "card-back", face }, face ? "Card back added to every sheet" : "Card back removed")
             }
             onLabels={(labels) => {
-              dispatch({ type: "sheet", sheet: { ...sheet, labels } });
+              dispatch({ type: "papers", papers: withSheet(papers, { ...sheet, labels }) });
               setMessage(labels ? "Sheet labels on" : "Sheet labels off");
             }}
           />
@@ -424,6 +448,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               change({ type: "confirm-versions", cardKeys }, `${plural(cardKeys.length, "version")} confirmed`);
             }}
           />
+          <BlurryNotice deck={deck} onPick={(card) => setPicking({ cardKey: card.key, sharpOnly: true })} />
           {basics > 0 && (
             <label className="field-inline basics">
               <input
@@ -460,6 +485,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               );
             }}
             onAddCustom={() => setAddingCustom(true)}
+            onTokens={() => setChoosingTokens(true)}
+            onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
             onMove={(row, page) => setMoving({ row, page })}
             onConfirm={(row) => {
               changedCard.current = row.card.key;
@@ -515,6 +542,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             change({ type: "bleed-style", cardKeys: selectedCards.map((c) => c.key), style }, "Bleed changed")
           }
           onRegroup={regroupSelected}
+          onPickVersion={(card) => setPicking({ cardKey: card.key, sharpOnly: false })}
           onRemove={removeSelected}
           onClear={clearSelection}
         />
@@ -528,6 +556,35 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             dispatch({ type: "refresh", latest, chosen });
             setRefresh({ status: "idle" });
             setMessage(`${plural(chosen.length, "change")} applied from Archidekt`);
+          }}
+        />
+      )}
+      {pickingCard && (
+        <VersionPicker
+          key={pickingCard.key}
+          card={pickingCard}
+          sharpOnly={picking?.sharpOnly ?? false}
+          onClose={() => setPicking(null)}
+          onPick={(printing) => {
+            setPicking(null);
+            const action: DeckAction = { type: "pick-version", cardKey: pickingCard.key, printing };
+            focusCard(action, pickingCard.key);
+            const version = `${printing.setName} ${printing.collectorNumber}`;
+            change(action, `${cardName(pickingCard)} now uses ${version}`);
+          }}
+        />
+      )}
+      {choosingTokens && (
+        <TokenPicker
+          deck={deck}
+          onClose={() => setChoosingTokens(false)}
+          onApply={(tokens) => {
+            setChoosingTokens(false);
+            if (tokens.length === 0) return;
+            const action: DeckAction = { type: "set-tokens", tokens };
+            const added = tokens.find((t) => t.copies > 0);
+            if (added) focusCard(action, added.card.key);
+            change(action, "Tokens updated");
           }}
         />
       )}

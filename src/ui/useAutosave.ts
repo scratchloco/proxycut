@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Deck } from "../core/deck";
+import type { Papers } from "../core/papers";
 import { SavedDataError } from "../core/savedDeck";
-import { LETTER_SHEET, type SheetSettings } from "../core/sheet";
 import { plural } from "../import/request";
 import type { Library } from "../storage/library";
 import type { PrintJob, Startup } from "./Editor";
 
-/** Saves the open deck and the sheet measurements after every change. */
+/** Saves the open deck and the paper presets after every change. */
 export function useAutosave(library: Library, job: PrintJob, start: Startup) {
   const [problem, setProblem] = useState(start.problem);
   const [notice, setNotice] = useState(start.notice);
@@ -15,7 +15,7 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup) {
   const [count, setCount] = useState(0);
   const waiting = useRef<PrintJob | null>(null);
   const busy = useRef(false);
-  const lastSheet = useRef<SheetSettings>(start.job.sheet);
+  const lastPapers = useRef<Papers>(start.job.papers);
 
   useEffect(() => {
     waiting.current = job;
@@ -26,9 +26,9 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup) {
       for (let next = waiting.current; next; next = waiting.current) {
         waiting.current = null;
         try {
-          if (next.sheet !== lastSheet.current) {
-            await library.saveSheet(next.sheet, LETTER_SHEET);
-            lastSheet.current = next.sheet;
+          if (next.papers !== lastPapers.current) {
+            await library.savePapers(next.papers);
+            lastPapers.current = next.papers;
             setProblem(null);
           }
           if (next.deck) {

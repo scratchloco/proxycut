@@ -51,6 +51,8 @@ export interface DeckCard {
   key: string;
   request: CardRequest;
   version: CardVersion;
+  /** The version was picked here, so a refresh keeps it unless the person says otherwise. */
+  picked?: boolean;
   /** Prints both faces small on one side, so the sheet needs no second feed. */
   asCheckCard?: boolean;
   /** How to fill the bleed. Left out, the app decides from the card's border. */
@@ -62,6 +64,9 @@ export type Sides = "one-sided" | "two-sided";
 export function printingOf(card: DeckCard): Printing | null {
   return "printing" in card.version ? card.version.printing : null;
 }
+
+/** Scryfall only has a poor scan of this version. */
+export const isBlurry = (card: DeckCard): boolean => printingOf(card)?.lowResolution === true;
 
 export const isCustom = (card: DeckCard): boolean => card.version.status === "custom";
 

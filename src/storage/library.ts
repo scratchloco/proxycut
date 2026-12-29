@@ -5,13 +5,15 @@ import {
   ownFaces,
   pictureHash,
   readBackup,
+  readPapers,
   readSavedDeck,
   readSheet,
   SavedDataError,
   type Backup,
   type SavedDeck,
 } from "../core/savedDeck";
-import type { SheetSettings } from "../core/sheet";
+import { STARTING_PAPERS, withSheet, type Papers } from "../core/papers";
+import { LETTER_SHEET } from "../core/sheet";
 import { hashOf, keepPicture, pageAddress, pictureBlob, savedAddress } from "./pictures";
 import type { Tables } from "./tables";
 
@@ -33,7 +35,7 @@ export interface OpenedDeck {
 export interface Restored {
   added: number;
   alreadyHere: number;
-  sheet: SheetSettings | null;
+  papers: Papers | null;
 }
 
 /** Bytes instead of a Blob, because some versions of Safari lose saved Blobs. */
@@ -42,6 +44,8 @@ interface SavedPicture {
   bytes: ArrayBuffer;
 }
 
+const PAPERS = "papers";
+/** The first version saved one set of measurements here instead of paper presets. */
 const SHEET = "sheet";
 
 /** Saves and opens decks. Each tab has one, which remembers what it last read or wrote. */
@@ -141,16 +145,21 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
         for (const hash of await tables.keys("pictures")) if (!used.has(hash)) await tables.remove("pictures", hash);
       }),
 
-    async sheet(starting: SheetSettings): Promise<SheetSettings> {
-      const saved = await tables.get("settings", SHEET);
-      return saved === undefined ? starting : readSheet(saved, starting);
+    async papers(): Promise<Papers> {
+      const saved = await tables.get("settings", PAPERS);
+      if (saved !== undefined) return readPapers(saved, LETTER_SHEET);
+      const sheet = await tables.get("settings", SHEET);
+      return sheet === undefined ? STARTING_PAPERS : withSheet(STARTING_PAPERS, readSheet(sheet, LETTER_SHEET));
     },
 
-    /** Untouched measurements are not saved, so better starting values reach everyone who never changed them. */
-    saveSheet: (sheet: SheetSettings, starting: SheetSettings): Promise<void> =>
-      sheet === starting ? tables.remove("settings", SHEET) : tables.put("settings", SHEET, sheet),
+    /** Untouched presets are not saved, so better starting values reach everyone who never changed them. */
+    async savePapers(papers: Papers): Promise<void> {
+      if (papers === STARTING_PAPERS) await tables.remove("settings", PAPERS);
+      else await tables.put("settings", PAPERS, papers);
+      await tables.remove("settings", SHEET);
+    },
 
-    async backup(sheet: SheetSettings | null): Promise<string> {
+    async backup(papers: Papers | null): Promise<string> {
       const decks: SavedDeck[] = [];
       const pictures: Backup["pictures"] = {};
       for (const stored of await tables.all("decks")) {
@@ -161,13 +170,13 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
           if (isPicture(picture)) pictures[hash] = { type: picture.type, data: toBase64(picture.bytes) };
         }
       }
-      const backup: Backup = { kind: "proxymoxy-backup", format: FORMAT, createdAt: now().toISOString(), sheet, decks, pictures };
+      const backup: Backup = { kind: "proxymoxy-backup", format: FORMAT, createdAt: now().toISOString(), papers, decks, pictures };
       return JSON.stringify(backup);
     },
 
     /** Adds the decks in a backup. Nothing already saved is replaced: a deck that differs is added as a copy. */
-    async restore(json: string, starting: SheetSettings): Promise<Restored> {
-      const backup = readBackup(json, starting);
+    async restore(json: string): Promise<Restored> {
+      const backup = readBackup(json, LETTER_SHEET);
       const pictures = await Promise.all(
         Object.entries(backup.pictures).map(async ([hash, { type, data }]): Promise<[string, SavedPicture]> => {
           const bytes = fromBase64(data);
@@ -187,7 +196,7 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
           await tables.put("decks", id, { ...saved, id });
           added += 1;
         }
-        return { added, alreadyHere: backup.decks.length - added, sheet: backup.sheet };
+        return { added, alreadyHere: backup.decks.length - added, papers: backup.papers };
       });
     },
   };

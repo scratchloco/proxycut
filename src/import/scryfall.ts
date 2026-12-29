@@ -1,4 +1,4 @@
-import type { CardFace, CardRequest, CardVersion, Printing } from "../core/cards";
+import { printingOf, type CardFace, type CardRequest, type CardVersion, type DeckCard, type Printing } from "../core/cards";
 import { ImportError } from "./errors";
 
 const COLLECTION_URL = "https://api.scryfall.com/cards/collection";
@@ -21,6 +21,10 @@ export interface ScryfallCard {
   scryfall_uri: string;
   border_color: string;
   image_status: string;
+  released_at?: string;
+  oracle_id?: string;
+  prints_search_uri?: string;
+  all_parts?: { id: string; component: string; type_line: string }[];
   type_line?: string;
   image_uris?: ImageUris;
   card_faces?: { name: string; type_line?: string; image_uris?: ImageUris }[];
@@ -60,14 +64,18 @@ export async function findVersions(
 }
 
 async function fetchCollection(identifiers: Identifier[], signal?: AbortSignal): Promise<ScryfallCard[]> {
+  const response = await ask(COLLECTION_URL, signal, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({ identifiers }),
+  });
+  return (await readList(response)).data;
+}
+
+async function ask(url: string, signal?: AbortSignal, init: RequestInit = {}): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(COLLECTION_URL, {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify({ identifiers }),
-      signal: signal ?? null,
-    });
+    response = await fetch(url, { headers: { accept: "application/json" }, ...init, signal: signal ?? null });
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new ImportError("Could not reach Scryfall for the card art. Check your connection and try again.");
@@ -75,10 +83,109 @@ async function fetchCollection(identifiers: Identifier[], signal?: AbortSignal):
   if (response.status === 429) {
     throw new ImportError("Scryfall is asking us to slow down. Wait a minute, then try again.");
   }
-  if (!response.ok) throw new ImportError(`Scryfall answered with an error (${response.status}). Try again in a minute.`);
-  const body = (await response.json()) as { data?: ScryfallCard[] };
+  // Scryfall answers a search that finds nothing with 404.
+  if (!response.ok && response.status !== 404) {
+    throw new ImportError(`Scryfall answered with an error (${response.status}). Try again in a minute.`);
+  }
+  return response;
+}
+
+async function readList(response: Response): Promise<{ data: ScryfallCard[]; next: string | null }> {
+  if (response.status === 404) return { data: [], next: null };
+  const body = (await response.json()) as { data?: ScryfallCard[]; has_more?: boolean; next_page?: string };
   if (!Array.isArray(body.data)) throw new ImportError("Scryfall sent an answer ProxyMoxy does not recognize.");
-  return body.data;
+  return { data: body.data, next: (body.has_more && body.next_page) || null };
+}
+
+const API = "https://api.scryfall.com/";
+
+/** A version to pick from. */
+export interface Choice {
+  printing: Printing;
+  /** The year it came out, or null if Scryfall does not say. */
+  year: string | null;
+}
+
+export interface Choices {
+  found: Choice[];
+  /** Where the next ones are, for cards with very many versions. */
+  next: string | null;
+}
+
+/** Every version of a card that has a picture, newest first. */
+export async function findChoices(card: DeckCard, signal?: AbortSignal): Promise<Choices> {
+  const printing = printingOf(card);
+  if (!printing) {
+    // Only the name is known, so the search is for exactly that name.
+    const q = `!"${frontName(card.request.name).replaceAll('"', "")}"`;
+    return moreChoices(`${API}cards/search?${new URLSearchParams({ q, unique: "prints", order: "released" })}`, signal);
+  }
+  const response = await ask(`${API}cards/${encodeURIComponent(printing.scryfallId)}`, signal);
+  const { prints_search_uri: prints } = (await response.json()) as Partial<ScryfallCard>;
+  if (!prints) throw new ImportError("Scryfall sent an answer ProxyMoxy does not recognize.");
+  return moreChoices(prints, signal);
+}
+
+export async function moreChoices(url: string, signal?: AbortSignal): Promise<Choices> {
+  if (!url.startsWith(API)) throw new ImportError("Scryfall sent an answer ProxyMoxy does not recognize.");
+  const { data, next } = await readList(await ask(url, signal));
+  const found = data.flatMap((card): Choice[] => {
+    const printing = printingFrom(card);
+    return printing ? [{ printing, year: card.released_at?.slice(0, 4) ?? null }] : [];
+  });
+  return { found, next };
+}
+
+export interface FoundToken {
+  card: DeckCard;
+  /** Names of the cards in the deck that make it. */
+  madeBy: string[];
+}
+
+/** Tokens, emblems and dungeons are all extras a deck can need on the table. */
+const isExtra = ({ component, type_line }: { component: string; type_line: string }): boolean =>
+  component === "token" || /^(Emblem|Dungeon|Card)\b/.test(type_line);
+
+/** What the cards of a deck make, each listed once. A token already in the deck keeps its version. */
+export async function findTokens(cards: readonly DeckCard[], signal?: AbortSignal): Promise<FoundToken[]> {
+  const here = new Set(cards.map((c) => c.key));
+  const ids = [...new Set(cards.flatMap((c) => printingOf(c)?.scryfallId ?? []))];
+  const makers = await fetchById(ids, signal);
+  const madeBy = new Map<string, Set<string>>();
+  for (const maker of makers) {
+    for (const part of maker.all_parts ?? []) {
+      // A token's own list of parts names the cards that make it, and the token itself.
+      if (part.id === maker.id || !isExtra(part) || /\b(Token|Emblem|Dungeon)\b/.test(maker.type_line ?? "")) continue;
+      madeBy.set(part.id, (madeBy.get(part.id) ?? new Set()).add(maker.name));
+    }
+  }
+  if (madeBy.size === 0) return [];
+  if (ids.length > 0) await wait(PAUSE_MS);
+  const extras = await fetchById([...madeBy.keys()], signal);
+  const tokens = new Map<string, FoundToken>();
+  // Different versions of a card often make different versions of one token.
+  for (const extra of extras.sort((a, b) => Number(here.has(b.id)) - Number(here.has(a.id)))) {
+    const names = [...(madeBy.get(extra.id) ?? [])];
+    const same = extra.oracle_id ?? extra.id;
+    const known = tokens.get(same);
+    if (known) known.madeBy = [...new Set([...known.madeBy, ...names])];
+    const printing = known ? null : printingFrom(extra);
+    if (!printing) continue;
+    const { scryfallId, setCode, collectorNumber, name } = printing;
+    const request = { name, scryfallId, setCode, collectorNumber };
+    tokens.set(same, { card: { key: scryfallId, request, version: { status: "exact", printing } }, madeBy: names });
+  }
+  return [...tokens.values()].sort((a, b) => a.card.request.name.localeCompare(b.card.request.name));
+}
+
+async function fetchById(ids: readonly string[], signal?: AbortSignal): Promise<ScryfallCard[]> {
+  const cards: ScryfallCard[] = [];
+  for (let start = 0; start < ids.length; start += BATCH_SIZE) {
+    if (start > 0) await wait(PAUSE_MS);
+    signal?.throwIfAborted();
+    cards.push(...(await fetchCollection(ids.slice(start, start + BATCH_SIZE).map((id) => ({ id })), signal)));
+  }
+  return cards;
 }
 
 /**
@@ -127,10 +234,16 @@ const sameName = (wanted: string, card: ScryfallCard): boolean =>
   plain(wanted) === plain(card.name) || plain(frontName(wanted)) === plain(frontName(card.name));
 
 function withArt(card: ScryfallCard, status: "exact" | "unconfirmed"): CardVersion {
+  const printing = printingFrom(card);
+  return printing ? { status, printing } : missing("Scryfall has no picture of this version.");
+}
+
+/** Null when Scryfall has no picture of the card. */
+function printingFrom(card: ScryfallCard): Printing | null {
   const faces = facesOf(card);
-  if (!faces) return missing("Scryfall has no picture of this version.");
+  if (!faces) return null;
   const typeLine = card.type_line ?? card.card_faces?.[0]?.type_line ?? "";
-  const printing: Printing = {
+  return {
     scryfallId: card.id,
     name: card.name,
     setCode: card.set,
@@ -142,7 +255,6 @@ function withArt(card: ScryfallCard, status: "exact" | "unconfirmed"): CardVersi
     isBasicLand: /\bBasic\b.*\bLand\b/.test(frontName(typeLine)),
     faces,
   };
-  return { status, printing };
 }
 
 function facesOf(card: ScryfallCard): Printing["faces"] | null {

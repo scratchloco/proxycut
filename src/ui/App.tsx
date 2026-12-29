@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { STARTING_PAPERS } from "../core/papers";
 import { SavedDataError } from "../core/savedDeck";
-import { LETTER_SHEET } from "../core/sheet";
 import type { Library } from "../storage/library";
 import { Editor, type Startup } from "./Editor";
 import { deckInAddress, lostPicturesNotice, saveProblem } from "./useAutosave";
@@ -21,9 +21,9 @@ export function App({ library }: { library: Library }) {
 }
 
 async function readSaved(library: Library): Promise<Startup> {
-  const start: Startup = { job: { deck: null, sheet: LETTER_SHEET }, notice: null, problem: null };
+  const start: Startup = { job: { deck: null, papers: STARTING_PAPERS }, notice: null, problem: null };
   try {
-    start.job.sheet = await library.sheet(LETTER_SHEET);
+    start.job.papers = await library.papers();
     const id = deckInAddress();
     if (id) {
       const { deck, lostPictures } = await library.open(id);

@@ -3,16 +3,17 @@ import { facesOf, type CardFace } from "../core/cards";
 import type { Deck } from "../core/deck";
 import type { Page } from "../core/pagination";
 import { printFiles, type PrintFile } from "../core/printPlan";
-import type { SheetSettings } from "../core/sheet";
+import type { Paper } from "../core/papers";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
+import { blurryCards } from "./BlurryNotice";
 import { readPicture } from "./readPicture";
 import { save } from "./save";
 
 interface DeckPrintPanelProps {
   deck: Deck;
   pages: readonly Page[];
-  sheet: SheetSettings;
+  paper: Paper;
   /** The sheet measurements do not work, so nothing can print. */
   hasProblems: boolean;
   onCardBack: (face: CardFace | null) => void;
@@ -21,8 +22,9 @@ interface DeckPrintPanelProps {
 
 const FILE_NAMES = { "one-sided": "One-sided sheets", "two-sided": "Two-sided sheets" } as const;
 
-export function DeckPrintPanel({ deck, pages, sheet, hasProblems, onCardBack, onLabels }: DeckPrintPanelProps) {
+export function DeckPrintPanel({ deck, pages, paper, hasProblems, onCardBack, onLabels }: DeckPrintPanelProps) {
   const id = useId();
+  const { sheet } = paper;
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export function DeckPrintPanel({ deck, pages, sheet, hasProblems, onCardBack, on
   useEffect(() => () => running.current?.abort(), []);
 
   const files = printFiles(pages, deck.cardBack);
+  const blurry = blurryCards(deck).length;
   const empty = pages.flatMap((p) => p.slots).filter((row) => !facesOf(row.card)).length;
 
   const download = async (file: PrintFile): Promise<void> => {
@@ -129,6 +132,10 @@ export function DeckPrintPanel({ deck, pages, sheet, hasProblems, onCardBack, on
           {error}
         </p>
         {empty > 0 && <p className="needs-version">{plural(empty, "slot")} will print empty, because a card needs a version.</p>}
+        {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
+        <p>
+          Paper: <strong>{paper.name}</strong>
+        </p>
         <p className="hint">
           Print at 100% with borderless off.
           {files.some((f) => f.sides === "two-sided") &&

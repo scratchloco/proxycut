@@ -1,5 +1,5 @@
 import type { BleedStyle } from "../core/bleed";
-import { facesOf, type DeckCard } from "../core/cards";
+import { facesOf, isCustom, type DeckCard } from "../core/cards";
 import { countCopies, type Entry } from "../core/deck";
 import { plural } from "../import/request";
 
@@ -8,6 +8,7 @@ interface SelectionBarProps {
   /** The cards those entries are copies of. */
   cards: readonly DeckCard[];
   onRegroup: () => void;
+  onPickVersion: (card: DeckCard) => void;
   onCheckCards: (on: boolean) => void;
   /** Null lets the app decide. */
   onBleedStyle: (style: BleedStyle | null) => void;
@@ -22,6 +23,7 @@ export function SelectionBar({
   entries,
   cards,
   onRegroup,
+  onPickVersion,
   onCheckCards,
   onBleedStyle,
   onRemove,
@@ -32,6 +34,7 @@ export function SelectionBar({
   const allCheckCards = doubleFaced.every((c) => c.asCheckCard);
   const styles = new Set(cards.map((c) => c.bleedStyle ?? "auto"));
   const [style] = styles;
+  const [only, ...others] = cards;
   return (
     <section className="selection-bar" aria-label="Selected cards">
       <p>
@@ -41,6 +44,11 @@ export function SelectionBar({
       <button type="button" aria-keyshortcuts="Control+G Meta+G" title="Ctrl+G or Cmd+G" onClick={onRegroup}>
         Regroup into {cards.length === 1 ? "its" : "their"} own sheet
       </button>
+      {only && others.length === 0 && !isCustom(only) && (
+        <button type="button" onClick={() => onPickVersion(only)}>
+          Change art
+        </button>
+      )}
       {doubleFaced.length > 0 && (
         <button type="button" onClick={() => onCheckCards(!allCheckCards)}>
           {allCheckCards ? "Print two-sided" : "Print both faces on one side"}
