@@ -22,21 +22,25 @@ import type { Library } from "../storage/library";
 import { AddCustomDialog } from "./AddCustomDialog";
 import { BackupPanel } from "./BackupPanel";
 import { BlurryNotice } from "./BlurryNotice";
+import { CanvasDock, pageWidth, type Zoom } from "./CanvasDock";
 import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { IconButton } from "./IconButton";
+import { Logo } from "./Logo";
 import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
 import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
 import { PanelDialog, SettingsSection } from "./PanelDialog";
 import { RefreshDialog } from "./RefreshDialog";
+import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
 import { SelectionBar, twoFaced } from "./SelectionBar";
 import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
+import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
 import { lostPicturesNotice, useAutosave } from "./useAutosave";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
@@ -127,8 +131,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
-  const [showGuides, setShowGuides] = useState(true);
-  const [pageWidth, setPageWidth] = useState(420);
+  const [showCuts, setShowCuts] = useState(true);
+  const [showBleed, setShowBleed] = useState(true);
+  const [zoom, setZoom] = useState<Zoom>(100);
+  const [theme, setTheme] = useState<Theme>(savedTheme);
   const listRef = useRef<HTMLElement>(null);
   /** Where keyboard focus goes after a change removes the control that had it. */
   const focusNext = useRef<Spot | "list" | null>(null);
@@ -331,11 +337,35 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         setBackToPrint(false);
       }}
     >
+      <SettingsSection title="Appearance">
+        <div className="field">
+          <label htmlFor="theme">Theme</label>
+          <select
+            id="theme"
+            value={theme}
+            onChange={({ target }) => {
+              const next = target.value as Theme;
+              setTheme(next);
+              saveTheme(next);
+            }}
+          >
+            {Object.entries(THEMES).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </SettingsSection>
       {deck && (
         <SettingsSection title="Page previews">
           <label className="field-inline">
-            <input type="checkbox" checked={showGuides} onChange={(e) => setShowGuides(e.target.checked)} />
-            Show cut lines, bleed and marks
+            <input type="checkbox" checked={showCuts} onChange={(e) => setShowCuts(e.target.checked)} />
+            Show cut lines and marks
+          </label>
+          <label className="field-inline">
+            <input type="checkbox" checked={showBleed} onChange={(e) => setShowBleed(e.target.checked)} />
+            Show bleed
           </label>
         </SettingsSection>
       )}
@@ -429,18 +459,12 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   );
   const dialogs = dialog && { decks: decksDialog, print: printDialog, settings }[dialog];
 
-  const menu = (
-    <nav className="menu" aria-label="Menu">
-      <IconButton icon="decks" label="Decks" opensDialog onClick={() => setDialog("decks")} />
-      {deck && <IconButton icon="print" label="Print this deck" opensDialog onClick={() => setDialog("print")} />}
-      <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />
-    </nav>
-  );
+  const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />;
 
   if (!deck) {
     return (
       <main className="welcome">
-        <h1>ProxyMoxy</h1>
+        <Logo large />
         <p>Turn a decklist into sheets you can print and cut.</p>
         {saveProblem}
         <div>
@@ -448,7 +472,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             Open a deck
           </button>
         </div>
-        {menu}
+        <div className="welcome-settings">{settingsButton}</div>
         {dialogs}
       </main>
     );
@@ -475,54 +499,58 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     <div className="app">
       <header className="toolbar">
         <div className="toolbar-title">
-          <h1>ProxyMoxy</h1>
-          <p>
+          <Logo />
+          <button
+            type="button"
+            className="deck-name"
+            data-icon="decks"
+            aria-haspopup="dialog"
+            aria-label={`${deck.name}, switch decks`}
+            onClick={() => setDialog("decks")}
+          >
             <strong>{deck.name}</strong>
-          </p>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 10l5 5 5-5" />
+            </svg>
+          </button>
           {source && (
             <IconButton
               icon="refresh"
-              label="Refresh from Archidekt"
+              label="Re-sync from Archidekt"
               busy={refresh.status === "checking"}
               onClick={() => void checkArchidekt(source.archidektId)}
             />
           )}
-          <p>
-            {plural(copies, "card")} on {plural(pages.length, "page")}
-          </p>
-          <p className="hint">{saving.problem ? "Not saved" : saving.savedId ? "Saved" : "Saving"}</p>
+          <SavedPill state={saving.problem ? "Not saved" : saving.savedId ? "Saved" : "Saving"} savedAt={saving.savedAt} />
           <p role="status" className="hint">
             {refreshNote}
           </p>
-          <p role="alert" className="error">
-            {refresh.status === "failed" && refresh.reason}
-          </p>
         </div>
+        <p className="stats">
+          {plural(copies, "card")} <span aria-hidden="true">·</span> {plural(pages.length, "page")}
+        </p>
         <div className="toolbar-actions">
-          <label className="field-inline">
-            Page size
-            <input
-              type="range"
-              min={240}
-              max={900}
-              step={20}
-              value={pageWidth}
-              onChange={(e) => setPageWidth(e.target.valueAsNumber)}
-            />
-          </label>
-          <button type="button" aria-disabled={history.past.length === 0} onClick={() => step("undo")}>
-            Undo
-          </button>
-          <button type="button" aria-disabled={history.future.length === 0} onClick={() => step("redo")}>
-            Redo
+          <IconButton icon="undo" label="Undo" disabled={history.past.length === 0} onClick={() => step("undo")} />
+          <IconButton icon="redo" label="Redo" disabled={history.future.length === 0} onClick={() => step("redo")} />
+          {settingsButton}
+          <button
+            type="button"
+            className="primary"
+            data-icon="print"
+            aria-haspopup="dialog"
+            onClick={() => setDialog("print")}
+          >
+            Print / Export PDF
           </button>
         </div>
-        {menu}
       </header>
 
       <div className="workspace">
         <aside className="sidebar" aria-label="Deck">
           {saveProblem}
+          <p role="alert" className="error">
+            {refresh.status === "failed" && refresh.reason}
+          </p>
           {problems.length > 0 && (
             <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>
           )}
@@ -578,34 +606,47 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           />
         </aside>
 
-        <main className="pages" aria-label="Print pages" style={{ "--page-width": `${pageWidth}px` }}>
-          {pages.length === 0 && <p>There are no cards to print. Undo, or load another deck.</p>}
-          {pages.map((page) => (
-            <PagePreview
-              key={`${page.sides}-${page.index}`}
-              page={page}
-              layout={layout}
-              columns={sheet.columns}
-              cardBack={deck.cardBack}
-              showGuides={showGuides}
-              selected={selectedIds}
-              onToggle={(row, from) => toggle(row, from, "preview")}
-              canDrop={(entryId) => {
-                const entry = deck.entries.find((e) => e.id === entryId);
-                return (
-                  entry !== undefined &&
-                  entry.pinnedPage !== page.index &&
-                  pages.some((p) => p.sides === page.sides && p.rows.some((r) => r.entry.id === entryId)) &&
-                  roomOnPage(deck, page.sides, page.index, capacity) > 0 &&
-                  cardFor(deck, entry) !== undefined
-                );
-              }}
-              onDrop={(entryId) => {
-                const row = pages.flatMap((p) => p.rows).find((r) => r.entry.id === entryId);
-                if (row) moveTo(row, 1, page.index);
-              }}
+        <main className="canvas" aria-label="Print pages">
+          <div className="pages" style={{ "--page-width": pageWidth(zoom) }}>
+            {pages.length === 0 && <p>There are no cards to print. Undo, or load another deck.</p>}
+            {pages.map((page) => (
+              <PagePreview
+                key={`${page.sides}-${page.index}`}
+                page={page}
+                layout={layout}
+                columns={sheet.columns}
+                cardBack={deck.cardBack}
+                showCuts={showCuts}
+                showBleed={showBleed}
+                selected={selectedIds}
+                onToggle={(row, from) => toggle(row, from, "preview")}
+                canDrop={(entryId) => {
+                  const entry = deck.entries.find((e) => e.id === entryId);
+                  return (
+                    entry !== undefined &&
+                    entry.pinnedPage !== page.index &&
+                    pages.some((p) => p.sides === page.sides && p.rows.some((r) => r.entry.id === entryId)) &&
+                    roomOnPage(deck, page.sides, page.index, capacity) > 0 &&
+                    cardFor(deck, entry) !== undefined
+                  );
+                }}
+                onDrop={(entryId) => {
+                  const row = pages.flatMap((p) => p.rows).find((r) => r.entry.id === entryId);
+                  if (row) moveTo(row, 1, page.index);
+                }}
+              />
+            ))}
+          </div>
+          {pages.length > 0 && (
+            <CanvasDock
+              zoom={zoom}
+              onZoom={setZoom}
+              showCuts={showCuts}
+              onShowCuts={setShowCuts}
+              showBleed={showBleed}
+              onShowBleed={setShowBleed}
             />
-          ))}
+          )}
         </main>
       </div>
 

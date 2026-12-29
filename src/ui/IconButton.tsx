@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useTooltip } from "./useTooltip";
 
 const ICONS = {
   refresh: "M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5",
-  decks: "M4 8h11v13H4zM8 8V4h12v13h-5",
-  print: "M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z",
-  settings: "M3 7h9M18 7h3M3 17h3M12 17h9M12 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M6 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+  undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  redo: "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
+  minus: "M6 12h12",
+  plus: "M6 12h12M12 6v12",
+  settings:
+    "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1",
 } as const;
 
 interface IconButtonProps {
@@ -13,48 +16,32 @@ interface IconButtonProps {
   label: string;
   /** Opens a dialog. */
   opensDialog?: boolean;
+  disabled?: boolean;
   busy?: boolean;
   onClick: () => void;
 }
 
-export function IconButton({ icon, label, opensDialog, busy = false, onClick }: IconButtonProps) {
-  const [showLabel, setShowLabel] = useState(false);
-
-  useEffect(() => {
-    if (!showLabel) return;
-    // Lets the person uncover what is under the label without moving the pointer.
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setShowLabel(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showLabel]);
-
+export function IconButton({ icon, label, opensDialog, disabled = false, busy = false, onClick }: IconButtonProps) {
+  const { handlers, tooltip, setShown } = useTooltip(label);
   return (
     <button
       type="button"
       className="icon-button"
       data-icon={icon}
+      data-busy={busy}
       aria-label={label}
       aria-haspopup={opensDialog ? "dialog" : undefined}
-      aria-disabled={busy}
-      onPointerEnter={(event) => event.pointerType === "mouse" && setShowLabel(true)}
-      onPointerLeave={() => setShowLabel(false)}
-      onFocus={(event) => event.target.matches(":focus-visible") && setShowLabel(true)}
-      onBlur={() => setShowLabel(false)}
+      aria-disabled={busy || disabled}
+      {...handlers}
       onClick={() => {
-        setShowLabel(false);
+        setShown(false);
         onClick();
       }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d={ICONS[icon]} />
       </svg>
-      {showLabel && (
-        <span className="tooltip" aria-hidden="true">
-          {label}
-        </span>
-      )}
+      {tooltip}
     </button>
   );
 }

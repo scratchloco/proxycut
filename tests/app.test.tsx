@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
+import { savedTheme } from "../src/ui/theme";
 import { memoryTables, scryfallCard, twoFacedCard } from "./helpers";
 
 const CARDS = [
@@ -152,7 +153,7 @@ it("adds a custom card to the list and the pages, marked with an icon", async ()
 
 it("only offers a refresh for decks that came from a link", async () => {
   await loadDeck();
-  expect(screen.queryByRole("button", { name: "Refresh from Archidekt" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Re-sync from Archidekt" })).toBeNull();
 });
 
 it("shows what changed on Archidekt before changing the deck", async () => {
@@ -172,7 +173,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   await user.click(await screen.findByRole("button", { name: "Open a deck" }));
   await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
-  const refresh = await screen.findByRole("button", { name: "Refresh from Archidekt" });
+  const refresh = await screen.findByRole("button", { name: "Re-sync from Archidekt" });
   await user.click(refresh);
   await screen.findByText("Up to date");
 
@@ -226,7 +227,7 @@ it("keeps every option in Settings, and deck actions on the main screen", async 
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
-  for (const name of ["Show cut lines, bleed and marks", "Print basic lands (1)", "Print the deck name and page number in the margin"]) {
+  for (const name of ["Show cut lines and marks", "Show bleed", "Print basic lands (1)", "Print the deck name and page number in the margin"]) {
     expect(settings.getByRole("checkbox", { name })).toBeTruthy();
   }
   for (const label of ["Card back image (optional)", "Paper preset", "Gap between cards", "Restore a backup file"]) {
@@ -242,23 +243,23 @@ it("keeps every option in Settings, and deck actions on the main screen", async 
   expect(bothViews().list.flat()).toContain("Forest");
 });
 
-it("opens decks, printing and settings from the menu, and names each icon", async () => {
+it("opens decks, printing and settings from the menu, and names the icons", async () => {
   const user = await loadDeck();
   expect(screen.queryByRole("dialog")).toBeNull();
-  const menu = within(screen.getByRole("navigation", { name: "Menu" }));
-  expect(names(menu.getAllByRole("button"))).toEqual(["Decks", "Print this deck", "Settings"]);
+  const menu = within(screen.getByRole("banner"));
+  expect(menu.getByText(/^11 cards/).textContent).toBe("11 cards · 3 pages");
 
-  await user.hover(menu.getByRole("button", { name: "Decks" }));
-  expect(menu.getByText("Decks").className).toBe("tooltip");
+  await user.hover(menu.getByRole("button", { name: "Settings" }));
+  expect(menu.getByText("Settings").className).toBe("tooltip");
   await user.keyboard("{Escape}");
-  expect(menu.queryByText("Decks")).toBeNull();
+  expect(menu.queryByText("Settings")).toBeNull();
 
-  await user.click(menu.getByRole("button", { name: "Decks" }));
+  await user.click(menu.getByRole("button", { name: "Pasted decklist, switch decks" }));
   expect(within(screen.getByRole("dialog", { name: "Decks" })).getByLabelText("Archidekt link or decklist")).toBeTruthy();
   screen.getByRole("dialog").dispatchEvent(new Event("close"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-  await user.click(menu.getByRole("button", { name: "Print this deck" }));
+  await user.click(menu.getByRole("button", { name: "Print / Export PDF" }));
   await user.click(screen.getByRole("button", { name: "Change paper in settings" }));
   screen.getByRole("dialog", { name: "Settings" }).dispatchEvent(new Event("close"));
   await screen.findByRole("dialog", { name: "Print this deck" });
@@ -282,7 +283,7 @@ it("has no accessibility problems axe can find", async () => {
 
 it("prints a double-faced card on one side, and changes the bleed of a selection", async () => {
   const user = await loadDeck();
-  await user.click(screen.getByRole("button", { name: "Print this deck" }));
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
   expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
   await user.click(screen.getByRole("checkbox", { name: "Day // Night" }));
   await user.click(screen.getByRole("button", { name: "Print both faces on one side" }));
@@ -300,7 +301,7 @@ it("prints a double-faced card on one side, and changes the bleed of a selection
 it("says which art could not be loaded instead of making a PDF with gaps", async () => {
   const user = await loadDeck();
   vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 500 })));
-  await user.click(screen.getByRole("button", { name: "Print this deck" }));
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
   await user.click(screen.getByRole("button", { name: /^Two-sided sheets/ }));
   expect(await screen.findByText(/^Could not load the art for (Day|Night)\./, {}, { timeout: 4000 })).toBeTruthy();
   expect(screen.getByText("1 slot will print empty, because a card needs a version.")).toBeTruthy();
@@ -315,7 +316,7 @@ it("brings the deck and every change back after a reload, and lists it with the 
   render(<App library={createLibrary(tables)} />);
   await screen.findByRole("heading", { name: "Cards by page" });
   expect(bothViews()).toEqual(before);
-  await user.click(screen.getByRole("button", { name: "Decks" }));
+  await user.click(screen.getByRole("button", { name: "Pasted decklist, switch decks" }));
   await waitFor(() => expect(screen.getByText("Open now")).toBeTruthy());
 
   cleanup();
@@ -405,4 +406,28 @@ it("keeps separate measurements and notes for each paper", async () => {
   await user.selectOptions(paper(), "Gloss photo paper");
   expect(gap()).toBe("2");
   expect(screen.getAllByText("Four passes").length).toBeGreaterThan(0);
+});
+
+it("remembers the theme on this device", async () => {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Theme" }), "Dark");
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
+  expect(savedTheme()).toBe("dark");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Theme" }), "Same as this device");
+  expect(savedTheme()).toBe("device");
+});
+
+it("changes how the pages look from the dock, without changing the deck", async () => {
+  const user = await loadDeck();
+  const before = bothViews();
+  const dock = within(screen.getByRole("group", { name: "Page view" }));
+  expect(document.querySelectorAll(".cut-line").length).toBeGreaterThan(0);
+  await user.click(dock.getByRole("button", { name: "Cut marks" }));
+  expect(document.querySelectorAll(".cut-line, .mark")).toHaveLength(0);
+  expect(document.querySelectorAll(".bleed").length).toBeGreaterThan(0);
+  await user.click(dock.getByRole("button", { name: "Zoom in" }));
+  expect(dock.getByLabelText("Zoom").textContent).toBe("125%");
+  expect(bothViews()).toEqual(before);
 });

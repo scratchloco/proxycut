@@ -10,7 +10,7 @@ import type { PrintJob, Startup } from "./Editor";
 export function useAutosave(library: Library, job: PrintJob, start: Startup) {
   const [problem, setProblem] = useState(start.problem);
   const [notice, setNotice] = useState(start.notice);
-  const [saved, setSaved] = useState<{ deckId: string; id: string } | null>(null);
+  const [saved, setSaved] = useState<{ deckId: string; id: string; at: Date } | null>(null);
   /** Goes up with every save, so the list of recent decks knows when to look again. */
   const [count, setCount] = useState(0);
   const waiting = useRef<PrintJob | null>(null);
@@ -47,14 +47,14 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup) {
         setNotice("This deck was also changed in another tab. Your version is now saved as a separate copy.");
       }
       history.replaceState(null, "", `#deck=${encodeURIComponent(id)}`);
-      setSaved({ deckId: deck.id, id });
+      setSaved({ deckId: deck.id, id, at: new Date() });
       setCount((n) => n + 1);
     };
     void work();
   }, [library, job]);
 
-  const savedId = saved && saved.deckId === job.deck?.id ? saved.id : null;
-  return { problem, notice, setNotice, savedId, count };
+  const current = saved && saved.deckId === job.deck?.id ? saved : null;
+  return { problem, notice, setNotice, savedId: current?.id ?? null, savedAt: current?.at ?? null, count };
 }
 
 /** The deck to reopen after a reload. Each tab keeps its own in its address. */
