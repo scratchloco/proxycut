@@ -40,6 +40,7 @@ import { DeckSwitcher } from "./DeckSwitcher";
 import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
+import { RecentDecks } from "./RecentDecks";
 import { ImportForm } from "./ImportForm";
 import { MarkOptions, type MarkChange } from "./MarkOptions";
 import { MoveDialog } from "./MoveDialog";
@@ -157,12 +158,15 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [picks, setPicks] = useState<{ kind: "correction" | "list"; entryIds: ReadonlySet<string>; fromPrint?: true } | null>(null);
   const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
-  const saving = useAutosave(library, history.present, start);
+  /** The person went back to the opening page. The deck stays in memory, so nothing can be lost. */
+  const [atHome, setAtHome] = useState(false);
+  const isEditing = deck !== null && !atHome;
+  const saving = useAutosave(library, history.present, start, atHome);
   const [dialog, setDialog] = useState<MenuDialog | null>(null);
   /** This dialog was opened from the print dialog, so closing it goes back there. */
   const [backToPrint, setBackToPrint] = useState(false);
   const lastDialog = useRef<MenuDialog | null>(null);
-  /** Goes up when a backup adds decks, so the list of recent decks knows to look again. */
+  /** Goes up when a backup adds decks or one is deleted, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
   const [showBleed, setShowBleed] = useState(true);
   const [zoom, setZoom] = useState<Zoom>(100);
@@ -172,7 +176,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [showStatus, setShowStatus] = useState(true);
   const listRef = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
-  useLinkedHover(workspace, deck !== null);
+  useLinkedHover(workspace, isEditing);
   /** The deck as it is now, for work that waits on Archidekt. */
   const deckNow = useRef(deck);
   useEffect(() => {
@@ -202,7 +206,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       const page = pages.find((p) => p.rows.some((r) => r.card.key === changed));
       if (page) findRow({ cardKey: changed, page: page.number })?.focus();
     }
-  }, [pages]);
+  }, [pages, isEditing]);
 
   useEffect(() => {
     // The browser returns focus by itself, unless one dialog opened another.
@@ -315,6 +319,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   });
 
   useEffect(() => {
+    if (!isEditing) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (isTyping(event.target) || document.querySelector("dialog[open]")) return;
       onSelectionKey(event);
@@ -327,13 +332,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [step]);
+  }, [step, isEditing]);
 
   const load = (loaded: Deck): void => {
     refreshRequest.current?.abort();
     saving.setNotice(null);
     setRefresh({ status: "idle" });
     setDialog(null);
+    setAtHome(false);
     dispatch({ type: "load", deck: loaded });
     setSelectedIds(new Set());
     setSelecting(false);
@@ -461,7 +467,22 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     setSelectedIds(new Set());
   };
 
+  const goHome = (): void => {
+    clearSelection();
+    setSelecting(false);
+    setMessage("");
+    setAtHome(true);
+  };
+
+  const goBack = (): void => {
+    setDialog(null);
+    focusNext.current = "list";
+    setAtHome(false);
+  };
+
   const openSaved = async (id: string): Promise<void> => {
+    // This deck never closed, so its undo steps are still here.
+    if (atHome && id === saving.savedId) return goBack();
     const { deck: opened, lostPictures } = await library.open(id);
     load(opened);
     saving.setNotice(lostPicturesNotice(lostPictures));
@@ -470,9 +491,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const savedDecks = (
     <SavedDecks
       library={library}
-      openId={deck && saving.savedId}
+      openId={isEditing ? saving.savedId : null}
       savedCount={saving.count + restores}
       onOpen={openSaved}
+      onRemoved={() => setRestores((n) => n + 1)}
     />
   );
 
@@ -526,7 +548,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           </select>
         </div>
       </SettingsSection>
-      {deck && (
+      {isEditing && (
         <SettingsSection title="Page previews">
           <label className="field-inline">
             <input type="checkbox" checked={showBleed} onChange={(e) => setShowBleed(e.target.checked)} />
@@ -538,7 +560,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           </label>
         </SettingsSection>
       )}
-      {deck && (
+      {isEditing && (
         <SettingsSection title={deck.isList ? "This print list" : "This deck"}>
           {!deck.source && (
             <DeckNameField
@@ -648,18 +670,26 @@ export function Editor({ library, start }: { library: Library; start: Startup })
 
   const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />;
 
-  if (!deck) {
+  if (!deck || atHome) {
     return (
       <main className="welcome">
         <Logo large />
-        <p>Turn a decklist into sheets you can print and cut.</p>
+        <ImportForm linkOnly beside={settingsButton} onLoad={load} />
+        <button type="button" className="link" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
+          Paste a decklist instead
+        </button>
         {saveProblem}
-        <div>
-          <button type="button" className="primary" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
-            Open a deck
+        {deck && !saving.savedId && (
+          <button type="button" onClick={goBack}>
+            Go back to {deck.name}
           </button>
-        </div>
-        <div className="welcome-settings">{settingsButton}</div>
+        )}
+        <RecentDecks
+          library={library}
+          savedCount={saving.count + restores}
+          onOpen={openSaved}
+          onAll={() => setDialog("decks")}
+        />
         {dialogs}
       </main>
     );
@@ -693,7 +723,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     <div className="app">
       <header className="toolbar">
         <div className="toolbar-title">
-          <Logo />
+          <Logo onHome={goHome} />
           <DeckSwitcher
             name={deck.name}
             library={library}

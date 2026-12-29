@@ -161,15 +161,89 @@ a {
 
 .welcome {
   display: grid;
+  justify-items: center;
   gap: 16px;
-  max-width: 620px;
+  max-width: 560px;
   margin: 0 auto;
-  padding: 12vh 24px 48px;
+  /* Not centered from top to bottom, so nothing moves when the recent decks appear. */
+  padding: clamp(40px, 22vh, 240px) 16px 48px;
+  text-align: center;
+}
+
+.welcome dialog {
+  text-align: start;
 }
 
 .welcome h1 {
+  margin-bottom: 16px;
   font-size: 2.25rem;
   line-height: 1.1;
+}
+
+.get-deck {
+  width: 100%;
+}
+
+.get-deck input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  text-align: center;
+}
+
+.get-deck input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.get-deck-note {
+  min-height: 1.5em;
+}
+
+.get-deck-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+/* As much room on the left as the settings button takes on the right, so Get Deck is in the middle. */
+.get-deck-buttons::before {
+  width: 36px;
+  content: "";
+}
+
+.recent-decks {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.recent-decks h2 {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.recent-decks ul {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-decks li button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+
+.recent-decks li button:hover {
+  background: var(--accent-soft);
 }
 
 .import {
@@ -241,6 +315,18 @@ a {
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
+}
+
+.logo button {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
 }
 
 .logo b {
@@ -1300,12 +1386,6 @@ button.quantity {
   opacity: 0.55;
 }
 
-.welcome-settings {
-  position: absolute;
-  top: 10px;
-  right: 16px;
-}
-
 .tooltip {
   position: absolute;
   top: calc(100% + 6px);
@@ -1319,7 +1399,7 @@ button.quantity {
 }
 
 /* These are at the edge of the screen, so their labels grow inward. */
-:is(.toolbar-actions, .welcome-settings) .tooltip {
+.toolbar-actions .tooltip {
   right: 0;
 }
 

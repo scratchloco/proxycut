@@ -12,6 +12,8 @@ interface SavedDecksProps {
   /** Changes whenever something is saved. */
   savedCount: number;
   onOpen: (id: string) => Promise<void>;
+  /** A deck was deleted, which other lists of decks need to know. */
+  onRemoved?: () => void;
 }
 
 /** The Delete button is replaced by a safer one, which takes over its focus. */
@@ -19,7 +21,7 @@ const takeFocus = (button: HTMLButtonElement | null): void => button?.focus();
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
-const details = ({ copies, updatedAt, isList }: DeckSummary): string =>
+export const details = ({ copies, updatedAt, isList }: DeckSummary): string =>
   copies === null ? "" : `${isList ? "Print list, " : ""}${plural(copies, "card")}, changed ${WHEN.format(new Date(updatedAt))}`;
 
 const about = (deck: DeckSummary) => (
@@ -29,7 +31,7 @@ const about = (deck: DeckSummary) => (
   </>
 );
 
-export function SavedDecks({ library, openId, savedCount, onOpen }: SavedDecksProps) {
+export function SavedDecks({ library, openId, savedCount, onOpen, onRemoved }: SavedDecksProps) {
   const id = useId();
   const [decks, setDecks] = useState<readonly DeckSummary[]>([]);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function SavedDecks({ library, openId, savedCount, onOpen }: SavedDecksPr
       await library.remove(deck.id);
       setDeleting(null);
       setChanges((n) => n + 1);
+      onRemoved?.();
       heading.current?.focus();
       return `${deck.name} deleted`;
     });

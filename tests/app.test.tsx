@@ -35,7 +35,7 @@ afterEach(() => {
 async function loadDeck() {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
   await user.click(screen.getByLabelText("Archidekt link or decklist"));
   await user.paste(LIST);
   await user.click(screen.getByRole("button", { name: "Load deck" }));
@@ -232,7 +232,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   });
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
   await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   const refresh = await screen.findByRole("button", { name: "Re-sync from Archidekt" });
@@ -332,7 +332,7 @@ it("opens decks, printing and settings from the menu, and names the icons", asyn
 it("explains a failed load and puts focus back in the box", async () => {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   expect((await screen.findByText(/Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
   expect(document.activeElement).toBe(screen.getByLabelText("Archidekt link or decklist"));
@@ -388,8 +388,10 @@ it("brings the deck and every change back after a reload, and lists it with the 
   cleanup();
   history.replaceState(null, "", "/");
   render(<App library={createLibrary(tables)} />);
-  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
-  await user.click(await screen.findByRole("button", { name: /^Open Pasted decklist/ }));
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
+  await within(screen.getByRole("dialog")).findByRole("button", { name: /^Open Pasted decklist/ });
+  // The opening page lists it too.
+  await user.click(document.querySelector<HTMLElement>(".recent-decks li button") ?? document.body);
   await screen.findByRole("heading", { name: "Cards by page" });
   expect(bothViews()).toEqual(before);
 });
@@ -400,7 +402,7 @@ it("deletes a saved deck only after a second click", async () => {
   cleanup();
   history.replaceState(null, "", "/");
   render(<App library={createLibrary(tables)} />);
-  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
   await user.click(await screen.findByRole("button", { name: "Delete Pasted decklist" }));
   expect(document.activeElement?.textContent).toBe("Keep");
   await user.click(screen.getByRole("button", { name: "Delete for good" }));
@@ -534,7 +536,7 @@ it("brings maybeboard cards and basic lands back from the notice", async () => {
   );
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
-  await user.click(await screen.findByRole("button", { name: "Open a deck" }));
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
   await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
 
@@ -732,4 +734,54 @@ it("adds a blank slot from the page menu, which is not counted as a card", async
   expect(previews).toEqual(list);
   expect(document.querySelector(".stats")?.textContent).toBe(count);
   expect(screen.queryByRole("button", { name: "Change art of Blank slot" })).toBeNull();
+});
+
+it("opens on one field for a deck link, and explains anything else", async () => {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  const field = await screen.findByLabelText("Archidekt deck link");
+  expect(document.activeElement).toBe(field);
+  expect(screen.queryByText("Recent decks")).toBeNull();
+  expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+  await user.type(field, "not a link{Enter}");
+  expect((await screen.findByText(/^Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
+
+  vi.stubGlobal("fetch", (url: string) =>
+    Promise.resolve(
+      Response.json(
+        url.startsWith("/api/")
+          ? { name: "Linked deck", categories: [], cards: [{ quantity: 1, categories: [], card: { uid: "tst-1", collectorNumber: "1", edition: { editioncode: "tst" }, oracleCard: { name: "Card 1" } } }] }
+          : { data: CARDS },
+      ),
+    ),
+  );
+  await user.clear(field);
+  await user.type(field, "archidekt.com/decks/1");
+  await user.click(screen.getByRole("button", { name: "Get Deck" }));
+  await screen.findByRole("button", { name: "Linked deck, switch decks" });
+});
+
+it("goes back to the opening page from the logo without losing anything", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Remove Card 1 from page 1" }));
+  const before = bothViews();
+  // Right away, while the change may still be saving.
+  await user.click(screen.getByRole("button", { name: "ProxyMoxy, go to the opening page" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Archidekt deck link"));
+  await waitFor(() => expect(location.hash).toBe(""));
+  await user.keyboard("{Control>}z{/Control}");
+  await user.click(await screen.findByRole("button", { name: /^Open Pasted decklist/ }));
+  expect(bothViews()).toEqual(before);
+  expect(location.hash).toMatch(/^#deck=/);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(bothViews().list.flat()).toContain("Card 1");
+});
+
+it("keeps a deck that could not be saved within reach of the opening page", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  tables.put = () => Promise.reject(new DOMException("", "QuotaExceededError"));
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "ProxyMoxy, go to the opening page" }));
+  await user.click(screen.getByRole("button", { name: "Go back to Pasted decklist" }));
+  expect(bothViews().list.flat()).toContain("Card 1");
 });

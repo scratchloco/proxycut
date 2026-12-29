@@ -6,8 +6,11 @@ import { plural } from "../import/request";
 import type { Library } from "../storage/library";
 import type { PrintJob, Startup } from "./Editor";
 
-/** Saves the open deck and the paper presets after every change. */
-export function useAutosave(library: Library, job: PrintJob, start: Startup) {
+/**
+ * Saves the open deck and the paper presets after every change. On the opening page the deck stays in
+ * memory and still saves, but a reload no longer brings it back.
+ */
+export function useAutosave(library: Library, job: PrintJob, start: Startup, atHome: boolean) {
   const [problem, setProblem] = useState(start.problem);
   const [notice, setNotice] = useState(start.notice);
   const [saved, setSaved] = useState<{ deckId: string; id: string; at: Date } | null>(null);
@@ -46,7 +49,6 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup) {
       if (separateCopy) {
         setNotice("This deck was also changed in another tab. Your version is now saved as a separate copy.");
       }
-      history.replaceState(null, "", `#deck=${encodeURIComponent(id)}`);
       setSaved({ deckId: deck.id, id, at: new Date() });
       setCount((n) => n + 1);
     };
@@ -54,7 +56,12 @@ export function useAutosave(library: Library, job: PrintJob, start: Startup) {
   }, [library, job]);
 
   const current = saved && saved.deckId === job.deck?.id ? saved : null;
-  return { problem, notice, setNotice, savedId: current?.id ?? null, savedAt: current?.at ?? null, count };
+  const savedId = current?.id ?? null;
+  useEffect(() => {
+    if (atHome) history.replaceState(null, "", location.pathname + location.search);
+    else if (savedId) history.replaceState(null, "", `#deck=${encodeURIComponent(savedId)}`);
+  }, [atHome, savedId]);
+  return { problem, notice, setNotice, savedId, savedAt: current?.at ?? null, count };
 }
 
 /** The deck to reopen after a reload. Each tab keeps its own in its address. */
