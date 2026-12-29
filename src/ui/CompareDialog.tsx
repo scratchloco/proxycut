@@ -19,12 +19,13 @@ interface CompareDialogProps {
 export function CompareDialog({ card, upscaler, store, onKeepOriginal, onClose }: CompareDialogProps) {
   const id = useId();
   const [side, setSide] = useState(0);
-  const { stateOf, progress, start } = upscaler;
+  const { stateOf, start } = upscaler;
   const faces = facesOf(card) ?? [];
   const face = faces[side];
   const words = statusWords(card, stateOf);
   const left = faces.filter((f) => !isSettled(stateOf(f)));
   const hasUpscaled = faces.some((f) => stateOf(f) === "upscaled");
+  const isQueued = left.some((f) => ["waiting", "working"].includes(stateOf(f)));
   if (!face) return null;
   const state = stateOf(face);
   return (
@@ -55,8 +56,8 @@ export function CompareDialog({ card, upscaler, store, onKeepOriginal, onClose }
             <button
               type="button"
               className="primary"
-              aria-disabled={progress !== null}
-              onClick={() => progress === null && void start(left.map((f) => ({ face: f, name: f.name })))}
+              aria-disabled={isQueued}
+              onClick={() => !isQueued && void start(left.map((f) => ({ face: f, name: f.name })))}
             >
               {stateOf(face) === "failed" ? "Try again" : "Upscale this card"}
             </button>

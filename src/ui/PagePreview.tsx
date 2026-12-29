@@ -15,12 +15,15 @@ interface PagePreviewProps {
   cardBack: CardFace | null;
   showCuts: boolean;
   showBleed: boolean;
-  /** Null hides the upscale marks. */
-  stateOf: StateOf | null;
+  stateOf: StateOf;
+  showStatus: boolean;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
   onToggle: (row: PageRow, page: Page) => void;
   onPickVersion: (row: PageRow) => void;
+  onUpscale: (row: PageRow) => void;
+  /** How much of the picture being upscaled now is finished, from 0 to 1. */
+  upscaleShare: number;
 }
 
 export function PagePreview(props: PagePreviewProps) {
@@ -52,9 +55,12 @@ function Sheet({
   showCuts,
   showBleed,
   stateOf,
+  showStatus,
   selected,
   onToggle,
   onPickVersion,
+  onUpscale,
+  upscaleShare,
   side,
 }: PagePreviewProps & { side: "front" | "back" }) {
   const id = useId();
@@ -66,7 +72,7 @@ function Sheet({
 
   /** The status of what this slot prints, which on the back can be the card back. */
   const statusOf = (row: PageRow, art: SlotArt | null): UpscaleStatus | null => {
-    if (!stateOf || !art) return null;
+    if (!art) return null;
     return art.kind === "check" || art.original ? mainStatus(cardStatuses(row.card, stateOf)) : stateOf(art.face);
   };
 
@@ -107,7 +113,7 @@ function Sheet({
                 {art ? "Loading art" : side === "front" ? "Needs a version" : "Blank"}
               </text>
               {art && <SlotPicture art={art} rect={rect} clipPath={`url(#${id}-${slot})`} faceClip={`url(#${id}-face)`} />}
-              {status && <UpscaleMark status={status} place={{ x: rect.x + rect.width - 9, y: rect.y + rect.height - 9, width: 7, height: 7 }} />}
+              {showStatus && status && <UpscaleMark status={status} place={{ x: rect.x + rect.width - 9, y: rect.y + rect.height - 9, width: 7, height: 7 }} />}
               {isSelected(row) && <rect className="selected" {...rect} rx={cornerRadius} />}
             </g>
           );
@@ -143,7 +149,7 @@ function Sheet({
                 type="button"
                 className="slot-button"
                 aria-label={cardName(row.card)}
-                title={status ? STATUS_WORDS[status] : undefined}
+                title={showStatus && status ? STATUS_WORDS[status] : undefined}
                 aria-pressed={isSelected(row)}
                 tabIndex={tabIndex}
                 onKeyDown={onKeyDown}
@@ -158,6 +164,27 @@ function Sheet({
                   tabIndex={tabIndex}
                   onClick={() => onPickVersion(row)}
                 />
+              )}
+              {side === "front" && (status === "none" || status === "failed") && (
+                <IconButton
+                  icon="upscale"
+                  label={status === "failed" ? `Try upscaling ${cardName(row.card)} again` : `Upscale ${cardName(row.card)}`}
+                  tip={status === "failed" ? "Try again" : "Upscale"}
+                  tabIndex={tabIndex}
+                  onClick={() => {
+                    // This button is about to go, so focus needs somewhere to be.
+                    cards.current?.querySelectorAll<HTMLElement>(".slot-button").item(i).focus();
+                    onUpscale(row);
+                  }}
+                />
+              )}
+              {(status === "waiting" || status === "working") && (
+                <div className="upscale-progress" aria-hidden="true">
+                  {status === "waiting" ? "Waiting" : `${Math.round(upscaleShare * 100)}%`}
+                  <div>
+                    <div style={{ width: status === "waiting" ? 0 : `${upscaleShare * 100}%` }} />
+                  </div>
+                </div>
               )}
             </div>
           );

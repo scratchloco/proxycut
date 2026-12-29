@@ -23,7 +23,8 @@ const CHANNEL_GROUPS = 16;
 const BATCH = 8;
 
 export interface Engine {
-  upscale: (picture: Pixels, signal: AbortSignal) => Promise<Pixels>;
+  /** `onProgress` gets the finished share, from 0 to 1. */
+  upscale: (picture: Pixels, signal: AbortSignal, onProgress?: (share: number) => void) => Promise<Pixels>;
   close: () => void;
 }
 
@@ -134,12 +135,14 @@ async function build(device: GPUDevice, precision: Precision, isLost: () => bool
   };
 
   return {
-    async upscale(picture, signal) {
+    async upscale(picture, signal, onProgress) {
       const { width, height } = picture;
       const colors = new Uint32Array(picture.data.buffer, picture.data.byteOffset, width * height);
       const result = new Uint32Array(width * SCALE * height * SCALE);
       const across = Math.ceil(width / Math.ceil(width / (MAX_PIECE - 2 * OVERLAP)));
       const down = Math.ceil(height / Math.ceil(height / (MAX_PIECE - 2 * OVERLAP)));
+      const pieces = Math.ceil(height / down) * Math.ceil(width / across);
+      let finishedPieces = 0;
       for (let top = 0; top < height; top += down) {
         for (let left = 0; left < width; left += across) {
           signal.throwIfAborted();
@@ -160,6 +163,8 @@ async function build(device: GPUDevice, precision: Precision, isLost: () => bool
             const from = (y + OVERLAP * SCALE) * pieceWidth * SCALE + OVERLAP * SCALE;
             result.set(larger.subarray(from, from + columns), (top * SCALE + y) * width * SCALE + left * SCALE);
           }
+          finishedPieces += 1;
+          onProgress?.(finishedPieces / pieces);
         }
       }
       const larger = { width: width * SCALE, height: height * SCALE, data: new Uint8ClampedArray(result.buffer) };

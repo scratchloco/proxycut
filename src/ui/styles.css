@@ -1197,7 +1197,7 @@ button.quantity {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 4px 0;
 }
 
 .selection-bar p {
@@ -1205,7 +1205,7 @@ button.quantity {
 }
 
 .selection-bar button {
-  padding: 4px 8px;
+  padding: 4px 7px;
   border-color: transparent;
 }
 
@@ -1437,6 +1437,38 @@ button.quantity {
   box-shadow: 0 0 0 1px var(--control-line);
   opacity: 0;
   pointer-events: none;
+}
+
+.slot-spot .icon-button + .icon-button {
+  right: 36px;
+}
+
+/* Finished and waiting art has no upscale button, and the bar shows even without a pointer over it. */
+.upscale-progress {
+  position: absolute;
+  inset: auto 4px 4px;
+  padding: 3px 6px 5px;
+  border-radius: 6px;
+  background: rgb(15 23 42 / 88%);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+.upscale-progress > div {
+  height: 4px;
+  margin-top: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 30%);
+}
+
+.upscale-progress > div > div {
+  height: 100%;
+  background: #5eead4;
 }
 
 .slot-spot:is(:hover, :focus-within) .icon-button {
