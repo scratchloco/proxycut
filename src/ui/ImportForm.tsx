@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ImportError } from "../import/errors";
 import type { Deck } from "../core/deck";
 import { archidektDeckId } from "../import/archidekt";
@@ -7,10 +7,12 @@ import { importDeck } from "../import/importDeck";
 interface ImportFormProps {
   /** One line for a link, in place of a box that also takes a decklist. */
   linkOnly?: boolean;
+  /** Goes beside the button on the opening page, which has a layout of its own. */
+  beside?: ReactNode;
   onLoad: (deck: Deck) => void;
 }
 
-export function ImportForm({ linkOnly = false, onLoad }: ImportFormProps) {
+export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps) {
   const id = useId();
   const [text, setText] = useState("");
   const [progress, setProgress] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function ImportForm({ linkOnly = false, onLoad }: ImportFormProps) {
   };
   const loadButton = (
     <button type="submit" className="primary" aria-disabled={progress !== null}>
-      {linkOnly ? "Open" : "Load deck"}
+      {beside ? "Get Deck" : linkOnly ? "Open" : "Load deck"}
     </button>
   );
   const problem = (
@@ -69,21 +71,43 @@ export function ImportForm({ linkOnly = false, onLoad }: ImportFormProps) {
     onChange: (event: { target: { value: string } }) => setText(event.target.value),
   };
 
+  const link = (
+    <input
+      ref={input}
+      {...field}
+      type="text"
+      inputMode="url"
+      autoCapitalize="none"
+      autoComplete="off"
+      placeholder="archidekt.com/decks/123456"
+      aria-describedby={`${id}-error`}
+    />
+  );
+
+  if (beside) {
+    return (
+      <form className="import get-deck" aria-busy={progress !== null} onSubmit={onSubmit}>
+        <label htmlFor={field.id}>Archidekt deck link</label>
+        {link}
+        {/* Always takes up a line, so the buttons stay where they are. */}
+        <div className="get-deck-note">
+          {problem}
+          <p role="status">{progress}</p>
+        </div>
+        <div className="get-deck-buttons">
+          {loadButton}
+          {beside}
+        </div>
+      </form>
+    );
+  }
+
   if (linkOnly) {
     return (
       <form className="import" aria-busy={progress !== null} onSubmit={onSubmit}>
         <label htmlFor={field.id}>Archidekt link</label>
         <div className="import-line">
-          <input
-            ref={input}
-            {...field}
-            type="text"
-            inputMode="url"
-            autoCapitalize="none"
-            autoComplete="off"
-            placeholder="archidekt.com/decks/123456"
-            aria-describedby={`${id}-error`}
-          />
+          {link}
           {loadButton}
         </div>
         {problem}
