@@ -6,7 +6,7 @@ interface DeckNameFieldProps {
   onDuplicate: () => void;
 }
 
-/** For decks that did not come from a link, whose names a refresh would bring back. */
+/** Not for decks that ProxyMoxy fetches itself, because a re-sync would bring their names back. */
 export function DeckNameField({ name, onRename, onDuplicate }: DeckNameFieldProps) {
   const id = useId();
   const commit = (input: HTMLInputElement): void => {
