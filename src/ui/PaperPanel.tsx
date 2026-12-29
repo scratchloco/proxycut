@@ -1,20 +1,27 @@
 import { useId, useState } from "react";
-import { activePaper, addPaper, removePaper, withPaper, type Papers } from "../core/papers";
+import { activePaper, addPaper, removePaper, withPaper, withSheet, type Papers } from "../core/papers";
+import { SheetFields } from "./SheetFields";
 
 interface PaperPanelProps {
   papers: Papers;
+  /** Why the measurements do not work. */
+  problems: readonly string[];
   onChange: (papers: Papers, announcement: string) => void;
 }
 
 /** Picks the paper in use, which brings its sheet measurements and notes along. */
-export function PaperPanel({ papers, onChange }: PaperPanelProps) {
+export function PaperPanel({ papers, problems, onChange }: PaperPanelProps) {
   const id = useId();
   const [removing, setRemoving] = useState(false);
+  /** Measurements that do not work are shown right away, and stay in view while they are fixed. */
+  const [startsOpen] = useState(problems.length > 0);
   const paper = activePaper(papers);
   return (
-    <div className="panel paper">
+    <div className="paper">
       <div className="field">
-        <label htmlFor={`${id}-paper`}>Paper preset</label>
+        <label htmlFor={`${id}-paper`} className="visually-hidden">
+          Paper preset
+        </label>
         <select
           id={`${id}-paper`}
           value={paper.id}
@@ -32,9 +39,9 @@ export function PaperPanel({ papers, onChange }: PaperPanelProps) {
         </select>
       </div>
       {paper.notes && <p className="paper-notes">{paper.notes}</p>}
-      <details>
+      <details className="panel" open={startsOpen}>
         <summary>Edit this preset</summary>
-        <p className="hint">Each preset keeps its own sheet measurements, back alignment and notes.</p>
+        <p className="hint">Each preset keeps its own measurements, marks and notes.</p>
         <div className="field">
           <label htmlFor={`${id}-name`}>Name</label>
           <input
@@ -67,6 +74,10 @@ export function PaperPanel({ papers, onChange }: PaperPanelProps) {
             }}
           />
         </div>
+        <SheetFields
+          sheet={paper.sheet}
+          onChange={(sheet, announcement) => onChange(withSheet(papers, sheet), announcement)}
+        />
         <div className="saved-deck-actions">
           <button type="button" onClick={() => onChange(addPaper(papers, crypto.randomUUID()), "Preset copied")}>
             Copy as a new preset
@@ -86,6 +97,13 @@ export function PaperPanel({ papers, onChange }: PaperPanelProps) {
           )}
         </div>
       </details>
+      <div role="alert">
+        {problems.map((problem) => (
+          <p key={problem} className="error">
+            {problem}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }

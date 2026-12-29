@@ -77,8 +77,8 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
         </li>
         <li>
           <strong>Check the backs</strong> the same way. If one fails, find the highest number with white outside it on
-          the left and top edges of the back. Enter each with its sign swapped under Sheet measurements, as Backs: move
-          right and Backs: move down, then print again.
+          the left and top edges of the back. Enter each with its sign swapped in Edit this preset, under Backs, as Move
+          right and Move down, then print again.
         </li>
       </ol>
     </details>

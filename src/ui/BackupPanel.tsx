@@ -50,8 +50,8 @@ export function BackupPanel({ library, papers, onPapers, onRestored }: BackupPan
   return (
     <>
       <p className="hint">
-        Decks are saved in this browser only, and clearing its data deletes them. Safari can also delete them after 7
-        days of use without a visit here. A backup file holds every deck, your own images and your paper presets.
+        Decks are saved in this browser only. Clearing its data deletes them, and so can Safari after 7 days of use
+        without a visit here. A backup file holds your decks, images and paper presets.
       </p>
       <div>
         <button type="button" onClick={() => void attempt(backUp)}>

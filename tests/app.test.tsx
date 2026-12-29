@@ -142,8 +142,8 @@ it("moves a card to a chosen spot without dragging", async () => {
 it("adds copies, and basic lands only when asked", async () => {
   const user = await loadDeck();
   expect(bothViews().list.flat()).not.toContain("Forest");
-  await user.click(screen.getByRole("button", { name: "Settings" }));
-  await user.click(screen.getByRole("checkbox", { name: "Print basic lands (1)" }));
+  await user.click(screen.getByRole("button", { name: "Manage" }));
+  await user.click(screen.getByRole("checkbox", { name: "Show basic lands (1)" }));
   expect(bothViews().list.flat()).toContain("Forest");
   await user.click(screen.getByRole("button", { name: "Card 1, 1 copy" }));
   await user.keyboard("{ArrowDown}{Enter}");
@@ -264,7 +264,7 @@ it("leaves a slot empty and says why when a version is missing", async () => {
 it("warns when a measurement does not work, and can reset it", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Settings" }));
-  await user.click(screen.getByText("Sheet measurements"));
+  await user.click(screen.getByText("Edit this preset"));
   const gap = screen.getByLabelText("Gap between cards");
   await user.clear(gap);
   await user.type(gap, "30{Enter}");
@@ -282,27 +282,68 @@ it("offers the printer setup before any deck is loaded", async () => {
   expect(screen.getByText(/255.75 mm wide and 177.25 mm high/)).toBeTruthy();
 });
 
-it("keeps every option in Settings, and deck actions on the main screen", async () => {
+it("keeps only what has no other home in Settings, and deck actions on the main screen", async () => {
   const user = await loadDeck();
-  expect(screen.queryByText("Sheet measurements")).toBeNull();
+  expect(screen.queryByText("Edit this preset")).toBeNull();
   expect(screen.getByText("1 basic land hidden")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
-  for (const name of ["Cameo Marks", "Cut marks, for cutting by hand", "Show bleed", "Print basic lands (1)", "Print the deck name and page number in the margin"]) {
-    expect(settings.getByRole("checkbox", { name })).toBeTruthy();
-  }
+  expect(names(settings.getAllByRole("heading"))).toEqual(["Settings", "Paper preset", "Card back for this deck", "Theme", "Backup"]);
+  // The pages, the print window and the list already have the other switches.
+  const margin = settings.getByRole("checkbox", { name: "Print the deck name and page number in the margin", hidden: true });
+  expect(settings.getAllByRole("checkbox", { hidden: true })).toEqual([margin]);
   for (const label of ["Card back image (optional)", "Paper preset", "Gap between cards", "Restore a backup file"]) {
     expect(settings.getByLabelText(label)).toBeTruthy();
   }
   expect(settings.getByText("Test sheet")).toBeTruthy();
-  await user.click(settings.getByRole("checkbox", { name: "Print basic lands (1)" }));
+  await user.click(settings.getByText("Edit this preset"));
+  await user.click(margin);
   // The page behind an open dialog is silent to screen readers.
-  expect(settings.getByText("1 basic land added").getAttribute("role")).toBe("status");
+  expect(settings.getByText(/^Sheet labels o/).getAttribute("role")).toBe("status");
   expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   dialog.dispatchEvent(new Event("close"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("brings the hidden cards line back after it was dismissed", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText("1 basic land hidden")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Add Card" }));
+  await user.click(screen.getByRole("menuitem", { name: "Hidden Cards" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Manage" }));
+  await user.click(screen.getByRole("checkbox", { name: "Show basic lands (1)" }));
   expect(bothViews().list.flat()).toContain("Forest");
+});
+
+it("keeps a new deck name however the deck menu closes", async () => {
+  const user = await loadDeck();
+  const rename = async (from: string, to: string): Promise<void> => {
+    await user.click(screen.getByRole("button", { name: `${from}, switch decks` }));
+    await user.clear(screen.getByLabelText("Deck name"));
+    await user.type(screen.getByLabelText("Deck name"), to);
+  };
+  await rename("Pasted decklist", "One{Enter}");
+  expect(document.activeElement).toBe(screen.getByLabelText("Deck name"));
+  await user.keyboard("{Escape}");
+  await rename("One", "Two");
+  await user.click(screen.getByRole("main"));
+  expect(screen.queryByLabelText("Deck name")).toBeNull();
+  await rename("Two", "Three{Escape}");
+  await rename("Three", "Four");
+  screen.getByRole("button", { name: "Settings" }).focus();
+  expect(await screen.findByRole("button", { name: "Four, switch decks" })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByLabelText("Deck name")).toBeNull());
+});
+
+it("hides the upscale marks on the pages from the upscale window", async () => {
+  const user = await loadDeck();
+  const marks = () => document.querySelectorAll(".pages .upscale-mark").length;
+  expect(marks()).toBeGreaterThan(0);
+  await user.click(screen.getByRole("button", { name: "Upscale art" }));
+  await user.click(screen.getByRole("checkbox", { name: "Show on the pages which cards are upscaled" }));
+  expect(marks()).toBe(0);
 });
 
 it("opens decks, printing and settings from the menu, and names the icons", async () => {
@@ -670,7 +711,7 @@ it("saves selected cards as a print list, which can be renamed, copied and fille
   await user.click(screen.getByRole("menuitem", { name: "Fill the page" }));
   expect(bothViews().previews[0]).toHaveLength(8);
 
-  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(screen.getByRole("button", { name: /switch decks$/ }));
   await user.clear(screen.getByLabelText("Deck name"));
   await user.type(screen.getByLabelText("Deck name"), "Sol Rings{Enter}");
   expect(screen.getByRole("button", { name: "Sol Rings, switch decks" })).toBeTruthy();
