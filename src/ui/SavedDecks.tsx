@@ -19,8 +19,8 @@ const takeFocus = (button: HTMLButtonElement | null): void => button?.focus();
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
-const details = ({ copies, updatedAt }: DeckSummary): string =>
-  copies === null ? "" : `${plural(copies, "card")}, changed ${WHEN.format(new Date(updatedAt))}`;
+const details = ({ copies, updatedAt, isList }: DeckSummary): string =>
+  copies === null ? "" : `${isList ? "Print list, " : ""}${plural(copies, "card")}, changed ${WHEN.format(new Date(updatedAt))}`;
 
 const about = (deck: DeckSummary) => (
   <>

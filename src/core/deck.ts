@@ -12,6 +12,7 @@ import {
 } from "./cards";
 import { paginate } from "./pagination";
 import { placeCopies, type Placing } from "./place";
+import type { Printed } from "./printed";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
 export interface Entry {
@@ -55,6 +56,10 @@ export interface Deck {
   notes: readonly string[];
   /** Null for a pasted list, which has nowhere to refresh from. */
   source: DeckSource | null;
+  /** Left out until a PDF is made. */
+  printed?: Printed;
+  /** Made here from picked cards, to print again and again. */
+  isList?: true;
 }
 
 export const MAX_COPIES = 500;
@@ -106,6 +111,7 @@ export type DeckAction =
   /** Prints a card's standard art instead of the upscaled picture. */
   | { type: "keep-original"; cardKey: string; on: boolean }
   | { type: "card-back"; face: CardFace | null }
+  | { type: "rename"; name: string }
   | { type: "include-basic-lands"; include: boolean };
 
 /** Applies one change. `capacity` is how many cards fit on a page. */
@@ -192,6 +198,8 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
     }
     case "card-back":
       return { ...deck, cardBack: action.face };
+    case "rename":
+      return action.name === deck.name ? deck : { ...deck, name: action.name };
     case "include-basic-lands":
       return tidy({ ...deck, includeBasicLands: action.include }, capacity);
   }

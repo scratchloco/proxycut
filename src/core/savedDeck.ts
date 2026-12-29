@@ -1,6 +1,7 @@
 import type { BleedStyle } from "./bleed";
 import type { CardFace, CardRequest, CardVersion, DeckCard, Faces, Printing } from "./cards";
 import type { Deck, DeckSource, Entry } from "./deck";
+import { mapPrinted, type Printed } from "./printed";
 import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
 import type { SheetSettings } from "./sheet";
 
@@ -63,7 +64,12 @@ export function mapOwnPictures<D extends Omit<Deck, "id">>(deck: D, address: (ur
       return [key, { ...card, version: { status: "custom", faces } }];
     }),
   );
-  return { ...deck, cards, cardBack: deck.cardBack && change(deck.cardBack) };
+  return {
+    ...deck,
+    cards,
+    cardBack: deck.cardBack && change(deck.cardBack),
+    ...(deck.printed && { printed: mapPrinted(deck.printed, address) }),
+  };
 }
 
 /* Reading. Saved data can be damaged, or edited by hand, so every part is checked. */
@@ -217,6 +223,11 @@ function readSource(value: unknown): DeckSource | null {
   };
 }
 
+function readPrinted(value: unknown): Printed {
+  const printed = fields(value, "printed");
+  return { at: time(printed["at"]), copies: record(printed["copies"], "printed", (copies) => whole(copies, 1, "printed")) };
+}
+
 function checkFormat(value: Fields): void {
   const format = whole(value["format"], 1, "format");
   if (format > FORMAT) throw new SavedDataError("A newer version of ProxyMoxy saved this. Reload the page and try again.");
@@ -241,6 +252,8 @@ export function readSavedDeck(value: unknown): SavedDeck {
       cardBack: deck["cardBack"] === null ? null : readFace(deck["cardBack"], ownUrl),
       notes: list(deck["notes"], "notes").map((note) => text(note, "notes")),
       source: readSource(deck["source"]),
+      ...(deck["printed"] !== undefined && { printed: readPrinted(deck["printed"]) }),
+      ...(deck["isList"] === true && { isList: true as const }),
     },
   };
 }

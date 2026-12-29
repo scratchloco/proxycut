@@ -13,6 +13,13 @@ export function record<T>(history: History<T>, next: T): History<T> {
   return { past: [...history.past, history.present].slice(-LIMIT), present: next, future: [] };
 }
 
+/** Notes something that is not a change to undo, such as a file that was made, in every step. */
+export const amend = <T>(history: History<T>, note: (step: T) => T): History<T> => ({
+  past: history.past.map(note),
+  present: note(history.present),
+  future: history.future.map(note),
+});
+
 export function undo<T>(history: History<T>): History<T> {
   const previous = history.past.at(-1);
   if (previous === undefined) return history;

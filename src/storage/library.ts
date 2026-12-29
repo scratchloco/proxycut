@@ -26,6 +26,7 @@ export interface DeckSummary {
   /** Copies to print. Null if the deck cannot be read. */
   copies: number | null;
   updatedAt: string;
+  isList: boolean;
 }
 
 export interface OpenedDeck {
@@ -126,10 +127,10 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
         (await tables.keys("decks")).map(async (id): Promise<DeckSummary> => {
           try {
             const { deck, updatedAt } = readSavedDeck(await tables.get("decks", id));
-            return { id, name: deck.name, copies: countCopies(printedEntries({ ...deck, id })), updatedAt };
+            return { id, name: deck.name, copies: countCopies(printedEntries({ ...deck, id })), updatedAt, isList: deck.isList ?? false };
           } catch (problem) {
             if (!(problem instanceof SavedDataError)) throw problem;
-            return { id, name: "Deck that cannot be opened", copies: null, updatedAt: "" };
+            return { id, name: "Deck that cannot be opened", copies: null, updatedAt: "", isList: false };
           }
         }),
       );
@@ -215,8 +216,9 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
 
 export type Library = ReturnType<typeof createLibrary>;
 
-function withoutId({ name, cards, entries, includeBasicLands, cardBack, notes, source }: Deck): SavedDeck["deck"] {
-  return { name, cards, entries, includeBasicLands, cardBack, notes, source };
+function withoutId({ name, cards, entries, includeBasicLands, cardBack, notes, source, printed, isList }: Deck): SavedDeck["deck"] {
+  const extras = { ...(printed && { printed }), ...(isList && { isList }) };
+  return { name, cards, entries, includeBasicLands, cardBack, notes, source, ...extras };
 }
 
 const picturesIn = (deck: SavedDeck["deck"]): Set<string> =>

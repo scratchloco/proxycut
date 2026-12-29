@@ -12,9 +12,10 @@ import {
   type LeftOut,
 } from "../core/deck";
 import { applyChanges, findChanges, onlyMoves, type DeckChange } from "../core/refresh";
-import { record, redo, startHistory, undo, type History } from "../core/history";
+import { amend, record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
+import { makePrintList, withPrinted, type Printed } from "../core/printed";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
 import { isSettled, picturesOf, picturesToUpscale, type DeckPicture } from "../core/upscale";
 import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
@@ -32,6 +33,7 @@ import { CardList } from "./CardList";
 import { CompareDialog } from "./CompareDialog";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { DragLayer, type Dragged, type Landing } from "./DragLayer";
+import { DeckNameField } from "./DeckNameField";
 import { DeckSwitcher } from "./DeckSwitcher";
 import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
@@ -41,6 +43,7 @@ import { MarkOptions, type MarkChange } from "./MarkOptions";
 import { MoveDialog } from "./MoveDialog";
 import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
+import { PickCopiesDialog } from "./PickCopiesDialog";
 import { PageStrip } from "./PageStrip";
 import { PanelDialog, SettingsSection } from "./PanelDialog";
 import { RefreshDialog } from "./RefreshDialog";
@@ -77,6 +80,8 @@ type JobAction =
   | { type: "deck"; action: DeckAction }
   | { type: "refresh"; latest: Deck; chosen: readonly DeckChange[] }
   | { type: "papers"; papers: Papers }
+  /** Null forgets that anything was printed. */
+  | { type: "printed"; deckId: string; printed: Printed | null }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -100,6 +105,11 @@ function changeJob(history: History<PrintJob>, action: JobAction): History<Print
     }
     case "papers":
       return record(history, { ...job, papers: action.papers });
+    case "printed":
+      return amend(history, (step) => {
+        if (step.deck?.id !== action.deckId) return step;
+        return { ...step, deck: withPrinted(step.deck, action.printed) };
+      });
     case "undo":
       return undo(history);
     case "redo":
@@ -135,6 +145,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const [moving, setMoving] = useState<{ row: PageRow; page: Page } | "selected" | null>(null);
   const [addingCustom, setAddingCustom] = useState(false);
   const [picking, setPicking] = useState<{ cardKey: string; sharpOnly: boolean } | null>(null);
+  /** Picking copies for a new print list, and the entries picked from the start. */
+  const [picks, setPicks] = useState<{ kind: "correction" | "list"; entryIds: ReadonlySet<string>; fromPrint?: true } | null>(null);
   const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
   const saving = useAutosave(library, history.present, start);
@@ -484,7 +496,16 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         </SettingsSection>
       )}
       {deck && (
-        <SettingsSection title="This deck">
+        <SettingsSection title={deck.isList ? "This print list" : "This deck"}>
+          {!deck.source && (
+            <DeckNameField
+              name={deck.name}
+              onRename={(name) => change({ type: "rename", name }, `Renamed to ${name}`)}
+              onDuplicate={() => {
+                load({ ...withPrinted(deck, null), id: crypto.randomUUID(), name: `${deck.name} copy` });
+              }}
+            />
+          )}
           {basics > 0 && (
             <label className="field-inline">
               <input
@@ -560,9 +581,14 @@ export function Editor({ library, start }: { library: Library; start: Startup })
         pages={pages}
         paper={paper}
         hasProblems={problems.length > 0}
-        notUpscaled={
-          picturesToUpscale(pages, deck.cardBack).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length
+        notUpscaledOn={(shown) =>
+          picturesToUpscale(shown, deck.cardBack).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length
         }
+        onPrinted={(printed) => dispatch({ type: "printed", deckId: deck.id, printed })}
+        onCorrect={() => {
+          setDialog(null);
+          setPicks({ kind: "correction", entryIds: new Set(), fromPrint: true });
+        }}
         findUpscaled={library.upscaled.get}
         onMarks={setMarks}
         onSettings={() => openFromPrint("settings")}
@@ -759,6 +785,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               onMove={() => setMoving("selected")}
               onRegroup={regroupSelected}
               onPickVersion={(card) => setPicking({ cardKey: card.key, sharpOnly: false })}
+              onCorrect={() => setPicks({ kind: "correction", entryIds: new Set(selected.map((e) => e.id)) })}
+              onSaveList={() => setPicks({ kind: "list", entryIds: new Set(selected.map((e) => e.id)) })}
               onRemove={removeSelected}
               onClear={clearSelection}
             />
@@ -851,6 +879,27 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             );
           }}
           onClose={() => setComparing(null)}
+        />
+      )}
+      {picks && (
+        <PickCopiesDialog
+          {...(picks.kind === "correction"
+            ? { title: "Make a correction set", action: "Make correction set", name: `${deck.name} corrections` }
+            : { title: "Save as print list", action: "Save print list", name: `${deck.name} list` })}
+          deckName={deck.name}
+          pages={pages}
+          columns={sheet.columns}
+          picked={picks.entryIds}
+          onClose={() => {
+            setPicks(null);
+            if (picks.fromPrint) setDialog("print");
+          }}
+          onPick={(name, copies) => {
+            setPicks(null);
+            load(makePrintList(deck, copies, crypto.randomUUID(), name));
+            // A correction set is ready to print. A list may still need more copies.
+            if (picks.kind === "correction") setDialog("print");
+          }}
         />
       )}
       {choosingTokens && (

@@ -146,7 +146,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
       {open && (
         <ul>
           {rows.map((row) => (
-            <CardRow key={row.entry.id} row={row} page={page} {...actions} />
+            <CardRow key={row.entry.id} row={row} page={page} free={free} {...actions} />
           ))}
         </ul>
       )}
@@ -154,9 +154,14 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
   );
 }
 
-type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage"> & { row: PageRow; page: Page };
+type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage"> & {
+  row: PageRow;
+  page: Page;
+  /** Empty slots on the page. */
+  free: number;
+};
 
-function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
+function CardRow({ row, page, free, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, stateOf, onCompare }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
@@ -260,6 +265,11 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
           items={[
             { label: "Increase", disabled: entry.quantity >= MAX_COPIES, onSelect: () => onQuantity(row, entry.quantity + 1) },
             { label: "Decrease", disabled: entry.quantity <= 1, onSelect: () => onQuantity(row, entry.quantity - 1) },
+            {
+              label: "Fill the page",
+              disabled: free === 0 || entry.quantity + free > MAX_COPIES,
+              onSelect: () => onQuantity(row, entry.quantity + free),
+            },
           ]}
         >
           {entry.quantity}
