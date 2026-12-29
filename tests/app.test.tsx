@@ -77,6 +77,11 @@ it("shows the same cards on the same pages in the list and the previews", async 
   expect(bothViews()).toEqual(second);
 });
 
+it("keeps the full name of a card at hand when the list shortens it", async () => {
+  await loadDeck();
+  expect(screen.getByText("Day // Night", { selector: ".card-name" }).title).toBe("Day // Night");
+});
+
 it("moves a card to another page and keeps focus on it", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Move Card 1 to another page" }));

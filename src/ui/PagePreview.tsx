@@ -169,11 +169,6 @@ function Sheet({
                   onClick={() => onPickVersion(row)}
                 />
               )}
-              {side === "front" && (
-                <svg className="drag-hint" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
-                </svg>
-              )}
             </div>
           );
         })}
