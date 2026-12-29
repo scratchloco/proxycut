@@ -19,6 +19,27 @@
   --danger: light-dark(#b42318, #fca5a5);
   --warning-soft: light-dark(#fdf1d7, #3f3a26);
   --focus: light-dark(#0d9488, #2dd4bf);
+  /* What lies over a whole window, and the progress on top of card art. Both are the same in either mode. */
+  --backdrop: rgb(0 0 0 / 45%);
+  --overlay: rgb(15 23 42 / 88%);
+  --on-overlay: #ffffff;
+  --overlay-track: rgb(255 255 255 / 30%);
+  --overlay-progress: #5eead4;
+  /* The logo files in public/ use these too. Change them together. */
+  --logo-card: #ffffff;
+  --logo-outline: #111827;
+  --logo-left: #0f766e;
+  --logo-right: #10b981;
+  /* Paper is white in both modes, because it shows what prints. So is everything drawn on it. */
+  --paper: #ffffff;
+  --ink: #000000;
+  --paper-bleed: #cfe5e2;
+  --paper-slot: #f1f3f2;
+  --paper-text: #4d5a57;
+  --paper-cut: #d1137f;
+  --paper-accent: #0f766e;
+  --paper-select: #0b57d0;
+  --paper-danger: #a3221b;
   /* Rounded like the card in the logo. Menus and dialogs curve more, so what is inside them fits. */
   --radius-control: 12px;
   --radius-panel: 18px;
@@ -347,17 +368,17 @@ a {
 }
 
 .logo-frame {
-  fill: #ffffff;
-  stroke: #111827;
+  fill: var(--logo-card);
+  stroke: var(--logo-outline);
   stroke-width: 28;
 }
 
 .logo-left {
-  fill: #0f766e;
+  fill: var(--logo-left);
 }
 
 .logo-right {
-  fill: #10b981;
+  fill: var(--logo-right);
 }
 
 .deck-switcher {
@@ -1533,10 +1554,9 @@ button.quantity {
   margin-top: 16px;
 }
 
-/* Paper is white in dark mode too, because it shows what prints. */
 .sheet {
   position: relative;
-  background: #ffffff;
+  background: var(--paper);
   box-shadow: var(--shadow);
 }
 
@@ -1548,49 +1568,49 @@ button.quantity {
 }
 
 .bleed {
-  fill: #cfe5e2;
+  fill: var(--paper-bleed);
 }
 
 .slot {
-  fill: #f1f3f2;
+  fill: var(--paper-slot);
 }
 
 .check-card {
-  fill: #000000;
+  fill: var(--ink);
 }
 
 .slot-name {
-  fill: #4d5a57;
+  fill: var(--paper-text);
   font-size: 5px;
   text-anchor: middle;
 }
 
 .cut-line {
   fill: none;
-  stroke: #d1137f;
+  stroke: var(--paper-cut);
   stroke-width: 0.35;
 }
 
 /* The outline makes these thin marks easier to see on screen. They print without it. */
 .hand-mark {
-  fill: #000000;
-  stroke: #000000;
+  fill: var(--ink);
+  stroke: var(--ink);
   stroke-width: 0.75px;
   vector-effect: non-scaling-stroke;
 }
 
 .hand-mark.white {
-  fill: #ffffff;
-  stroke: #ffffff;
+  fill: var(--paper);
+  stroke: var(--paper);
 }
 
 .mark {
-  fill: #000000;
+  fill: var(--ink);
 }
 
 .selected {
   fill: none;
-  stroke: #0b57d0;
+  stroke: var(--paper-select);
   stroke-width: 2.4;
 }
 
@@ -1649,9 +1669,9 @@ button.quantity {
 .drop-slot {
   position: absolute;
   border-radius: 4.76% / 3.41%;
-  background: rgb(15 118 110 / 45%);
-  outline: 4px solid #0f766e;
-  box-shadow: inset 0 0 0 3px #ffffff;
+  background: color-mix(in srgb, var(--paper-accent) 45%, transparent);
+  outline: 4px solid var(--paper-accent);
+  box-shadow: inset 0 0 0 3px var(--paper);
   pointer-events: none;
 }
 
@@ -1678,7 +1698,7 @@ button.quantity {
 }
 
 .slot-spot[data-linked] {
-  outline: 3px solid #0f766e;
+  outline: 3px solid var(--paper-accent);
 }
 
 .slot-spot .icon-button {
@@ -1706,8 +1726,8 @@ button.quantity {
   inset: auto 4px 4px;
   padding: 3px 6px 5px;
   border-radius: 6px;
-  background: rgb(15 23 42 / 88%);
-  color: #ffffff;
+  background: var(--overlay);
+  color: var(--on-overlay);
   font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1720,12 +1740,12 @@ button.quantity {
   margin-top: 2px;
   overflow: hidden;
   border-radius: 2px;
-  background: rgb(255 255 255 / 30%);
+  background: var(--overlay-track);
 }
 
 .upscale-progress > div > div {
   height: 100%;
-  background: #5eead4;
+  background: var(--overlay-progress);
 }
 
 .slot-spot:is(:hover, :focus-within) .icon-button {
@@ -1749,12 +1769,12 @@ button.quantity {
 }
 
 .slot-button:hover:not(:disabled) {
-  background: rgb(11 87 208 / 12%);
+  background: color-mix(in srgb, var(--paper-select) 12%, transparent);
 }
 
 .slot-button:focus-visible {
-  outline-color: #0b57d0;
-  box-shadow: 0 0 0 2px #ffffff;
+  outline-color: var(--paper-select);
+  box-shadow: 0 0 0 2px var(--paper);
 }
 
 .page:focus-visible {
@@ -1802,7 +1822,7 @@ button.quantity {
 }
 
 .move-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
+  background: var(--backdrop);
 }
 
 .move-dialog .spot {
@@ -1906,29 +1926,29 @@ button.upscale-status {
 }
 
 .upscale-mark circle {
-  fill: #4d5a57;
-  stroke: #ffffff;
+  fill: var(--paper-text);
+  stroke: var(--paper);
   stroke-width: 1.5;
 }
 
 .upscale-mark path {
   fill: none;
-  stroke: #ffffff;
+  stroke: var(--paper);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) circle {
-  fill: #0f766e;
+  fill: var(--paper-accent);
 }
 
 .upscale-mark[data-status="working"] circle {
-  fill: #0b57d0;
+  fill: var(--paper-select);
 }
 
 .upscale-mark[data-status="failed"] circle {
-  fill: #a3221b;
+  fill: var(--paper-danger);
 }
 
 .mark-options {
@@ -1985,8 +2005,8 @@ button.upscale-status {
   bottom: 0;
   width: 2px;
   margin-left: -1px;
-  background: #ffffff;
-  box-shadow: 0 0 0 1px #000000;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--ink);
 }
 
 .only-original {
