@@ -435,6 +435,16 @@ a {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.deck-panel form.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.deck-panel form.field > label {
+  font-weight: 600;
+}
+
 .deck-panel li:last-child {
   border-bottom: 0;
 }
@@ -546,6 +556,7 @@ input[type="number"] {
 }
 
 input[type="checkbox"] {
+  flex: none;
   width: 18px;
   height: 18px;
   accent-color: var(--accent-core);
@@ -606,6 +617,14 @@ input[type="checkbox"] {
 .measurements {
   display: grid;
   gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.measurements legend {
+  padding: 0 0 4px;
+  font-weight: 600;
 }
 
 .measurements > div {
@@ -637,22 +656,26 @@ input[type="checkbox"] {
 
 .paper {
   display: grid;
-  gap: 8px;
-  padding: 12px 0 0;
+  gap: 10px;
 }
 
-.paper details > :not(summary) {
-  margin-top: 8px;
+/* Always there so that screen readers announce it, so it gives back its gap when empty. */
+.paper > [role="alert"]:empty {
+  margin-top: -10px;
 }
 
-.paper summary,
+.paper details > .field-inline {
+  display: flex;
+}
+
+.paper .measurements + .measurements {
+  margin-top: 16px;
+}
+
 .notice summary {
   min-height: 24px;
-  cursor: pointer;
-}
-
-.notice summary {
   font-weight: 600;
+  cursor: pointer;
 }
 
 .notice ul {
@@ -675,7 +698,7 @@ input[type="checkbox"] {
 }
 
 .paper textarea,
-.paper input,
+.paper input:not([type="checkbox"]),
 .picker input:is([type="text"], [type="search"], [type="number"]) {
   min-height: 36px;
   padding: 4px 10px;
@@ -1506,6 +1529,8 @@ button.quantity {
 }
 
 .pages {
+  /* Keeps the hidden words in its headings from making the window taller. */
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, min(var(--page-width), 100%));
   align-content: start;
@@ -1794,7 +1819,8 @@ button.quantity {
   box-shadow: 0 0 0 2px var(--paper);
 }
 
-.page:focus-visible {
+.page:focus-visible,
+.page h3:focus-visible {
   outline: none;
 }
 
@@ -1813,7 +1839,7 @@ button.quantity {
 }
 
 .page-strip button {
-  width: 32px;
+  width: 36px;
   min-height: 28px;
   padding: 0;
   border-color: transparent;
@@ -1821,6 +1847,18 @@ button.quantity {
   color: var(--muted);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Every number leaves room for a letter once one page has them, so that the numbers line up. */
+.page-strip[data-letters="true"] .page-number {
+  display: inline-grid;
+  grid-template-columns: minmax(2ch, auto) 1ch;
+  column-gap: 1px;
+  text-align: right;
+}
+
+.page-number .side-letter {
+  text-align: left;
 }
 
 .page-strip button[aria-current="true"] {

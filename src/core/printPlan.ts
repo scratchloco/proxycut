@@ -72,6 +72,9 @@ export function checkCardPlaces(card: Rect): { x: number; y: number; scale: numb
   ];
 }
 
+/** What follows the number of a page that prints on both sides, so its front and back read as a pair. */
+export const SIDE_LETTERS: Record<Side, string> = { front: "F", back: "B" };
+
 export const hasBack = (page: Page, cardBack: CardFace | null): boolean => cardBack !== null || page.sides === "two-sided";
 
 export interface PrintFile {
@@ -91,6 +94,10 @@ export function printFiles(pages: readonly Page[], cardBack: CardFace | null): P
 
 const LONGEST_NAME = 70;
 
+/** "3" for a page with one side. "3F" and "3B" for the two sides of a page with a back. */
+export const pageName = (page: Page, side: Side, cardBack: CardFace | null): string =>
+  `${page.number}${hasBack(page, cardBack) ? SIDE_LETTERS[side] : ""}`;
+
 /** The deck name and page number, in the bottom margin between the marks, and above the lines for cutting by hand. */
 export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side, sheet: Pick<SheetSettings, "paper" | "cutMarks">): Drawing["texts"][number] {
   const name = deck.name.length > LONGEST_NAME ? `${deck.name.slice(0, LONGEST_NAME).trimEnd()}...` : deck.name;
@@ -98,6 +105,6 @@ export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side
     x: sheet.paper.width / 2,
     y: sheet.paper.height - (sheet.cutMarks ? 12 : 7),
     size: 3,
-    value: `${name}, page ${page.number} of ${pageCount}${side === "back" ? ", back" : ""}`,
+    value: `${name}, page ${pageName(page, side, deck.cardBack)} of ${pageCount}`,
   };
 }

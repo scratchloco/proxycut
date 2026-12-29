@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { Deck, LeftOut } from "../core/deck";
 import { plural } from "../import/request";
 
@@ -7,19 +6,20 @@ interface HiddenCardsProps {
   basics: number;
   /** The deck site is being asked for the cards. */
   busy: boolean;
+  line: "open" | "closed" | "dismissed";
+  onLine: (line: "open" | "closed" | "dismissed") => void;
   onBasics: (show: boolean) => void;
   onLeftOut: (group: LeftOut, show: boolean) => void;
 }
 
 /** One slim line about what is not on the pages, with switches to bring it back. */
-export function HiddenCards({ deck, basics, busy, onBasics, onLeftOut }: HiddenCardsProps) {
-  const [open, setOpen] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+export function HiddenCards({ deck, basics, busy, line, onLine, onBasics, onLeftOut }: HiddenCardsProps) {
+  const open = line === "open";
   const groups = deck.source?.leftOut ?? [];
   const hidden = groups.filter((group) => !group.included).map(({ name, count }) => `${count} ${name.toLowerCase()}`);
   if (basics > 0 && !deck.includeBasicLands) hidden.push(plural(basics, "basic land"));
   const notes = deck.notes.length;
-  if (dismissed || (groups.length === 0 && basics === 0 && notes === 0)) return null;
+  if (line === "dismissed" || (groups.length === 0 && basics === 0 && notes === 0)) return null;
 
   const last = hidden.pop();
   const summary =
@@ -32,7 +32,7 @@ export function HiddenCards({ deck, basics, busy, onBasics, onLeftOut }: HiddenC
     <section className="hidden-cards" aria-label="Hidden cards">
       <p>
         <span>{summary}</span> <span aria-hidden="true">·</span>
-        <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="link" aria-expanded={open} onClick={() => onLine(open ? "closed" : "open")}>
           Manage
         </button>
       </p>
@@ -43,7 +43,7 @@ export function HiddenCards({ deck, basics, busy, onBasics, onLeftOut }: HiddenC
         onClick={(event) => {
           // This button is about to go, so focus needs somewhere to be.
           event.currentTarget.closest(".sidebar")?.querySelector<HTMLElement>(".card-list")?.focus();
-          setDismissed(true);
+          onLine("dismissed");
         }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">

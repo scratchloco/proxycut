@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ADDED, cardName, sidesOf, staysPut, type DeckCard, type Printing } from "../core/cards";
 import {
   changeDeck,
@@ -36,7 +37,6 @@ import { CardList } from "./CardList";
 import { CompareDialog } from "./CompareDialog";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { DragLayer, type Dragged, type Landing } from "./DragLayer";
-import { DeckNameField } from "./DeckNameField";
 import { DeckSwitcher } from "./DeckSwitcher";
 import { CopyDeckForm } from "./CopyDeckForm";
 import { HiddenCards } from "./HiddenCards";
@@ -44,7 +44,7 @@ import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
 import { RecentDecks } from "./RecentDecks";
 import { ImportForm } from "./ImportForm";
-import { MarkOptions, type MarkChange } from "./MarkOptions";
+import type { MarkChange } from "./MarkOptions";
 import { MoveDialog } from "./MoveDialog";
 import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
@@ -56,7 +56,6 @@ import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
 import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
-import { SheetPanel } from "./SheetPanel";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
@@ -178,6 +177,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const upscaler = useUpscaler(library.upscaled, sheet.card);
   const [comparing, setComparing] = useState<string | null>(null);
   const [showStatus, setShowStatus] = useState(true);
+  /** What the person did with the line about hidden cards. It starts over with another deck. */
+  const [hiddenLine, setHiddenLine] = useState<{ deckId: string; is: "open" | "closed" | "dismissed" } | null>(null);
   const listRef = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   useLinkedHover(workspace, isEditing);
@@ -548,59 +549,19 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       message={message}
       onClose={closeDialog}
     >
-      <SettingsSection title="Appearance">
-        <div className="field">
-          <label htmlFor="theme">Theme</label>
-          <select
-            id="theme"
-            value={theme}
-            onChange={({ target }) => {
-              const next = target.value as Theme;
-              setTheme(next);
-              saveTheme(next);
-            }}
-          >
-            {Object.entries(THEMES).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
+      <SettingsSection title="Paper preset">
+        <PaperPanel
+          papers={papers}
+          problems={problems}
+          onChange={(next, announcement) => {
+            dispatch({ type: "papers", papers: next });
+            setMessage(announcement);
+          }}
+        />
+        <TestSheetPanel sheet={sheet} />
       </SettingsSection>
       {isEditing && (
-        <SettingsSection title="Page previews">
-          <label className="field-inline">
-            <input type="checkbox" checked={showBleed} onChange={(e) => setShowBleed(e.target.checked)} />
-            Show bleed
-          </label>
-          <label className="field-inline">
-            <input type="checkbox" checked={showStatus} onChange={(e) => setShowStatus(e.target.checked)} />
-            Show which cards are upscaled
-          </label>
-        </SettingsSection>
-      )}
-      {isEditing && (
-        <SettingsSection title={deck.isList ? "This print list" : "This deck"}>
-          {(!deck.source || SITES[deck.source.site].copySteps) && (
-            <DeckNameField
-              name={deck.name}
-              onRename={(name) => change({ type: "rename", name }, `Renamed to ${name}`)}
-              onDuplicate={() => {
-                load({ ...withPrinted(deck, null), id: crypto.randomUUID(), name: `${deck.name} copy` });
-              }}
-            />
-          )}
-          {basics > 0 && (
-            <label className="field-inline">
-              <input
-                type="checkbox"
-                checked={deck.includeBasicLands}
-                onChange={(e) => showBasics(e.target.checked)}
-              />
-              Print basic lands ({basics})
-            </label>
-          )}
+        <SettingsSection title={deck.isList ? "Card back for this print list" : "Card back for this deck"}>
           <CardBackField
             cardBack={deck.cardBack}
             onChange={(face) =>
@@ -609,35 +570,25 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           />
         </SettingsSection>
       )}
-      <SettingsSection title="Paper and sheet">
-        <PaperPanel
-          papers={papers}
-          onChange={(next, announcement) => {
-            dispatch({ type: "papers", papers: next });
-            setMessage(announcement);
-          }}
-        />
-        <SheetPanel
-          sheet={sheet}
-          problems={problems}
-          onChange={(next) => {
-            dispatch({ type: "papers", papers: withSheet(papers, next) });
-            setMessage("Sheet measurements changed");
-          }}
-        />
-        <MarkOptions sheet={sheet} onChange={setMarks} />
-        <label className="field-inline">
-          <input
-            type="checkbox"
-            checked={sheet.labels}
-            onChange={({ target: { checked: labels } }) => {
-              dispatch({ type: "papers", papers: withSheet(papers, { ...sheet, labels }) });
-              setMessage(labels ? "Sheet labels on" : "Sheet labels off");
-            }}
-          />
-          Print the deck name and page number in the margin
+      <SettingsSection title="Theme">
+        <label htmlFor="theme" className="visually-hidden">
+          Theme
         </label>
-        <TestSheetPanel sheet={sheet} />
+        <select
+          id="theme"
+          value={theme}
+          onChange={({ target }) => {
+            const next = target.value as Theme;
+            setTheme(next);
+            saveTheme(next);
+          }}
+        >
+          {Object.entries(THEMES).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
       </SettingsSection>
       <SettingsSection title="Backup">
         <BackupPanel
@@ -703,7 +654,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   );
   const upscaleDialog = deck && (
     <PanelDialog key="upscale" title="Upscale art" message={message} onClose={closeDialog}>
-      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} />
+      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} showStatus={showStatus} onShowStatus={setShowStatus} />
     </PanelDialog>
   );
   const dialogs = dialog && { decks: decksDialog, copy: copyDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
@@ -752,6 +703,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const copies = countCards(deck);
   const { source } = deck;
   const siteName = source ? SITES[source.site].name : "";
+  const hiddenIs = hiddenLine?.deckId === deck.id ? hiddenLine.is : "closed";
   const latest = refresh.status === "found" ? refresh.latest : null;
   const changes = latest ? findChanges(deck, latest) : [];
   const refreshNote = {
@@ -774,6 +726,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             onLoad={load}
             onCopy={(link) => startCopying(link, false)}
             onPaste={() => setDialog("decks")}
+            {...((!source || SITES[source.site].copySteps) && {
+              onRename: (name) => change({ type: "rename", name }, `Renamed to ${name}`),
+              onDuplicate: () => load({ ...withPrinted(deck, null), id: crypto.randomUUID(), name: `${deck.name} copy` }),
+            })}
           />
           {source && (
             <IconButton
@@ -828,10 +784,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>
           )}
           <HiddenCards
-            key={deck.id}
             deck={deck}
             basics={basics}
             busy={refresh.status === "checking"}
+            line={hiddenIs}
+            onLine={(is) => setHiddenLine({ deckId: deck.id, is })}
             onBasics={showBasics}
             onLeftOut={(group, show) => source && void checkSite(source, { group, show })}
           />
@@ -871,6 +828,15 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             canAddBlank={hasRoom}
             onAddBlank={(page) => addBlank(page, Math.min(page.slots.length, capacity - 1))}
             onTokens={() => setChoosingTokens(true)}
+            onHidden={
+              basics > 0 || source?.leftOut?.length
+                ? () => {
+                    // The line may have been dismissed, so it has to be back before it can take focus.
+                    flushSync(() => setHiddenLine({ deckId: deck.id, is: "open" }));
+                    document.querySelector<HTMLElement>(".hidden-cards .link")?.focus();
+                  }
+                : null
+            }
             onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
             stateOf={upscaler.stateOf}
             onCompare={(row) => setComparing(row.card.key)}
@@ -944,7 +910,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
               />
             ))}
           </div>
-          {pages.length > 1 && <PageStrip pages={pages} />}
+          <PageStrip pages={pages} cardBack={deck.cardBack} />
           {pages.length > 0 && (
             <CanvasDock
               zoom={zoom}

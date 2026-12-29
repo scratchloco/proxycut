@@ -4,7 +4,7 @@ import { CardImage } from "./CardImage";
 import { IconButton } from "./IconButton";
 import { cutMarks } from "../core/cutMarks";
 import type { Page, PageRow } from "../core/pagination";
-import { checkCardPlaces, hasBack, placeCards, type SlotArt } from "../core/printPlan";
+import { checkCardPlaces, hasBack, pageName, placeCards, type SlotArt } from "../core/printPlan";
 import type { Rect, SheetLayout, SheetSettings } from "../core/sheet";
 import { cardStatuses, type StateOf, type UpscaleStatus } from "../core/upscale";
 import { mainStatus, STATUS_WORDS, UpscaleMark } from "./UpscaleMark";
@@ -32,14 +32,17 @@ export function PagePreview(props: PagePreviewProps) {
   return (
     <section className="page" data-page={page.number} tabIndex={-1} aria-labelledby={`preview-page-${page.number}`}>
       <h2 id={`preview-page-${page.number}`}>
-        Page {page.number}
+        Page {pageName(page, "front", props.cardBack)}
+        {twoSided && <span className="visually-hidden">, front</span>}
         {page.ownSheet && ", own sheet"}
-        {twoSided && ", front"}
       </h2>
       <Sheet {...props} side="front" />
       {twoSided && (
         <>
-          <h3>Page {page.number}, back (mirrored)</h3>
+          <h3 tabIndex={-1}>
+            Page {pageName(page, "back", props.cardBack)}
+            <span className="visually-hidden">, back</span> (mirrored)
+          </h3>
           <Sheet {...props} side="back" />
         </>
       )}
