@@ -1,4 +1,4 @@
-import { sidesOf, type DeckCard } from "./cards";
+import { keepChoices, sidesOf, type DeckCard } from "./cards";
 import { cardByKey, countCopies, setTotalCopies, tidy, type Deck, type Entry } from "./deck";
 
 /** One difference between the last time a deck was loaded and what Archidekt has now. */
@@ -61,12 +61,15 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
 
 /** Applies the chosen changes and remembers the rest as seen, so they are not offered again. */
 export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChange[], capacity: number): Deck {
+  const latestCards = Object.fromEntries(
+    Object.entries(latest.cards).map(([key, card]) => [key, keepChoices(deck.cards[key], card)]),
+  );
   let next: Deck = {
     ...deck,
     name: latest.name,
     notes: latest.notes,
     source: latest.source,
-    cards: { ...deck.cards, ...latest.cards },
+    cards: { ...deck.cards, ...latestCards },
   };
   for (const change of chosen) {
     if (change.previous) next = swapVersion(next, change.previous, change.card);
@@ -76,8 +79,10 @@ export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChan
 }
 
 /** Puts a new version where the old one was, on the same page if it has the same number of sides. */
-function swapVersion(deck: Deck, from: DeckCard, to: DeckCard): Deck {
-  const sameSides = sidesOf(from) === sidesOf(to);
+function swapVersion(deck: Deck, from: DeckCard, version: DeckCard): Deck {
+  const current = deck.cards[from.key] ?? from;
+  const to = keepChoices(current, version);
+  const sameSides = sidesOf(current) === sidesOf(to);
   const entries: Entry[] = [];
   for (const entry of deck.entries) {
     const moved: Entry =
@@ -91,5 +96,5 @@ function swapVersion(deck: Deck, from: DeckCard, to: DeckCard): Deck {
     if (existing) entries[twin] = { ...existing, quantity: existing.quantity + moved.quantity };
     else entries.push(moved);
   }
-  return { ...deck, entries };
+  return { ...deck, cards: { ...deck.cards, [to.key]: to }, entries };
 }

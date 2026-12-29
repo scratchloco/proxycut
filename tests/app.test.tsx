@@ -221,3 +221,27 @@ it("has no accessibility problems axe can find", async () => {
   const { violations } = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
 });
+
+it("prints a double-faced card on one side, and changes the bleed of a selection", async () => {
+  const user = await loadDeck();
+  expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
+  await user.click(screen.getByRole("checkbox", { name: "Day // Night" }));
+  await user.click(screen.getByRole("button", { name: "Print both faces on one side" }));
+  expect(screen.queryByRole("button", { name: /^Two-sided sheets/ })).toBeNull();
+  expect(screen.getByText("Check card")).toBeTruthy();
+  await user.selectOptions(screen.getByRole("combobox", { name: "Bleed" }), "Mirror art");
+  expect(screen.getByText("Art mirrored")).toBeTruthy();
+  await user.click(screen.getByRole("checkbox", { name: "Card 1" }));
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Bleed" }).value).toBe("mixed");
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
+});
+
+it("says which art could not be loaded instead of making a PDF with gaps", async () => {
+  const user = await loadDeck();
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 500 })));
+  await user.click(screen.getByRole("button", { name: /^Two-sided sheets/ }));
+  expect(await screen.findByText(/^Could not load the art for (Day|Night)\./, {}, { timeout: 4000 })).toBeTruthy();
+  expect(screen.getByText("1 slot will print empty, because a card needs a version.")).toBeTruthy();
+});

@@ -5,12 +5,14 @@ export interface Pixels {
   data: Uint8ClampedArray<ArrayBuffer>;
 }
 
+export type BleedStyle = "extend" | "mirror";
+
 export interface BleedOptions {
   /**
    * `extend` carries the border colour straight outward. `mirror` reflects a thin strip of the art,
    * so colour and texture carry on past the cut.
    */
-  style: "extend" | "mirror";
+  style: BleedStyle;
   /** Extra pixels to add on every side. */
   pad: number;
   /** Radius of the card's rounded corners. */
@@ -50,6 +52,24 @@ export function addBleed(card: Pixels, { style, pad, radius, trim }: BleedOption
     }
   }
   return { width, height, data };
+}
+
+/** How far a colour channel may stray from the edge's average, out of 255. */
+const EDGE_TOLERANCE = 28;
+/** Share of the edge that must match. Scans have specks and soft spots. */
+const EDGE_MATCH = 0.95;
+
+/** Whether a card has one plain colour along all four edges, which means it has a border. */
+export function hasSolidEdge(card: Pixels, { radius, trim }: Pick<BleedOptions, "radius" | "trim">): boolean {
+  const inset = Math.ceil(trim);
+  const start = Math.ceil(Math.max(radius, trim));
+  const samples: number[] = [];
+  for (let x = start; x < card.width - start; x += 1) samples.push(inset * card.width + x, (card.height - 1 - inset) * card.width + x);
+  for (let y = start; y < card.height - start; y += 1) samples.push(y * card.width + inset, (y + 1) * card.width - 1 - inset);
+  const channel = (pixel: number, offset: number): number => card.data[pixel * 4 + offset] ?? 0;
+  const average = [0, 1, 2].map((c) => samples.reduce((sum, p) => sum + channel(p, c), 0) / samples.length);
+  const matching = samples.filter((p) => average.every((mean, c) => Math.abs(channel(p, c) - mean) <= EDGE_TOLERANCE));
+  return matching.length >= samples.length * EDGE_MATCH;
 }
 
 function sourceIndex(

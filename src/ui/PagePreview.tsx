@@ -1,13 +1,15 @@
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { cardName, facesOf } from "../core/cards";
+import { cardName, type CardFace } from "../core/cards";
 import { CardImage } from "./CardImage";
 import type { Page, PageRow } from "../core/pagination";
-import { backSlot, type Rect, type SheetLayout } from "../core/sheet";
+import { checkCardPlaces, hasBack, placeCards, type SlotArt } from "../core/printPlan";
+import type { Rect, SheetLayout } from "../core/sheet";
 
 interface PagePreviewProps {
   page: Page;
   layout: SheetLayout;
   columns: number;
+  cardBack: CardFace | null;
   showGuides: boolean;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
@@ -22,15 +24,16 @@ let dragged: string | null = null;
 
 export function PagePreview(props: PagePreviewProps) {
   const { page } = props;
+  const twoSided = hasBack(page, props.cardBack);
   return (
     <section className="page" data-page={page.number} aria-labelledby={`preview-page-${page.number}`}>
       <h2 id={`preview-page-${page.number}`}>
         Page {page.number}
         {page.ownSheet && ", own sheet"}
-        {page.sides === "two-sided" && ", front"}
+        {twoSided && ", front"}
       </h2>
       <Sheet {...props} side="front" />
-      {page.sides === "two-sided" && (
+      {twoSided && (
         <>
           <h3>Page {page.number}, back (mirrored)</h3>
           <Sheet {...props} side="back" />
@@ -44,6 +47,7 @@ function Sheet({
   page,
   layout,
   columns,
+  cardBack,
   showGuides,
   selected,
   onToggle,
@@ -56,8 +60,7 @@ function Sheet({
   const [focused, setFocused] = useState(0);
   const cards = useRef<HTMLDivElement>(null);
   const { paper, cornerRadius } = layout;
-  // On the back, each card sits behind its own front once the sheet is turned over.
-  const placed = page.slots.map((row, i) => ({ row, slot: side === "front" ? i : backSlot(i, columns) }));
+  const placed = placeCards(page, side, columns, cardBack);
   const isSelected = (row: PageRow): boolean => selected.has(row.entry.id);
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -97,22 +100,22 @@ function Sheet({
               <rect {...slot} rx={cornerRadius} />
             </clipPath>
           ))}
+          <clipPath id={`${id}-face`}>
+            <rect {...centered(rectAt(layout.slots, 0))} rx={cornerRadius} />
+          </clipPath>
         </defs>
         {showGuides && placed.map(({ slot }) => <rect key={slot} className="bleed" {...rectAt(layout.bleeds, slot)} />)}
         {layout.slots.map((slot, i) => (
           <rect key={i} className="slot" {...slot} rx={cornerRadius} />
         ))}
-        {placed.map(({ row, slot }) => {
-          const face = facesOf(row.card)?.[side === "front" ? 0 : 1];
+        {placed.map(({ row, slot, art }) => {
           const rect = rectAt(layout.slots, slot);
           return (
             <g key={slot}>
               <text className="slot-name" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2}>
-                {face ? "Loading art" : "Needs a version"}
+                {art ? "Loading art" : side === "front" ? "Needs a version" : "Blank"}
               </text>
-              {face && (
-                <CardImage face={face} rect={rect} clipPath={`url(#${id}-${slot})`} />
-              )}
+              {art && <SlotPicture art={art} rect={rect} clipPath={`url(#${id}-${slot})`} faceClip={`url(#${id}-face)`} />}
               {isSelected(row) && <rect className="selected" {...rect} rx={cornerRadius} />}
             </g>
           );
@@ -163,6 +166,36 @@ function Sheet({
     </div>
   );
 }
+
+interface SlotPictureProps {
+  art: SlotArt;
+  rect: Rect;
+  clipPath: string;
+  /** Rounds the corners of a face drawn around the middle of the slot. */
+  faceClip: string;
+}
+
+function SlotPicture({ art, rect, clipPath, faceClip }: SlotPictureProps) {
+  if (art.kind === "face") return <CardImage face={art.face} rect={rect} clipPath={clipPath} />;
+  const places = checkCardPlaces(rect);
+  return (
+    <g clipPath={clipPath}>
+      <rect className="check-card" {...rect} />
+      {art.faces.map((face, i) => {
+        const place = places[i];
+        return (
+          place && (
+            <g key={i} transform={`translate(${place.x} ${place.y}) rotate(90) scale(${place.scale})`}>
+              <CardImage face={face} rect={centered(rect)} clipPath={faceClip} />
+            </g>
+          )
+        );
+      })}
+    </g>
+  );
+}
+
+const centered = ({ width, height }: Rect): Rect => ({ x: -width / 2, y: -height / 2, width, height });
 
 function rectAt(rects: readonly Rect[], index: number): Rect {
   const rect = rects[index];

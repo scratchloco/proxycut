@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cutFileDxf, cutFileSvg } from "../core/cutFile";
 import { cutArea, layOutSheet, type SheetSettings } from "../core/sheet";
 import { ImportError } from "../import/errors";
+import { save } from "./save";
 
 const mm = (value: number): string => `${Number(value.toFixed(2))} mm`;
 
@@ -82,14 +83,4 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
       </ol>
     </details>
   );
-}
-
-function save(name: string, type: string, content: string | Uint8Array<ArrayBuffer>): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  // Browsers may still be reading the file just after the click.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

@@ -4,6 +4,7 @@ import { customCard, pictureWarnings, type Picture } from "../core/customCard";
 import { MAX_COPIES } from "../core/deck";
 import type { SheetSettings } from "../core/sheet";
 import { CardImage } from "./CardImage";
+import { readPicture } from "./readPicture";
 
 interface AddCustomDialogProps {
   sheet: SheetSettings;
@@ -152,18 +153,4 @@ export function AddCustomDialog({ sheet, onAdd, onClose }: AddCustomDialogProps)
       </form>
     </dialog>
   );
-}
-
-/** Copies the picture into the page, so it still works if the file is moved. Null if it is not an image. */
-async function readPicture(file: File): Promise<Picture | null> {
-  const url = URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: file.type }));
-  const image = new Image();
-  image.src = url;
-  try {
-    await image.decode();
-    return { url, width: image.naturalWidth, height: image.naturalHeight };
-  } catch {
-    URL.revokeObjectURL(url);
-    return null;
-  }
 }

@@ -1,4 +1,5 @@
-import { isCustom, printingOf, sidesOf, type DeckCard, type Sides } from "./cards";
+import type { BleedStyle } from "./bleed";
+import { facesOf, isCustom, printingOf, sidesOf, type CardFace, type DeckCard, type Sides } from "./cards";
 import { paginate } from "./pagination";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
@@ -25,6 +26,8 @@ export interface Deck {
   /** In print order. */
   entries: readonly Entry[];
   includeBasicLands: boolean;
+  /** Printed behind every card that has no back of its own. Null leaves those backs blank. */
+  cardBack: CardFace | null;
   /** Things the person should know, such as cards that were left out on purpose. */
   notes: readonly string[];
   /** Null for a pasted list, which has nowhere to refresh from. */
@@ -65,6 +68,10 @@ export type DeckAction =
   | { type: "regroup"; entryIds: readonly string[] }
   /** Accepts Scryfall's pick for one card, or for every card that still needs a yes. */
   | { type: "confirm-versions"; cardKeys: readonly string[] }
+  | { type: "check-cards"; cardKeys: readonly string[]; on: boolean }
+  /** Null lets the app decide. */
+  | { type: "bleed-style"; cardKeys: readonly string[]; style: BleedStyle | null }
+  | { type: "card-back"; face: CardFace | null }
   | { type: "include-basic-lands"; include: boolean };
 
 /** Applies one change. `capacity` is how many cards fit on a page. */
@@ -102,6 +109,23 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
       }
       return { ...deck, cards };
     }
+    case "check-cards":
+      return tidy(
+        action.cardKeys.reduce((next, key) => setCheckCard(next, key, action.on, capacity), deck),
+        capacity,
+      );
+    case "bleed-style": {
+      const cards = { ...deck.cards };
+      for (const key of action.cardKeys) {
+        const card = { ...cardByKey(deck, key) };
+        if (action.style) card.bleedStyle = action.style;
+        else delete card.bleedStyle;
+        cards[key] = card;
+      }
+      return { ...deck, cards };
+    }
+    case "card-back":
+      return { ...deck, cardBack: action.face };
     case "include-basic-lands":
       return tidy({ ...deck, includeBasicLands: action.include }, capacity);
   }
@@ -182,6 +206,26 @@ function moveCopies(deck: Deck, entryId: string, count: number, toPage: number, 
   // Added before the old copies go, so a card that moves completely keeps its place in the order.
   const added = addCopies(deck, entry.cardKey, toPage, moving);
   return withQuantity(added, entry.id, entry.quantity - moving);
+}
+
+/** One-sided and two-sided cards use different pages, so a card that switches is placed afresh. */
+function setCheckCard(deck: Deck, cardKey: string, on: boolean, capacity: number): Deck {
+  const card = cardByKey(deck, cardKey);
+  if (facesOf(card)?.length !== 2 || (card.asCheckCard ?? false) === on) return deck;
+  const next = { ...deck, cards: { ...deck.cards, [cardKey]: { ...card, asCheckCard: on } } };
+  const copies = countCopies(deck.entries.filter((e) => e.cardKey === cardKey));
+  if (isCustom(card)) {
+    const others = next.entries.filter((e) => e.cardKey !== cardKey);
+    return placeCustom({ ...next, entries: others }, cardKey, copies, capacity);
+  }
+  let placed = false;
+  const entries = next.entries.flatMap((entry): Entry[] => {
+    if (entry.cardKey !== cardKey) return [entry];
+    if (placed) return [];
+    placed = true;
+    return [{ id: entry.id, cardKey, quantity: copies, pinnedPage: null }];
+  });
+  return { ...next, entries };
 }
 
 function regroup(deck: Deck, entryIds: readonly string[], capacity: number): Deck {

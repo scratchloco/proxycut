@@ -1,5 +1,7 @@
 /** What the app knows about cards, whatever they were imported from. */
 
+import type { BleedStyle } from "./bleed";
+
 export interface CardFace {
   name: string;
   /** Screen-sized art, for the preview. */
@@ -49,6 +51,10 @@ export interface DeckCard {
   key: string;
   request: CardRequest;
   version: CardVersion;
+  /** Prints both faces small on one side, so the sheet needs no second feed. */
+  asCheckCard?: boolean;
+  /** How to fill the bleed. Left out, the app decides from the card's border. */
+  bleedStyle?: BleedStyle;
 }
 
 export type Sides = "one-sided" | "two-sided";
@@ -64,7 +70,16 @@ export function facesOf(card: DeckCard): Faces | null {
 }
 
 export function sidesOf(card: DeckCard): Sides {
-  return facesOf(card)?.length === 2 ? "two-sided" : "one-sided";
+  return facesOf(card)?.length === 2 && !card.asCheckCard ? "two-sided" : "one-sided";
+}
+
+/** Gives a card the print choices the person made for the one it replaces. */
+export function keepChoices(from: DeckCard | undefined, to: DeckCard): DeckCard {
+  return {
+    ...to,
+    ...(from?.asCheckCard && facesOf(to)?.length === 2 && { asCheckCard: true }),
+    ...(from?.bleedStyle && { bleedStyle: from.bleedStyle }),
+  };
 }
 
 export function cardName(card: DeckCard): string {

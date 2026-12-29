@@ -1,10 +1,5 @@
+import type { Drawing } from "./drawing";
 import { backSlot, layOutSheet, type Rect, type SheetSettings } from "./sheet";
-
-/** Black shapes and words, in millimetres from the top left of the page. */
-export interface Drawing {
-  rects: Rect[];
-  texts: { x: number; y: number; size: number; value: string }[];
-}
 
 /** Slots on the front that show real cards instead of rulers, to compare the two kinds of bleed. */
 export const ART_SLOTS = { solidBorder: 1, borderless: 2 } as const;

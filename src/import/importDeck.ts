@@ -48,6 +48,7 @@ export async function importDeck(text: string, options: ImportOptions = {}): Pro
     cards,
     entries,
     includeBasicLands: false,
+    cardBack: null,
     notes: requested.notes,
     source: archidektId
       ? { archidektId, copies: Object.fromEntries(entries.map((e) => [e.cardKey, e.quantity])) }

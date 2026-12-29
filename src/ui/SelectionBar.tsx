@@ -1,26 +1,67 @@
+import type { BleedStyle } from "../core/bleed";
+import { facesOf, type DeckCard } from "../core/cards";
 import { countCopies, type Entry } from "../core/deck";
 import { plural } from "../import/request";
 
 interface SelectionBarProps {
   entries: readonly Entry[];
+  /** The cards those entries are copies of. */
+  cards: readonly DeckCard[];
   onRegroup: () => void;
+  onCheckCards: (on: boolean) => void;
+  /** Null lets the app decide. */
+  onBleedStyle: (style: BleedStyle | null) => void;
   onRemove: () => void;
   onClear: () => void;
 }
 
+export const twoFaced = (cards: readonly DeckCard[]): DeckCard[] => cards.filter((c) => facesOf(c)?.length === 2);
+
 /** What can be done with the selected cards. Keyboard shortcuts save a long trip from the list. */
-export function SelectionBar({ entries, onRegroup, onRemove, onClear }: SelectionBarProps) {
-  const cards = new Set(entries.map((e) => e.cardKey)).size;
+export function SelectionBar({
+  entries,
+  cards,
+  onRegroup,
+  onCheckCards,
+  onBleedStyle,
+  onRemove,
+  onClear,
+}: SelectionBarProps) {
   const copies = countCopies(entries);
+  const doubleFaced = twoFaced(cards);
+  const allCheckCards = doubleFaced.every((c) => c.asCheckCard);
+  const styles = new Set(cards.map((c) => c.bleedStyle ?? "auto"));
+  const [style] = styles;
   return (
     <section className="selection-bar" aria-label="Selected cards">
       <p>
-        <strong>{plural(cards, "card")} selected</strong>
-        {copies > cards && `, ${plural(copies, "copy", "copies")}`}
+        <strong>{plural(cards.length, "card")} selected</strong>
+        {copies > cards.length && `, ${plural(copies, "copy", "copies")}`}
       </p>
       <button type="button" aria-keyshortcuts="Control+G Meta+G" title="Ctrl+G or Cmd+G" onClick={onRegroup}>
-        Regroup into {cards === 1 ? "its" : "their"} own sheet
+        Regroup into {cards.length === 1 ? "its" : "their"} own sheet
       </button>
+      {doubleFaced.length > 0 && (
+        <button type="button" onClick={() => onCheckCards(!allCheckCards)}>
+          {allCheckCards ? "Print two-sided" : "Print both faces on one side"}
+        </button>
+      )}
+      <label className="field-inline">
+        Bleed
+        <select
+          value={styles.size === 1 ? style : "mixed"}
+          onChange={({ target: { value } }) => onBleedStyle(value === "extend" || value === "mirror" ? value : null)}
+        >
+          {styles.size > 1 && (
+            <option value="mixed" disabled>
+              Mixed
+            </option>
+          )}
+          <option value="auto">Automatic</option>
+          <option value="extend">Extend border</option>
+          <option value="mirror">Mirror art</option>
+        </select>
+      </label>
       <button type="button" aria-keyshortcuts="Delete" title="Delete" onClick={onRemove}>
         Remove
       </button>
