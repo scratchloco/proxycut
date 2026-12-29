@@ -1,7 +1,7 @@
 import type { Deck } from "../core/deck";
 import { artKey, placeCards, type PrintFile, type SlotArt } from "../core/printPlan";
 import type { SheetSettings } from "../core/sheet";
-import { preparePrintArt, type PrintArt } from "./cardArt";
+import { preparePrintArt, type FindUpscaled, type PrintArt } from "./cardArt";
 import { deckPdf } from "./deckPdf";
 
 /** Pictures prepared at the same time. More would use a lot of memory for little speed. */
@@ -12,12 +12,13 @@ interface MakeDeckPdfOptions {
   file: PrintFile;
   pageCount: number;
   settings: SheetSettings;
+  findUpscaled: FindUpscaled;
   signal: AbortSignal;
   onProgress: (done: number, total: number) => void;
 }
 
 export async function makeDeckPdf(options: MakeDeckPdfOptions): Promise<Uint8Array<ArrayBuffer>> {
-  const { deck, file, settings, signal, onProgress } = options;
+  const { deck, file, settings, findUpscaled, signal, onProgress } = options;
   const wanted = new Map<string, SlotArt>();
   for (const page of file.pages) {
     for (const side of file.sides === "two-sided" ? (["front", "back"] as const) : (["front"] as const)) {
@@ -34,7 +35,7 @@ export async function makeDeckPdf(options: MakeDeckPdfOptions): Promise<Uint8Arr
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [key, slot] = next;
       signal.throwIfAborted();
-      art.set(key, await preparePrintArt(slot, settings, signal));
+      art.set(key, await preparePrintArt(slot, { sheet: settings, findUpscaled, signal }));
       onProgress(art.size, wanted.size);
     }
   };

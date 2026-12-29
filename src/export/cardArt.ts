@@ -17,14 +17,27 @@ const SOLID_TRIM_MM = 0.15;
 const BORDERLESS_TRIM_MM = 0.3;
 const JPEG_QUALITY = 0.95;
 
+/** Finds the upscaled picture of a face, if there is one. */
+export type FindUpscaled = (face: CardFace) => Promise<Blob | null>;
+
+interface PrintArtOptions {
+  sheet: SheetSettings;
+  findUpscaled?: FindUpscaled;
+  signal?: AbortSignal;
+}
+
 /** Loads the picture for a slot and gives it the bleed the sheet needs. */
-export async function preparePrintArt(art: SlotArt, sheet: SheetSettings, signal?: AbortSignal): Promise<PrintArt> {
+export async function preparePrintArt(art: SlotArt, { sheet, findUpscaled, signal }: PrintArtOptions): Promise<PrintArt> {
+  const loadPicture = async (face: CardFace): Promise<ImageBitmap> => {
+    const upscaled = art.original ? null : await findUpscaled?.(face);
+    return upscaled ? createImageBitmap(upscaled) : loadOriginal(face, signal);
+  };
   const needed = Math.max(sheet.gap / 2, sheet.outerBleed);
   if (art.kind === "check") {
-    const pictures = await Promise.all(art.faces.map((face) => loadPicture(face, signal)));
+    const pictures = await Promise.all(art.faces.map((face) => loadPicture(face)));
     return checkCard(art.faces, pictures, needed, sheet.card);
   }
-  const picture = await loadPicture(art.face, signal);
+  const picture = await loadPicture(art.face);
   const own = art.face.bleed ?? 0;
   if (own >= needed && own > 0) {
     // The picture's own bleed is enough, so it only needs cropping.
@@ -58,7 +71,7 @@ export async function preparePrintArt(art: SlotArt, sheet: SheetSettings, signal
   return { jpeg: await toJpeg(canvas), bleed };
 }
 
-async function loadPicture(face: CardFace, signal?: AbortSignal): Promise<ImageBitmap> {
+async function loadOriginal(face: CardFace, signal?: AbortSignal): Promise<ImageBitmap> {
   const load = async (): Promise<ImageBitmap> => {
     const response = await fetch(face.printUrl, { signal: signal ?? null });
     if (!response.ok) throw new Error(`The picture answered ${response.status}`);

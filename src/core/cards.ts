@@ -57,6 +57,8 @@ export interface DeckCard {
   asCheckCard?: boolean;
   /** How to fill the bleed. Left out, the app decides from the card's border. */
   bleedStyle?: BleedStyle;
+  /** Prints the standard art, even if there is an upscaled picture. */
+  keepOriginal?: boolean;
 }
 
 export type Sides = "one-sided" | "two-sided";
@@ -78,11 +80,15 @@ export function sidesOf(card: DeckCard): Sides {
   return facesOf(card)?.length === 2 && !card.asCheckCard ? "two-sided" : "one-sided";
 }
 
+const artOf = (card: DeckCard | undefined): string => (card && facesOf(card)?.map((f) => f.printUrl).join(" ")) ?? "";
+
 /** Gives a card the print choices the person made for the one it replaces. */
 export function keepChoices(from: DeckCard | undefined, to: DeckCard): DeckCard {
   return {
     ...to,
     ...(from?.asCheckCard && facesOf(to)?.length === 2 && { asCheckCard: true }),
+    // This choice was about one picture, so new art starts afresh.
+    ...(from?.keepOriginal && artOf(from) === artOf(to) && { keepOriginal: true }),
     ...(from?.bleedStyle && { bleedStyle: from.bleedStyle }),
   };
 }
