@@ -45,6 +45,10 @@ async function loadDeck() {
 
 const names = (nodes: HTMLElement[]): (string | null)[] => nodes.map((n) => n.getAttribute("aria-label") ?? n.textContent);
 
+/** A card's name in the list, which selects it. */
+const inList = (name: string): HTMLElement =>
+  within(screen.getByRole("region", { name: "Cards by page" })).getByRole("button", { name });
+
 /** The cards on each page, read once from the list and once from the previews. */
 function bothViews() {
   const list = within(screen.getByRole("region", { name: "Cards by page" }))
@@ -155,6 +159,7 @@ it("adds copies, and basic lands only when asked", async () => {
 it("selects cards in either view, then regroups, undoes and removes them", async () => {
   const user = await loadDeck();
   const before = bothViews();
+  await user.click(screen.getByRole("button", { name: "Select several cards" }));
   await user.click(screen.getByRole("checkbox", { name: "Card 2" }));
   await user.click(within(screen.getByRole("group", { name: "Cards on page 1" })).getByRole("button", { name: "Card 4" }));
   expect(screen.getByText("2 selected", { selector: "strong" })).toBeTruthy();
@@ -203,7 +208,7 @@ it("adds a custom card to the list and the pages, marked with an icon", async ()
   const { list, previews } = bothViews();
   expect(list[1]).toContain("My Dragon");
   expect(previews).toEqual(list);
-  const row = screen.getByRole("checkbox", { name: "My Dragon" }).closest("li");
+  const row = inList("My Dragon").closest("li");
   expect(row && within(row).getByRole("img", { name: "Custom card" })).toBeTruthy();
   expect(document.activeElement).toBe(row);
 });
@@ -344,13 +349,14 @@ it("prints a double-faced card on one side, and changes the bleed of a selection
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
   expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
-  await user.click(screen.getByRole("checkbox", { name: "Day // Night" }));
+  await user.click(inList("Day // Night"));
   await user.click(screen.getByRole("button", { name: "More" }));
   await user.click(screen.getByRole("button", { name: "Print both faces on one side" }));
   expect(screen.queryByRole("button", { name: /^Two-sided sheets/ })).toBeNull();
   expect(screen.getByText("Check card")).toBeTruthy();
   await user.selectOptions(screen.getByRole("combobox", { name: "Bleed" }), "Mirror art");
   expect(screen.getByText("Art mirrored")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Select several cards" }));
   await user.click(screen.getByRole("checkbox", { name: "Card 1" }));
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Bleed" }).value).toBe("mixed");
   await user.click(screen.getByRole("button", { name: "Undo" }));
@@ -563,9 +569,10 @@ it("filters the list, and closes, selects, moves and clears whole pages", async 
   await user.clear(screen.getByLabelText("Filter cards"));
 
   await user.click(screen.getByRole("button", { name: "Page 1", expanded: true }));
-  expect(screen.queryByRole("checkbox", { name: "Card 1" })).toBeNull();
+  expect(screen.queryByText("Card 1", { selector: ".card-name" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Page 1", expanded: false }));
 
+  await user.click(screen.getByRole("button", { name: "Select several cards" }));
   await user.click(screen.getByRole("button", { name: "More for page 2" }));
   await user.keyboard("{Escape}");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "More for page 2" }));
@@ -586,7 +593,7 @@ it("filters the list, and closes, selects, moves and clears whole pages", async 
 it("switches decks and opens a new link from the deck title", async () => {
   const user = await loadDeck();
   await screen.findByText("Saved");
-  await user.click(screen.getByRole("checkbox", { name: "Card 1" }));
+  await user.click(inList("Card 1"));
   const title = () => screen.getByRole("button", { name: /, switch decks$/ });
   await user.click(title());
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open new deck" }));
@@ -594,7 +601,7 @@ it("switches decks and opens a new link from the deck title", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement).toBe(title());
   // Neither key reached the selected card.
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Card 1" }).checked).toBe(true);
+  expect(inList("Card 1").getAttribute("aria-pressed")).toBe("true");
 
   await user.click(title());
   await user.click(screen.getByRole("button", { name: "Open new deck" }));
@@ -623,4 +630,30 @@ it("switches decks and opens a new link from the deck title", async () => {
   await screen.findByRole("button", { name: "Pasted decklist, switch decks" });
   expect(screen.getByText(/^11 cards/).textContent).toBe("11 cards · 3 pages");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("selects one card at a time until several are asked for", async () => {
+  const user = await loadDeck();
+  const pressed = (name: string) => inList(name).getAttribute("aria-pressed");
+  const preview = (name: string) => within(screen.getByRole("group", { name: "Cards on page 1" })).getByRole("button", { name });
+  expect(screen.queryByRole("checkbox", { name: "Card 1" })).toBeNull();
+  await user.click(inList("Card 1"));
+  await user.click(preview("Card 2"));
+  expect([pressed("Card 1"), pressed("Card 2")]).toEqual(["false", "true"]);
+  expect(screen.getByText("1 selected")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "More for page 1" }));
+  expect(screen.queryByRole("menuitem", { name: "Select page" })).toBeNull();
+  await user.keyboard("{Escape}");
+  await user.click(preview("Card 2"));
+  expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull();
+
+  await user.click(inList("Card 3"));
+  await user.click(screen.getByRole("button", { name: "Select several cards" }));
+  await user.click(preview("Card 1"));
+  await user.click(screen.getByRole("checkbox", { name: "Card 2" }));
+  expect(screen.getByText("3 selected", { selector: "strong" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Card 1" })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Select several cards" }));
 });
