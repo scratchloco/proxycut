@@ -217,20 +217,17 @@ it("prints the original of a card that keeps it, and drops that choice with the 
   expect(changeDeck(kept, { type: "keep-original", cardKey: "a", on: false }, 8).cards["a"]?.keepOriginal).toBeUndefined();
 });
 
-it("shows a blurry eye for art that is not upscaled, and a clear one for art that is", () => {
+it("marks art with a wand and a check or an x, and keeps the wand off a failure", () => {
   const { container } = render(
     <>
-      <UpscaleMark status="none" />
-      <UpscaleMark status="none" />
       <UpscaleMark status="upscaled" />
+      <UpscaleMark status="none" />
       <UpscaleMark status="failed" />
     </>,
   );
   const marks = [...container.querySelectorAll(".upscale-mark")];
-  expect(marks.map((mark) => mark.querySelector(".pupil") !== null)).toEqual([true, true, true, false]);
-  expect(marks.map((mark) => mark.querySelector("feGaussianBlur") !== null)).toEqual([true, true, false, false]);
-  // Each blur needs its own id, because hiding one mark must not change another.
-  expect(new Set(marks.slice(0, 2).map((mark) => mark.querySelector("filter")?.id)).size).toBe(2);
+  expect(marks.map((mark) => mark.querySelector(".wand") !== null)).toEqual([true, true, false]);
+  expect(new Set(marks.map((mark) => mark.lastElementChild?.getAttribute("d"))).size).toBe(3);
 });
 
 describe("engine checks", () => {

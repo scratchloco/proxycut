@@ -26,6 +26,7 @@
   --saved: light-dark(#c46a00, #ff9f0a);
   --logo-moxy: light-dark(#b45c00, #d98200);
   --danger: light-dark(#c4261d, #ff453a);
+  --good: light-dark(#15803d, #30d158);
   --warning-soft: light-dark(#fff0d9, #291902);
   --focus: light-dark(#a35c00, #ff9f0a);
   /* What lies over a whole window, and the progress on top of card art. Both are the same in either mode. */
@@ -2146,7 +2147,7 @@ button.upscale-status {
   width: 20px;
 }
 
-.upscale-mark > circle {
+.upscale-mark circle {
   fill: var(--paper-text);
   stroke: var(--paper);
   stroke-width: 1.5;
@@ -2160,36 +2161,51 @@ button.upscale-status {
   stroke-linejoin: round;
 }
 
-/* The eyes have no disk behind them. Their white keeps them readable on any art. */
-.upscale-mark:is([data-status="upscaled"], [data-status="sharp"]) {
-  --eye: var(--paper-good);
+.upscale-mark .wand {
+  stroke: currentColor;
+  stroke-width: 2;
 }
 
-.upscale-mark[data-status="none"] {
-  --eye: var(--paper-danger);
-  /* The blur spreads past the edge. */
+.upscale-mark .verdict {
+  stroke: var(--good);
+  stroke-width: 3;
+}
+
+.upscale-mark[data-status="none"] .verdict {
+  stroke: var(--danger);
+}
+
+/* Only card art needs the white edge. */
+.upscale-mark .halo {
+  display: none;
+}
+
+.sheet .upscale-mark {
   overflow: visible;
 }
 
-.upscale-mark:has(.pupil) path {
-  fill: var(--paper);
-  stroke: var(--eye);
+.sheet .upscale-mark .halo {
+  display: inline;
+  stroke-width: 6;
 }
 
-/* A strong blur fades the lines, so they start out thicker. */
-.upscale-mark[data-status="none"] path {
-  stroke-width: 3.4;
+.sheet .upscale-mark .wand {
+  stroke: var(--ink);
 }
 
-.upscale-mark .pupil {
-  fill: var(--eye);
+.sheet .upscale-mark .verdict {
+  stroke: var(--paper-good);
 }
 
-.upscale-mark[data-status="working"] > circle {
+.sheet .upscale-mark[data-status="none"] .verdict {
+  stroke: var(--paper-danger);
+}
+
+.upscale-mark[data-status="working"] circle {
   fill: var(--paper-select);
 }
 
-.upscale-mark[data-status="failed"] > circle {
+.upscale-mark[data-status="failed"] circle {
   fill: var(--paper-danger);
 }
 
