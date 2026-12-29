@@ -1353,6 +1353,16 @@ select {
   text-align: left;
 }
 
+.page-heading h3 button,
+.page > h2,
+.page > h3 {
+  overflow-wrap: anywhere;
+}
+
+.page-heading h3 svg {
+  flex: none;
+}
+
 .page-heading [aria-expanded="false"] > svg {
   transform: rotate(-90deg);
 }

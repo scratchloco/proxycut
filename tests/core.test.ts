@@ -158,6 +158,35 @@ describe("deck changes", () => {
     expect(show(more)).toEqual(["8a", "8b", "2b", "4a", "1e", "1d"]);
   });
 
+  it("calls grouped pages after their group, unless the person named them", () => {
+    const deck = testDeck([{ key: "a", quantity: 9 }, { key: "b", quantity: 10 }, { key: "d", quantity: 1, twoSided: true }]);
+    const labels = (d: Deck) => paginate(d, 8).map((p) => p.label);
+    const step = (d: Deck, action: DeckAction) => changeDeck(d, action, 8);
+    const group = (d: Deck, keys: string[], name: string) =>
+      step(d, { type: "regroup", entryIds: d.entries.filter((e) => keys.includes(e.cardKey)).map((e) => e.id), group: name });
+    const name = (d: Deck, page: number, to: string) => step(d, { type: "name-page", sides: "one-sided", page, name: to });
+
+    const grouped = group(deck, ["b", "d"], "Lands");
+    expect(labels(grouped)).toEqual([null, null, "Lands", "Lands", "Lands"]);
+    const named = name(name(grouped, 0, " First "), 2, "Best lands");
+    expect(labels(named)).toEqual(["First", null, "Best lands", "Lands", "Lands"]);
+    // The same name again is not a change to undo.
+    expect(name(named, 2, "Best lands")).toBe(named);
+
+    // Names follow their pages when one before them goes, and when the cards are grouped again.
+    expect(labels(step(named, { type: "set-quantity", entryId: "a/e0", quantity: 8 }))).toEqual(["First", "Best lands", "Lands", "Lands"]);
+    expect(labels(group(named, ["b", "d"], "Lands"))).toEqual(["First", null, "Best lands", "Lands", "Lands"]);
+    expect(labels(name(named, 2, ""))).toEqual(["First", null, "Lands", "Lands", "Lands"]);
+    expect(name(name(deck, 0, "x"), 0, "")).toEqual(deck);
+
+    // A page left with only a card from elsewhere loses the group's name.
+    const mixed = step(step(grouped, { type: "set-quantity", entryId: "b/1", quantity: 7 }), { type: "move-copies", entryId: "a/e0", count: 1, toPage: 2 });
+    expect(show(mixed)[1]).toContain("1a");
+    expect(labels(group(mixed, ["b", "d"], "Lands"))[1]).toBeNull();
+
+    expect(labels(step(named, { type: "pack" }))).toEqual([null, null, null, null]);
+  });
+
   it("packs everything onto the fewest pages again", () => {
     const deck = testDeck([
       { key: "a", quantity: 6 },

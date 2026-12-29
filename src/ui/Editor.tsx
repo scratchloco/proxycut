@@ -59,6 +59,7 @@ import { PickCopiesDialog } from "./PickCopiesDialog";
 import { PageStrip } from "./PageStrip";
 import { PanelDialog, SettingsSection } from "./PanelDialog";
 import { RefreshDialog } from "./RefreshDialog";
+import { RenamePageDialog } from "./RenamePageDialog";
 import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
 import { SearchDialog } from "./SearchDialog";
@@ -187,6 +188,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [picking, setPicking] = useState<{ cardKey: string; sharpOnly: boolean } | null>(null);
   /** Picking copies for a new print list, and the entries picked from the start. */
   const [picks, setPicks] = useState<{ kind: "correction" | "list"; entryIds: ReadonlySet<string>; fromPrint?: true } | null>(null);
+  const [renaming, setRenaming] = useState<Page | null>(null);
   const [grouping, setGrouping] = useState(false);
   const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
@@ -315,7 +317,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   /** Puts cards on their own pages. Without a name for them, the announcement counts them. */
   const regroup = (entries: readonly Entry[], name?: string): void => {
     if (!deck) return;
-    const action: DeckAction = { type: "regroup", entryIds: entries.map((e) => e.id) };
+    const action: DeckAction = { type: "regroup", entryIds: entries.map((e) => e.id), ...(name && { group: name }) };
     const keys = new Set(entries.map((e) => e.cardKey));
     const landed = paginate(changeDeck(deck, action, capacity), capacity).filter((p) =>
       p.rows.some((r) => r.entry.ownSheet && keys.has(r.card.key)),
@@ -1000,6 +1002,7 @@ export function Editor({ library, account, start }: { library: Library; account:
               setSelectedIds(next);
               setMessage(`${plural(next.size, "card")} selected`);
             }}
+            onRenamePage={setRenaming}
             onClearPage={(page) => {
               focusNext.current = "list";
               const rows = page.rows.map((r) => ({ entryId: r.entry.id, count: r.quantity }));
@@ -1171,6 +1174,19 @@ export function Editor({ library, account, start }: { library: Library; account:
             // A correction set is ready to print. A list may still need more copies.
             if (picks.kind === "correction") setDialog("print");
           }}
+        />
+      )}
+      {renaming && (
+        <RenamePageDialog
+          page={renaming}
+          onRename={(name) => {
+            const label = name || renaming.group;
+            change(
+              { type: "name-page", sides: renaming.sides, page: renaming.index, name },
+              `Page ${renaming.number} ${label ? `is now called ${label}` : "has no name now"}`,
+            );
+          }}
+          onClose={() => setRenaming(null)}
         />
       )}
       {grouping && (
