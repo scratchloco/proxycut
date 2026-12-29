@@ -1136,6 +1136,13 @@ export function Editor({ library, account, start }: { library: Library; account:
             setGrouping(false);
             regroup(group.entries, group.name);
           }}
+          onPack={() => {
+            setGrouping(false);
+            focusNext.current = "list";
+            const action: DeckAction = { type: "pack" };
+            change(action, `All cards packed onto ${plural(paginate(changeDeck(deck, action, capacity), capacity).length, "page")}`);
+            setSelectedIds(new Set());
+          }}
         />
       )}
       {choosingTokens && (

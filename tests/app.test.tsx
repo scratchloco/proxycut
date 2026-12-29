@@ -916,6 +916,23 @@ it("puts all cards of one kind on their own page, and undoes it", async () => {
   expect(bothViews()).toEqual(before);
 });
 
+it("groups nothing by itself, and resets to the fewest pages", async () => {
+  const user = await loadDeck();
+  expect(screen.queryByText(/own sheet/)).toBeNull();
+  const before = bothViews();
+  const open = () => user.click(screen.getByRole("button", { name: "Group cards" }));
+  await open();
+  expect(screen.getByText("Your cards already fill the fewest pages.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /^Artifacts/ }));
+  expect(screen.getAllByText(/own sheet/).length).toBeGreaterThan(0);
+  await open();
+  await user.click(screen.getByRole("button", { name: /^Reset to fewest pages/ }));
+  expect(screen.queryByText(/own sheet/)).toBeNull();
+  expect(bothViews()).toEqual(before);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getAllByText(/own sheet/).length).toBeGreaterThan(0);
+});
+
 it("looks up card types for a deck saved without them, and can try again", async () => {
   const library = createLibrary(tables);
   const { id } = await library.save(testDeck([{ key: "tst-1", quantity: 1 }, { key: "tst-2", quantity: 1 }]));

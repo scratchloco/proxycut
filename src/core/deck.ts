@@ -123,6 +123,8 @@ export type DeckAction =
   | { type: "remove-entries"; entryIds: readonly string[] }
   /** Puts cards on new pages that nothing else flows into. */
   | { type: "regroup"; entryIds: readonly string[] }
+  /** Lets go of every group, blank slot and card placed by hand, so the deck fills the fewest pages. */
+  | { type: "pack" }
   /** Accepts Scryfall's pick for one card, or for every card that still needs a yes. */
   | { type: "confirm-versions"; cardKeys: readonly string[] }
   /** Uses another version for every copy of a card. */
@@ -204,6 +206,8 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
       return tidy({ ...deck, entries: deck.entries.filter((e) => !action.entryIds.includes(e.id)) }, capacity);
     case "regroup":
       return tidy(regroup(deck, action.entryIds, capacity), capacity);
+    case "pack":
+      return tidy(pack(deck, capacity), capacity);
     case "confirm-versions": {
       const cards = { ...deck.cards };
       for (const key of action.cardKeys) {
@@ -405,6 +409,27 @@ function regroup(deck: Deck, entryIds: readonly string[], capacity: number): Dec
     return own;
   });
   return { ...deck, entries };
+}
+
+function pack(deck: Deck, capacity: number): Deck {
+  const keys = [...new Set(deck.entries.map((e) => e.cardKey))];
+  const added = keys.filter((key) => staysPut(cardByKey(deck, key)));
+  const flowing = keys
+    .filter((key) => !added.includes(key))
+    .reduce(placeAfresh, { ...deck, entries: deck.entries.filter((e) => !added.includes(e.cardKey)) });
+  // Custom cards are always pinned to a page, so they go on the last ones with space.
+  return added
+    .filter((key) => !isBlank(cardByKey(deck, key)))
+    .reduce((next, key) => placeCustom(next, key, countCopies(deck.entries.filter((e) => e.cardKey === key)), capacity), flowing);
+}
+
+/** Whether packing the deck would undo something, or save a page. */
+export function canPack(deck: Deck, capacity: number): boolean {
+  const arranged = printedEntries(deck).some((e) => {
+    const card = cardFor(deck, e);
+    return e.ownSheet || isBlank(card) || (e.pinnedPage !== null && !staysPut(card));
+  });
+  return arranged || paginate(changeDeck(deck, { type: "pack" }, capacity), capacity).length < paginate(deck, capacity).length;
 }
 
 /** Adds copies after everything else, so nothing already in the deck moves to make room. */

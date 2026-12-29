@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cardGroups, withoutTraits, type CardGroup } from "../core/cardGroups";
 import { isBlank, printingOf, type CardTraits } from "../core/cards";
-import { cardFor, printedEntries, type Deck } from "../core/deck";
+import { canPack, cardFor, changeDeck, printedEntries, type Deck } from "../core/deck";
+import { paginate } from "../core/pagination";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { findTraits } from "../import/scryfall";
@@ -12,11 +13,13 @@ interface GroupDialogProps {
   /** Traits of cards that were saved without them. */
   onFound: (traits: ReadonlyMap<string, CardTraits>) => void;
   onGroup: (group: CardGroup) => void;
+  /** Goes back to the fewest pages. */
+  onPack: () => void;
   onClose: () => void;
 }
 
 /** Puts every card of one kind on pages of their own, with one tap. */
-export function GroupDialog({ deck, capacity, onFound, onGroup, onClose }: GroupDialogProps) {
+export function GroupDialog({ deck, capacity, onFound, onGroup, onPack, onClose }: GroupDialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   /** What to look up. Null once that is done, because Scryfall may not have every card. */
@@ -51,6 +54,8 @@ export function GroupDialog({ deck, capacity, onFound, onGroup, onClose }: Group
     return () => controller.abort();
   }, [missing, error]);
 
+  const pagesNow = paginate(deck, capacity).length;
+  const pagesPacked = paginate(changeDeck(deck, { type: "pack" }, capacity), capacity).length;
   const { types, art } = cardGroups(deck, capacity);
   const hasOthers = printedEntries(deck).some((e) => {
     const card = cardFor(deck, e);
@@ -98,6 +103,26 @@ export function GroupDialog({ deck, capacity, onFound, onGroup, onClose }: Group
           {hasOthers && <p className="hint">Custom cards, and cards that still need a version, are not in these groups.</p>}
         </>
       )}
+      <section aria-labelledby={`${id}-reset`}>
+        <h3 id={`${id}-reset`}>Use the least paper</h3>
+        {canPack(deck, capacity) ? (
+          <ul>
+            <li>
+              <button type="button" aria-describedby={`${id}-reset-note`} onClick={onPack}>
+                Reset to fewest pages{" "}
+                <span className="hint">
+                  {pagesPacked < pagesNow ? `${pagesNow} pages to ${pagesPacked}` : plural(pagesPacked, "page")}
+                </span>
+              </button>
+              <p id={`${id}-reset-note`} className="hint">
+                Clears every group, blank slot and card placed by hand.
+              </p>
+            </li>
+          </ul>
+        ) : (
+          <p className="hint">Your cards already fill the fewest pages.</p>
+        )}
+      </section>
       <button type="button" onClick={() => dialog.current?.close()}>
         Cancel
       </button>

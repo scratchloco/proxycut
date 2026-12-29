@@ -2153,6 +2153,10 @@ button.upscale-status {
   margin: 4px 0;
 }
 
+.group-dialog section:last-of-type {
+  margin-bottom: 12px;
+}
+
 .group-dialog li button {
   display: flex;
   align-items: center;
