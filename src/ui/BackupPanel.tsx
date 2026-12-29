@@ -50,8 +50,9 @@ export function BackupPanel({ library, papers, onPapers, onRestored }: BackupPan
   return (
     <>
       <p className="hint">
-        Decks are saved in this browser only. Clearing its data deletes them, and so can Safari after 7 days of use
-        without a visit here. A backup file holds your decks, images and paper presets.
+        {library.online
+          ? "Decks and paper presets are saved to your account. Images you add are only in this browser. A backup file holds your decks and presets, and the images that are here."
+          : "Decks are saved in this browser only. Clearing its data deletes them, and so can Safari after 7 days of use without a visit here. A backup file holds your decks, images and paper presets."}
       </p>
       <div>
         <button type="button" onClick={() => void attempt(backUp)}>

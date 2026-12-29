@@ -1,3 +1,5 @@
+import { failure, json } from "./answers.ts";
+
 /**
  * The deck helper. Archidekt does not let other websites read its decks or its custom card pictures
  * from a browser, so the page asks this helper instead. It only fetches those two things, by number or
@@ -8,19 +10,6 @@ const PICTURE_PATH = /^\/api\/archidekt\/pictures\/([0-9a-f]{2}\/[0-9a-f-]{36}\.
 const MAX_BYTES = 5_000_000;
 const MAX_PICTURE_BYTES = 10_000_000;
 const TIMEOUT_MS = 15_000;
-
-function json(body: unknown, status: number): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-    },
-  });
-}
-
-const failure = (status: number, message: string): Response => json({ error: message }, status);
 
 export async function handleRequest(
   request: Request,

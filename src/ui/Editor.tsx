@@ -17,7 +17,7 @@ import {
 import { SITES, type DeckLink } from "../core/sites";
 import { applyChanges, findChanges, hasNewArt, onlyMoves, type DeckChange } from "../core/refresh";
 import { amend, record, redo, startHistory, undo, type History } from "../core/history";
-import { activePaper, withSheet, type Papers } from "../core/papers";
+import { activePaper, mergePapers, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
 import { makePrintList, withPrinted, type Printed } from "../core/printed";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
@@ -26,8 +26,10 @@ import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
+import { LOG_IN, LOGGED_OUT, type Account } from "../storage/account";
 import type { Library } from "../storage/library";
 import { canUpscale } from "../upscale/engine";
+import { AccountPanel } from "./AccountPanel";
 import { AddCustomDialog } from "./AddCustomDialog";
 import { BackupPanel } from "./BackupPanel";
 import { BlurryNotice } from "./BlurryNotice";
@@ -85,6 +87,8 @@ type JobAction =
   | { type: "deck"; action: DeckAction }
   | { type: "refresh"; latest: Deck; chosen: readonly DeckChange[] }
   | { type: "papers"; papers: Papers }
+  /** Presets that were changed on another device. Undo keeps them. */
+  | { type: "papers-elsewhere"; papers: Papers }
   /** Null forgets that anything was printed. */
   | { type: "printed"; deckId: string; printed: Printed | null }
   | { type: "undo" }
@@ -110,6 +114,8 @@ function changeJob(history: History<PrintJob>, action: JobAction): History<Print
     }
     case "papers":
       return record(history, { ...job, papers: action.papers });
+    case "papers-elsewhere":
+      return amend(history, (step) => ({ ...step, papers: action.papers }));
     case "printed":
       return amend(history, (step) => {
         if (step.deck?.id !== action.deckId) return step;
@@ -138,7 +144,7 @@ type RefreshState =
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.matches("input:not([type=checkbox], [type=range]), textarea");
 
-export function Editor({ library, start }: { library: Library; start: Startup }) {
+export function Editor({ library, account, start }: { library: Library; account: Account; start: Startup }) {
   const [history, dispatch] = useReducer(changeJob, start.job, startHistory<PrintJob>);
   const { deck, papers } = history.present;
   const paper = activePaper(papers);
@@ -187,6 +193,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   useEffect(() => {
     deckNow.current = deck;
   }, [deck]);
+  /** The same for the presets. */
+  const jobNow = useRef(history.present);
+  useEffect(() => {
+    jobNow.current = history.present;
+  }, [history.present]);
   /** Where keyboard focus goes after a change removes the control that had it. */
   const focusNext = useRef<Spot | "list" | null>(null);
   /** The card last changed, in case the change moved its row to another page and dropped focus. */
@@ -503,11 +514,41 @@ export function Editor({ library, start }: { library: Library; start: Startup })
 
   const openSaved = async (id: string): Promise<void> => {
     // This deck never closed, so its undo steps are still here.
-    if (atHome && id === saving.savedId) return goBack();
+    if (atHome && deck && id === saving.savedId && (await library.isCurrent(deck))) return goBack();
     const { deck: opened, lostPictures } = await library.open(id);
     load(opened);
-    saving.setNotice(lostPicturesNotice(lostPictures));
+    saving.setNotice(lostPicturesNotice(lostPictures, library.online));
   };
+
+  /** Shows what another device changed while this tab was out of sight. */
+  const catchUp = useEffectEvent(async (): Promise<void> => {
+    if (saving.problem) return;
+    try {
+      const latestPapers = await library.papers();
+      const isNew = JSON.stringify(latestPapers) !== JSON.stringify(jobNow.current.papers);
+      if (isNew && saving.hasSavedPapers(jobNow.current.papers)) dispatch({ type: "papers-elsewhere", papers: latestPapers });
+      const here = jobNow.current.deck;
+      if (!isEditing || !here || !saving.savedId || (await library.isCurrent(here))) return;
+      const { deck: opened, lostPictures } = await library.open(saving.savedId);
+      // Anything the person does in the meantime comes first.
+      if (jobNow.current.deck !== here || document.querySelector("dialog[open]")) return;
+      load(opened);
+      saving.setNotice(lostPicturesNotice(lostPictures, true));
+      setMessage(`${opened.name} updated with changes from another device`);
+    } catch (problem) {
+      // Saving reports the same problem as soon as there is something to save.
+      console.error(problem);
+    }
+  });
+
+  useEffect(() => {
+    if (!library.online) return;
+    const onVisible = (): void => {
+      if (document.visibilityState === "visible") void catchUp();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [library]);
 
   const savedDecks = (
     <SavedDecks
@@ -522,6 +563,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const saveProblem = (
     <div role="alert" className="save-problem">
       {[saving.problem, saving.notice].map((text) => text && <p key={text} className="error">{text}</p>)}
+      {saving.problem === LOGGED_OUT && (
+        <a href={LOG_IN} target="_blank" rel="noreferrer">
+          Log in (opens in a new tab)
+        </a>
+      )}
     </div>
   );
 
@@ -541,6 +587,18 @@ export function Editor({ library, start }: { library: Library; start: Startup })
     setBackToPrint(true);
     setDialog(next);
   };
+
+  const accountPanel = (
+    <AccountPanel
+      account={account}
+      changes={restores}
+      onCopied={(copied) => {
+        const merged = mergePapers(papers, copied);
+        if (merged !== papers) dispatch({ type: "papers", papers: merged });
+        setRestores((n) => n + 1);
+      }}
+    />
+  );
 
   const settings = (
     <PanelDialog
@@ -590,6 +648,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           ))}
         </select>
       </SettingsSection>
+      {account.status !== "off" && <SettingsSection title="Account">{accountPanel}</SettingsSection>}
       <SettingsSection title="Backup">
         <BackupPanel
           library={library}
@@ -681,6 +740,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           onOpen={openSaved}
           onAll={() => setDialog("decks")}
         />
+        {accountPanel}
         {dialogs}
       </main>
     );

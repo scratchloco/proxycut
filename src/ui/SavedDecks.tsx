@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { SavedDataError } from "../core/savedDeck";
 import { plural } from "../import/request";
-import type { DeckSummary, Library } from "../storage/library";
+import type { Library } from "../storage/library";
+import type { DeckSummary } from "../storage/tables";
 import { IconButton } from "./IconButton";
 import { saveProblem } from "./useAutosave";
 

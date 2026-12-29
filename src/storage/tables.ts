@@ -1,5 +1,24 @@
+/** A deck in the list of recent decks. */
+export interface DeckSummary {
+  id: string;
+  name: string;
+  /** Copies to print. Null if the deck cannot be read. */
+  copies: number | null;
+  updatedAt: string;
+  isList: boolean;
+}
+
+/** Another device changed a deck between reading it and saving it. */
+export class ChangedElsewhereError extends Error {
+  override name = "ChangedElsewhereError";
+}
+
 /** Where saved things live. Kept this small so that an online store could take its place. */
 export interface Tables {
+  /** Decks are in an account, which can be out of reach and can change on another device. */
+  online: boolean;
+  /** Lists the decks without reading each one, where that is possible. */
+  list?(): Promise<DeckSummary[]>;
   get(table: TableName, key: string): Promise<unknown>;
   all(table: TableName): Promise<unknown[]>;
   keys(table: TableName): Promise<string[]>;
@@ -38,6 +57,7 @@ export function browserTables(): Tables {
   }
 
   return {
+    online: false,
     get: (table, key) => run<unknown>(table, "readonly", (store) => store.get(key)),
     all: (table) => run<unknown[]>(table, "readonly", (store) => store.getAll()),
     keys: async (table) => (await run(table, "readonly", (store) => store.getAllKeys())).map(String),

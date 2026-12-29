@@ -16,18 +16,8 @@ import {
 import { STARTING_PAPERS, withSheet, type Papers } from "../core/papers";
 import { LETTER_SHEET } from "../core/sheet";
 import { hashOf, keepPicture, pageAddress, pictureBlob, savedAddress } from "./pictures";
-import type { Tables } from "./tables";
+import { ChangedElsewhereError, type DeckSummary, type Tables } from "./tables";
 import { createUpscaledStore, pictureOfKey } from "./upscaled";
-
-/** A deck in the list of recent decks. */
-export interface DeckSummary {
-  id: string;
-  name: string;
-  /** Copies to print. Null if the deck cannot be read. */
-  copies: number | null;
-  updatedAt: string;
-  isList: boolean;
-}
 
 export interface OpenedDeck {
   deck: Deck;
@@ -55,6 +45,8 @@ const SHEET = "sheet";
 export function createLibrary(tables: Tables, now: () => Date = () => new Date()) {
   /** The saved deck that each deck on screen writes to, and the last state both agreed on. */
   const known = new Map<string, { id: string; revision: number; deck: Deck }>();
+  /** Saves that failed. An online one may still have arrived, and must not look like another device's change. */
+  const failed = new Map<string, { id: string; revision: number; updatedAt: string; separateCopy: boolean }>();
 
   async function savePictures(saved: SavedDeck["deck"]): Promise<void> {
     const wanted = picturesIn(saved);
@@ -68,42 +60,70 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
     }
   }
 
+  async function write(deck: Deck): Promise<{ id: string; separateCopy: boolean }> {
+    const last = known.get(deck.id);
+    const tried = failed.get(deck.id);
+    const content = withoutId(mapOwnPictures(deck, savedAddress));
+    let id = tried?.id ?? last?.id ?? deck.id;
+    const stored = await tables.get("decks", id);
+    const current = stored ?? null;
+    const isAsLeft =
+      current === null ||
+      (id === last?.id && revisionOf(current) === last.revision) ||
+      (tried !== undefined && revisionOf(current) === tried.revision && updatedAtOf(current) === tried.updatedAt);
+    if (!isAsLeft) id = crypto.randomUUID();
+    const separateCopy = !isAsLeft || (tried?.separateCopy ?? false);
+    const time = now().toISOString();
+    const before = isAsLeft && current !== null ? readSavedDeck(current) : null;
+    const saved: SavedDeck = {
+      format: FORMAT,
+      id,
+      revision: (before?.revision ?? 0) + 1,
+      createdAt: before?.createdAt ?? time,
+      updatedAt: time,
+      deck: content,
+    };
+    await savePictures(content);
+    failed.set(deck.id, { id, revision: saved.revision, updatedAt: time, separateCopy });
+    await tables.put("decks", id, saved);
+    failed.delete(deck.id);
+    known.set(deck.id, { id, revision: saved.revision, deck });
+    return { id, separateCopy };
+  }
+
   return {
+    online: tables.online,
     upscaled: createUpscaledStore(tables),
 
     /**
-     * Saves a deck, and returns the id it was saved under. If another tab changed the saved deck, this
-     * one is saved as a separate copy, so neither loses anything.
+     * Saves a deck, and returns the id it was saved under. If another tab or device changed the saved
+     * deck, this one is saved as a separate copy, so neither loses anything.
      */
     save: (deck: Deck): Promise<{ id: string; separateCopy: boolean }> =>
       tables.alone(async () => {
         const last = known.get(deck.id);
         if (last?.deck === deck) return { id: last.id, separateCopy: false };
-        const content = withoutId(mapOwnPictures(deck, savedAddress));
-        let id = last?.id ?? deck.id;
-        const stored = await tables.get("decks", id);
-        const current = stored ?? null;
-        const separateCopy = current !== null && revisionOf(current) !== last?.revision;
-        if (separateCopy) id = crypto.randomUUID();
-        const time = now().toISOString();
-        const before = separateCopy || current === null ? null : readSavedDeck(current);
-        const saved: SavedDeck = {
-          format: FORMAT,
-          id,
-          revision: (before?.revision ?? 0) + 1,
-          createdAt: before?.createdAt ?? time,
-          updatedAt: time,
-          deck: content,
-        };
-        await savePictures(content);
-        await tables.put("decks", id, saved);
-        known.set(deck.id, { id, revision: saved.revision, deck });
-        return { id, separateCopy };
+        try {
+          return await write(deck);
+        } catch (problem) {
+          if (!(problem instanceof ChangedElsewhereError)) throw problem;
+          // The saved deck changed just now. Looking again finds that, and keeps both.
+          failed.delete(deck.id);
+          return write(deck);
+        }
       }),
+
+    /** Whether the saved deck is the one on screen. A deck with changes that are not saved yet counts. */
+    async isCurrent(deck: Deck): Promise<boolean> {
+      const last = known.get(deck.id);
+      if (last?.deck !== deck) return true;
+      const stored = await tables.get("decks", last.id);
+      return stored === undefined || revisionOf(stored) === last.revision;
+    },
 
     async open(id: string): Promise<OpenedDeck> {
       const stored = await tables.get("decks", id);
-      if (stored === undefined) throw new SavedDataError("That deck is not saved in this browser.");
+      if (stored === undefined) throw new SavedDataError(`That deck is not saved in ${tables.online ? "your account" : "this browser"}.`);
       const saved = readSavedDeck(stored);
       let lostPictures = 0;
       const urls = new Map<string, string>();
@@ -118,12 +138,13 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
       const deckId = isSplit ? crypto.randomUUID() : id;
       const deck: Deck = { ...mapOwnPictures(saved.deck, (url) => urls.get(pictureHash(url) ?? "") ?? url), id: deckId };
       known.set(deckId, { id, revision: saved.revision, deck });
+      failed.delete(deckId);
       return { deck, lostPictures };
     },
 
     /** Saved decks, last changed first. A deck that cannot be read is still listed, so it can be deleted. */
     async recent(): Promise<DeckSummary[]> {
-      const summaries = await Promise.all(
+      const summaries = (await tables.list?.()) ?? await Promise.all(
         (await tables.keys("decks")).map(async (id): Promise<DeckSummary> => {
           try {
             const { deck, updatedAt } = readSavedDeck(await tables.get("decks", id));
@@ -143,11 +164,9 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
     tidy: (): Promise<void> =>
       tables.alone(async () => {
         const used = new Set<string>();
-        for (const stored of await tables.all("decks")) {
-          // Works on the raw text, so a deck this version cannot read still keeps its pictures.
-          for (const [, address] of JSON.stringify(stored).matchAll(/"(https:[^"]+|picture:[0-9a-f]{64})"/g)) {
-            if (address) used.add(address);
-          }
+        // The settings hold notes of the pictures that decks in an account use.
+        for (const stored of [...(await tables.all("decks")), ...(await tables.all("settings"))]) {
+          for (const address of addressesIn(stored)) used.add(address);
         }
         for (const hash of await tables.keys("pictures")) {
           if (!used.has(pictureAddress(hash))) await tables.remove("pictures", hash);
@@ -223,6 +242,14 @@ function withoutId({ name, cards, entries, includeBasicLands, cardBack, notes, s
 
 const picturesIn = (deck: SavedDeck["deck"]): Set<string> =>
   new Set(ownFaces(deck).flatMap((face) => pictureHash(face.printUrl) ?? []));
+
+/** Works on the raw text, so a deck this version cannot read still keeps its pictures. */
+export const addressesIn = (stored: unknown): string[] => [
+  ...new Set([...JSON.stringify(stored).matchAll(/"(https:[^"]+|picture:[0-9a-f]{64})"/g)].flatMap(([, address]) => address ?? [])),
+];
+
+const updatedAtOf = (stored: unknown): unknown =>
+  typeof stored === "object" && stored !== null && "updatedAt" in stored ? stored.updatedAt : null;
 
 function revisionOf(stored: unknown): number | null {
   return typeof stored === "object" && stored !== null && "revision" in stored && typeof stored.revision === "number"
