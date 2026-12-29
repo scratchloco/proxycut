@@ -187,51 +187,44 @@ function Sheet({
                 }}
               />
               {side === "front" && (
-                // Beside the card rather than on it, and over the edge of the paper where it can be.
-                <div
-                  className="slot-actions"
-                  data-below={isLastRow}
-                  data-align={2 * column + 1 === columns ? "middle" : 2 * column < columns ? "left" : "right"}
-                >
-                  <div>
-                    {(status === "none" || status === "failed") && (
-                      <IconButton
-                        icon="upscale"
-                        label={status === "failed" ? `Try upscaling ${name} again` : `Upscale ${name}`}
-                        tip={status === "failed" ? "Try again" : "Upscale"}
-                        tabIndex={tabIndex}
-                        onClick={() => {
-                          // This button is about to go, so focus needs somewhere to be.
-                          cards.current?.querySelectorAll<HTMLElement>(".slot-button").item(i).focus();
-                          onUpscale(row);
-                        }}
-                      />
-                    )}
-                    {hasVersions(row.card) && (
-                      <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" tabIndex={tabIndex} onClick={() => onPickVersion(row)} />
-                    )}
+                <div className="slot-actions" data-last-row={isLastRow} data-opens={2 * column + 1 < columns ? "right" : "left"}>
+                  {(status === "none" || status === "failed") && (
                     <IconButton
-                      icon="move"
-                      label={quantity > 1 ? `Move one copy of ${name}` : `Move ${name}`}
-                      tip={quantity > 1 ? "Move this copy, or drag it" : "Move, or drag the card"}
+                      icon="upscale"
+                      label={status === "failed" ? `Try upscaling ${name} again` : `Upscale ${name}`}
+                      tip={status === "failed" ? "Try again" : "Upscale"}
                       tabIndex={tabIndex}
-                      onClick={() => onMove(row, page)}
+                      onClick={() => {
+                        // This button is about to go, so focus needs somewhere to be.
+                        cards.current?.querySelectorAll<HTMLElement>(".slot-button").item(i).focus();
+                        onUpscale(row);
+                      }}
                     />
-                    <IconButton
-                      icon="remove"
-                      label={quantity > 1 ? `Remove one copy of ${name}` : `Remove ${name}`}
-                      tip={quantity > 1 ? "Remove this copy" : "Remove"}
-                      tabIndex={tabIndex}
-                      onClick={() => onRemove(row, page, i)}
-                    />
-                    <QuantityMenu
-                      row={row}
-                      label={`Quantity of ${name}, ${quantity}`}
-                      free={layout.slots.length - page.slots.length}
-                      tabIndex={tabIndex}
-                      onQuantity={(next) => onQuantity(row, next, page, i)}
-                    />
-                  </div>
+                  )}
+                  {hasVersions(row.card) && (
+                    <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" tabIndex={tabIndex} onClick={() => onPickVersion(row)} />
+                  )}
+                  <IconButton
+                    icon="move"
+                    label={quantity > 1 ? `Move one copy of ${name}` : `Move ${name}`}
+                    tip={quantity > 1 ? "Move this copy, or drag it" : "Move, or drag the card"}
+                    tabIndex={tabIndex}
+                    onClick={() => onMove(row, page)}
+                  />
+                  <IconButton
+                    icon="remove"
+                    label={quantity > 1 ? `Remove one copy of ${name}` : `Remove ${name}`}
+                    tip={quantity > 1 ? "Remove this copy" : "Remove"}
+                    tabIndex={tabIndex}
+                    onClick={() => onRemove(row, page, i)}
+                  />
+                  <QuantityMenu
+                    row={row}
+                    label={`Quantity of ${name}, ${quantity}`}
+                    free={layout.slots.length - page.slots.length}
+                    tabIndex={tabIndex}
+                    onQuantity={(next) => onQuantity(row, next, page, i)}
+                  />
                 </div>
               )}
               {(status === "waiting" || status === "working") && (
