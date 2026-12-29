@@ -1522,6 +1522,8 @@ button.quantity {
 }
 
 .pages {
+  /* Keeps the hidden words in its headings from making the window taller. */
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, min(var(--page-width), 100%));
   align-content: start;
@@ -1810,7 +1812,8 @@ button.quantity {
   box-shadow: 0 0 0 2px var(--paper);
 }
 
-.page:focus-visible {
+.page:focus-visible,
+.page h3:focus-visible {
   outline: none;
 }
 
@@ -1829,7 +1832,7 @@ button.quantity {
 }
 
 .page-strip button {
-  width: 32px;
+  width: 36px;
   min-height: 28px;
   padding: 0;
   border-color: transparent;
@@ -1837,6 +1840,18 @@ button.quantity {
   color: var(--muted);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Every number leaves room for a letter once one page has them, so that the numbers line up. */
+.page-strip[data-letters="true"] .page-number {
+  display: inline-grid;
+  grid-template-columns: minmax(2ch, auto) 1ch;
+  column-gap: 1px;
+  text-align: right;
+}
+
+.page-number .side-letter {
+  text-align: left;
 }
 
 .page-strip button[aria-current="true"] {
