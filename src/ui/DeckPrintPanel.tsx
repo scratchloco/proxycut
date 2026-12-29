@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { facesOf, type CardFace } from "../core/cards";
+import { useEffect, useRef, useState } from "react";
+import { facesOf } from "../core/cards";
 import type { Deck } from "../core/deck";
 import type { Page } from "../core/pagination";
 import { printFiles, type PrintFile } from "../core/printPlan";
@@ -7,7 +7,6 @@ import type { Paper } from "../core/papers";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { blurryCards } from "./BlurryNotice";
-import { readPicture } from "./readPicture";
 import { save } from "./save";
 
 interface DeckPrintPanelProps {
@@ -16,21 +15,18 @@ interface DeckPrintPanelProps {
   paper: Paper;
   /** The sheet measurements do not work, so nothing can print. */
   hasProblems: boolean;
-  onCardBack: (face: CardFace | null) => void;
-  onLabels: (on: boolean) => void;
+  onSettings: () => void;
 }
 
 const FILE_NAMES = { "one-sided": "One-sided sheets", "two-sided": "Two-sided sheets" } as const;
 
-export function DeckPrintPanel({ deck, pages, paper, hasProblems, onCardBack, onLabels }: DeckPrintPanelProps) {
-  const id = useId();
+export function DeckPrintPanel({ deck, pages, paper, hasProblems, onSettings }: DeckPrintPanelProps) {
   const { sheet } = paper;
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
   const firstButton = useRef<HTMLButtonElement>(null);
-  const backInput = useRef<HTMLInputElement>(null);
   useEffect(() => () => running.current?.abort(), []);
 
   const files = printFiles(pages, deck.cardBack);
@@ -41,7 +37,7 @@ export function DeckPrintPanel({ deck, pages, paper, hasProblems, onCardBack, on
     if (running.current) return;
     setError(null);
     if (hasProblems) {
-      setError("Fix the sheet measurements first.");
+      setError("Fix the sheet measurements in Settings first.");
       return;
     }
     const controller = new AbortController();
@@ -73,16 +69,6 @@ export function DeckPrintPanel({ deck, pages, paper, hasProblems, onCardBack, on
       running.current = null;
       setProgress(null);
     }
-  };
-
-  const chooseBack = async (file: File | undefined): Promise<void> => {
-    if (!file) return;
-    setError(null);
-    const picture = await readPicture(file);
-    if (picture) onCardBack({ name: "your card back", previewUrl: picture.url, printUrl: picture.url, bleed: 0 });
-    else setError(`${file.name} could not be opened as an image. Try a PNG or JPEG.`);
-    // Lets the same file be chosen again after it is removed.
-    if (backInput.current) backInput.current.value = "";
   };
 
   return (
@@ -131,49 +117,21 @@ export function DeckPrintPanel({ deck, pages, paper, hasProblems, onCardBack, on
         <p role="alert" className="error">
           {error}
         </p>
+        {hasProblems && <p className="needs-version">The sheet measurements do not work. Fix them in Settings.</p>}
         {empty > 0 && <p className="needs-version">{plural(empty, "slot")} will print empty, because a card needs a version.</p>}
         {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
         <p>
-          Paper: <strong>{paper.name}</strong>
+          Paper: <strong>{paper.name}</strong>{" "}
+          <button type="button" className="link" onClick={onSettings}>
+            Change<span className="visually-hidden"> paper in settings</span>
+          </button>
         </p>
+        {paper.notes && <p className="paper-notes">{paper.notes}</p>}
         <p className="hint">
           Print at 100% with borderless off.
           {files.some((f) => f.sides === "two-sided") &&
             " For two-sided sheets, turn each sheet like a book page, so the top stays at the top, and match the page numbers in the margin."}
         </p>
-        <label className="field-inline">
-          <input type="checkbox" checked={sheet.labels} onChange={(event) => onLabels(event.target.checked)} />
-          Print the deck name and page number in the margin
-        </label>
-        <div className="field">
-          <label htmlFor={`${id}-back`}>Card back image (optional)</label>
-          <input
-            ref={backInput}
-            id={`${id}-back`}
-            type="file"
-            accept="image/*"
-            aria-describedby={`${id}-back-hint`}
-            onChange={(event) => void chooseBack(event.target.files?.[0])}
-          />
-          <p id={`${id}-back-hint`} className="hint">
-            {deck.cardBack
-              ? "Your image prints behind every card that has no back of its own."
-              : "Backs are off. Adding an image makes every sheet two-sided."}
-          </p>
-        </div>
-        {deck.cardBack && (
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                onCardBack(null);
-                backInput.current?.focus();
-              }}
-            >
-              Remove card back
-            </button>
-          </div>
-        )}
       </div>
     </details>
   );

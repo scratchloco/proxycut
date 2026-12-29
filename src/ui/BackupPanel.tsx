@@ -1,0 +1,83 @@
+import { useId, useState } from "react";
+import { mergePapers, STARTING_PAPERS, type Papers } from "../core/papers";
+import { SavedDataError } from "../core/savedDeck";
+import { plural } from "../import/request";
+import type { Library } from "../storage/library";
+import { save } from "./save";
+import { saveProblem } from "./useAutosave";
+
+interface BackupPanelProps {
+  library: Library;
+  papers: Papers;
+  onPapers: (papers: Papers) => void;
+  onRestored: () => void;
+}
+
+export function BackupPanel({ library, papers, onPapers, onRestored }: BackupPanelProps) {
+  const id = useId();
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const attempt = async (job: () => Promise<string>): Promise<void> => {
+    setError(null);
+    setMessage("");
+    try {
+      setMessage(await job());
+    } catch (problem) {
+      setError(problem instanceof SavedDataError ? problem.message : saveProblem(problem));
+    }
+  };
+
+  const backUp = async (): Promise<string> => {
+    const file = await library.backup(papers === STARTING_PAPERS ? null : papers);
+    save(`proxymoxy-backup-${new Date().toISOString().slice(0, 10)}.json`, "application/json", file);
+    return "Backup downloaded";
+  };
+
+  const restore = async (file: File): Promise<string> => {
+    const restored = await library.restore(await file.text());
+    onRestored();
+    const parts = [`${plural(restored.added, "deck")} restored`];
+    if (restored.alreadyHere > 0) parts.push(`${plural(restored.alreadyHere, "deck")} already here`);
+    const merged = restored.papers ? mergePapers(papers, restored.papers) : papers;
+    if (merged !== papers) {
+      onPapers(merged);
+      parts.push("paper presets restored");
+    } else if (restored.papers) parts.push("your current paper presets were kept");
+    return parts.join(", ");
+  };
+
+  return (
+    <>
+      <p className="hint">
+        Decks are saved in this browser only, and clearing its data deletes them. Safari can also delete them after 7
+        days of use without a visit here. A backup file holds every deck, your own images and your paper presets.
+      </p>
+      <div>
+        <button type="button" onClick={() => void attempt(backUp)}>
+          Download backup
+        </button>
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-restore`}>Restore a backup file</label>
+        <input
+          id={`${id}-restore`}
+          type="file"
+          accept=".json,application/json"
+          onChange={({ currentTarget: input }) => {
+            const file = input.files?.[0];
+            if (!file) return;
+            void attempt(() => restore(file)).finally(() => {
+              // Lets the same file be chosen again.
+              input.value = "";
+            });
+          }}
+        />
+      </div>
+      <p role="status">{message}</p>
+      <p role="alert" className="error">
+        {error}
+      </p>
+    </>
+  );
+}
