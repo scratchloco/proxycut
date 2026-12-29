@@ -195,7 +195,8 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const upscaler = useUpscaler(library.upscaled, sheet.card);
   const [comparing, setComparing] = useState<string | null>(null);
-  const [showStatus, setShowStatus] = useState(true);
+  /** Off at first, because the icons cover part of the art. */
+  const [showStatus, setShowStatus] = useState(false);
   /** What the person did with the line about hidden cards. It starts over with another deck. */
   const [hiddenLine, setHiddenLine] = useState<{ deckId: string; is: "open" | "closed" | "dismissed" } | null>(null);
   const listRef = useRef<HTMLElement>(null);
@@ -774,7 +775,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   );
   const upscaleDialog = deck && (
     <PanelDialog key="upscale" title="Upscale art" message={message} onClose={closeDialog}>
-      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} showStatus={showStatus} onShowStatus={setShowStatus} />
+      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} />
     </PanelDialog>
   );
   const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, copy: copyDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
@@ -1048,6 +1049,8 @@ export function Editor({ library, account, start }: { library: Library; account:
               onCutMarks={(cutMarks) => setMarks({ cutMarks })}
               showBleed={showBleed}
               onShowBleed={setShowBleed}
+              showStatus={showStatus}
+              onShowStatus={setShowStatus}
             />
           )}
         </main>

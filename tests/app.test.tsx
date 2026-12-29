@@ -339,13 +339,18 @@ it("keeps a new deck name however the deck menu closes", async () => {
   await waitFor(() => expect(screen.queryByLabelText("Deck name")).toBeNull());
 });
 
-it("hides the upscale marks on the pages from the upscale window", async () => {
+it("shows the upscale icons on the pages only when asked, and always in the list", async () => {
   const user = await loadDeck();
-  const marks = () => document.querySelectorAll(".pages .upscale-mark").length;
-  expect(marks()).toBeGreaterThan(0);
-  await user.click(screen.getByRole("button", { name: "Upscale art" }));
-  await user.click(screen.getByRole("checkbox", { name: "Show on the pages which cards are upscaled" }));
-  expect(marks()).toBe(0);
+  const marks = (where: string) => document.querySelectorAll(`${where} .upscale-mark`).length;
+  const toggle = within(screen.getByRole("group", { name: "Page view" })).getByRole("button", { name: "Upscale icons" });
+  const inTheList = marks(".card-list");
+  expect(inTheList).toBeGreaterThan(0);
+  expect([marks(".pages"), toggle.getAttribute("aria-pressed")]).toEqual([0, "false"]);
+  await user.click(toggle);
+  expect(marks(".pages")).toBeGreaterThan(0);
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  await user.click(toggle);
+  expect([marks(".pages"), marks(".card-list")]).toEqual([0, inTheList]);
 });
 
 it("opens decks, printing and settings from the menu, and names the icons", async () => {

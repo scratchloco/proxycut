@@ -2498,6 +2498,10 @@ button.upscale-status {
     margin: 0 auto 12px;
   }
 
+  .dock button:not(.icon-button) {
+    padding-inline: 8px;
+  }
+
   .pages {
     padding: 16px 12px;
   }

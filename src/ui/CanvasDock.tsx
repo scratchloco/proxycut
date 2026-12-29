@@ -18,10 +18,24 @@ interface CanvasDockProps {
   onCutMarks: (on: boolean) => void;
   showBleed: boolean;
   onShowBleed: (on: boolean) => void;
+  /** Each card on the pages has an icon that says whether it is upscaled. */
+  showStatus: boolean;
+  onShowStatus: (on: boolean) => void;
 }
 
 /** Controls that float over the pages. The two kinds of marks also decide what prints. */
-export function CanvasDock({ zoom, onZoom, cameoMarks, onCameoMarks, cutMarks, onCutMarks, showBleed, onShowBleed }: CanvasDockProps) {
+export function CanvasDock({
+  zoom,
+  onZoom,
+  cameoMarks,
+  onCameoMarks,
+  cutMarks,
+  onCutMarks,
+  showBleed,
+  onShowBleed,
+  showStatus,
+  onShowStatus,
+}: CanvasDockProps) {
   /** The size on screen, so the first step from "Fit width" goes from what the person sees. */
   const current = (): number => {
     const page = document.querySelector(".page");
@@ -39,6 +53,10 @@ export function CanvasDock({ zoom, onZoom, cameoMarks, onCameoMarks, cutMarks, o
           Fit width
         </button>
       </div>
+      {/* Next to the zoom, where a phone has room for it without another line. */}
+      <button type="button" aria-pressed={showStatus} title="Shows on each card if it is upscaled. Does not print." onClick={() => onShowStatus(!showStatus)}>
+        Upscale icons
+      </button>
       <button type="button" aria-pressed={cameoMarks} title="Marks the Silhouette Cameo needs. They print." onClick={() => onCameoMarks(!cameoMarks)}>
         Cameo Marks
       </button>

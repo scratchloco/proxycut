@@ -15,12 +15,9 @@ interface UpscalePanelProps {
   deck: Deck;
   pages: readonly Page[];
   upscaler: Upscaler;
-  /** Each card on the pages has a mark that says whether it is upscaled. */
-  showStatus: boolean;
-  onShowStatus: (on: boolean) => void;
 }
 
-export function UpscalePanel({ deck, pages, upscaler, showStatus, onShowStatus }: UpscalePanelProps) {
+export function UpscalePanel({ deck, pages, upscaler }: UpscalePanelProps) {
   const { stateOf, progress, problem, start, stop } = upscaler;
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -125,10 +122,6 @@ export function UpscalePanel({ deck, pages, upscaler, showStatus, onShowStatus }
           You can close this and keep working, but leave the page open. Finished pictures are saved and work in every
           deck. A Mac is faster than a phone.
         </p>
-        <label className="field-inline">
-          <input type="checkbox" checked={showStatus} onChange={(event) => onShowStatus(event.target.checked)} />
-          Show on the pages which cards are upscaled
-        </label>
       </section>
       <section className="settings-section">
         <h3>With Upscayl</h3>
