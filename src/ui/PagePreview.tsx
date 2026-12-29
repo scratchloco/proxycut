@@ -155,7 +155,7 @@ function Sheet({
                 type="button"
                 className="slot-button"
                 aria-label={cardName(row.card)}
-                title={showStatus && status ? STATUS_WORDS[status] : undefined}
+                title={status ? STATUS_WORDS[status] : undefined}
                 aria-pressed={isSelected(row)}
                 tabIndex={tabIndex}
                 onKeyDown={onKeyDown}
