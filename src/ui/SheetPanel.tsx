@@ -1,0 +1,80 @@
+import { useId } from "react";
+import { LETTER_SHEET, type SheetSettings } from "../core/sheet";
+
+interface Measurement {
+  label: string;
+  read: (sheet: SheetSettings) => number;
+  write: (sheet: SheetSettings, value: number) => SheetSettings;
+}
+
+const mark = (label: string, key: keyof SheetSettings["marks"]): Measurement => ({
+  label,
+  read: (sheet) => sheet.marks[key],
+  write: (sheet, value) => ({ ...sheet, marks: { ...sheet.marks, [key]: value } }),
+});
+
+const MEASUREMENTS: readonly Measurement[] = [
+  { label: "Gap between cards", read: (s) => s.gap, write: (s, gap) => ({ ...s, gap }) },
+  { label: "Bleed around the outside", read: (s) => s.outerBleed, write: (s, outerBleed) => ({ ...s, outerBleed }) },
+  mark("Marks: distance from paper edge", "inset"),
+  mark("Marks: square size", "squareSize"),
+  mark("Marks: arm length", "armLength"),
+  mark("Marks: line thickness", "lineThickness"),
+];
+
+interface SheetPanelProps {
+  sheet: SheetSettings;
+  problems: readonly string[];
+  onChange: (sheet: SheetSettings) => void;
+}
+
+export function SheetPanel({ sheet, problems, onChange }: SheetPanelProps) {
+  const id = useId();
+  return (
+    <>
+      <details className="panel">
+        <summary>Sheet measurements</summary>
+        <p className="hint">
+          {sheet.paper.name}, in millimetres. These are starting values until a test sheet has been printed and cut.
+        </p>
+        <div className="measurements">
+          {MEASUREMENTS.map(({ label, read, write }, i) => {
+            const value = read(sheet);
+            const commit = (input: HTMLInputElement): void => {
+              const next = input.valueAsNumber;
+              if (!Number.isFinite(next) || !input.validity.valid) input.value = String(value);
+              else if (next !== value) onChange(write(sheet, next));
+            };
+            return (
+              <div key={label}>
+                <label htmlFor={`${id}-${i}`}>{label}</label>
+                <input
+                  // A new key shows the new value after undo or reset.
+                  key={value}
+                  id={`${id}-${i}`}
+                  type="number"
+                  min={0}
+                  max={40}
+                  step="any"
+                  defaultValue={value}
+                  onBlur={(event) => commit(event.target)}
+                  onKeyDown={(event) => event.key === "Enter" && commit(event.currentTarget)}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <button type="button" disabled={sheet === LETTER_SHEET} onClick={() => onChange(LETTER_SHEET)}>
+          Reset measurements
+        </button>
+      </details>
+      <div role="alert">
+        {problems.map((problem) => (
+          <p key={problem} className="error">
+            {problem}
+          </p>
+        ))}
+      </div>
+    </>
+  );
+}
