@@ -4,7 +4,7 @@ A web page that turns a Magic: The Gathering decklist into sheets you can print 
 
 Paste an Archidekt link or a decklist. ProxyMoxy finds the exact versions on Scryfall and shows every page next to a card list grouped by page. Change quantities, remove cards or move them between pages, and undo anything. Pick another version of any card, find sharper versions of blurry scans, and add the tokens your deck makes. Select several cards to remove them or give them their own sheet. Add your own card images. Refresh a linked deck to see what changed on Archidekt.
 
-Download the deck as PDFs, with bleed and Silhouette Cameo registration marks: one file for one-sided sheets and one for two-sided sheets, where every back lines up behind its front. Double-faced cards can also print with both faces on one side. Your own card back image is optional.
+Download the deck as PDFs, with bleed and Silhouette Cameo registration marks (or marks for cutting by hand): one file for one-sided sheets and one for two-sided sheets, where every back lines up behind its front. Double-faced cards can also print with both faces on one side. Your own card back image is optional.
 
 Decks save in your browser as you work, with your own images. Each paper preset keeps its own measurements, back alignment and notes. Reopen recent decks, or move them to another browser with a backup file.
 

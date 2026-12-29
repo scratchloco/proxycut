@@ -2,18 +2,18 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { cardName, isCustom, type CardFace } from "../core/cards";
 import { CardImage } from "./CardImage";
 import { IconButton } from "./IconButton";
+import { cutMarks } from "../core/cutMarks";
 import type { Page, PageRow } from "../core/pagination";
 import { checkCardPlaces, hasBack, placeCards, type SlotArt } from "../core/printPlan";
-import type { Rect, SheetLayout } from "../core/sheet";
+import type { Rect, SheetLayout, SheetSettings } from "../core/sheet";
 import { cardStatuses, type StateOf, type UpscaleStatus } from "../core/upscale";
 import { mainStatus, STATUS_WORDS, UpscaleMark } from "./UpscaleMark";
 
 interface PagePreviewProps {
   page: Page;
   layout: SheetLayout;
-  columns: number;
   cardBack: CardFace | null;
-  showCuts: boolean;
+  sheet: SheetSettings;
   showBleed: boolean;
   stateOf: StateOf;
   showStatus: boolean;
@@ -50,9 +50,8 @@ export function PagePreview(props: PagePreviewProps) {
 function Sheet({
   page,
   layout,
-  columns,
+  sheet,
   cardBack,
-  showCuts,
   showBleed,
   stateOf,
   showStatus,
@@ -67,7 +66,9 @@ function Sheet({
   const [focused, setFocused] = useState(0);
   const cards = useRef<HTMLDivElement>(null);
   const { paper, cornerRadius } = layout;
+  const { columns } = sheet;
   const placed = placeCards(page, side, columns, cardBack);
+  const forHand = side === "front" && sheet.cutMarks ? cutMarks(layout, placed.map((p) => p.slot), sheet) : null;
   const isSelected = (row: PageRow): boolean => selected.has(row.entry.id);
 
   /** The status of what this slot prints, which on the back can be the card back. */
@@ -118,7 +119,9 @@ function Sheet({
             </g>
           );
         })}
-        {showCuts && (
+        {forHand?.black.map((mark, i) => <rect key={`black-${i}`} className="hand-mark" {...mark} />)}
+        {forHand?.white.map((mark, i) => <rect key={`white-${i}`} className="hand-mark white" {...mark} />)}
+        {sheet.cameoMarks && (
           <>
             {layout.slots.map((slot, i) => (
               <rect key={i} className="cut-line" {...slot} rx={cornerRadius} />

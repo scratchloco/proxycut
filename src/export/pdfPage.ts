@@ -8,12 +8,14 @@ import {
   pushGraphicsState,
   rectangle,
   StandardFonts,
+  rgb,
   type PDFFont,
   type PDFImage,
   type PDFPage,
+  type RGB,
 } from "pdf-lib";
 import type { Drawing } from "../core/drawing";
-import type { SheetLayout, SheetSettings } from "../core/sheet";
+import type { Rect, SheetLayout, SheetSettings } from "../core/sheet";
 import type { PrintArt } from "./cardArt";
 
 const POINTS_PER_MM = 72 / 25.4;
@@ -74,10 +76,14 @@ export function drawCard(page: PDFPage, layout: SheetLayout, index: number, imag
   page.pushOperators(popGraphicsState());
 }
 
-export function drawInk(page: PDFPage, font: PDFFont, { paper }: SheetLayout, { rects, texts }: Drawing): void {
-  for (const { x, y, width, height } of rects) {
-    page.drawRectangle({ x: pt(x), y: pt(paper.height - y - height), width: pt(width), height: pt(height) });
-  }
+export function drawInk(page: PDFPage, font: PDFFont, { paper }: SheetLayout, { rects, whiteRects = [], texts }: Drawing): void {
+  const draw = (shapes: readonly Rect[], color: RGB): void => {
+    for (const { x, y, width, height } of shapes) {
+      page.drawRectangle({ x: pt(x), y: pt(paper.height - y - height), width: pt(width), height: pt(height), color });
+    }
+  };
+  draw(rects, rgb(0, 0, 0));
+  draw(whiteRects, rgb(1, 1, 1));
   const known = new Set(font.getCharacterSet());
   for (const { x, y, size, value } of texts) {
     // The built-in font only has Western letters. Others, such as emoji, would stop the export.

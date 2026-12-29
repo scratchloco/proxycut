@@ -12,14 +12,16 @@ export const pageWidth = (zoom: Zoom): string => (zoom === "fit" ? "100%" : `${(
 interface CanvasDockProps {
   zoom: Zoom;
   onZoom: (zoom: Zoom) => void;
-  showCuts: boolean;
-  onShowCuts: (on: boolean) => void;
+  cameoMarks: boolean;
+  onCameoMarks: (on: boolean) => void;
+  cutMarks: boolean;
+  onCutMarks: (on: boolean) => void;
   showBleed: boolean;
   onShowBleed: (on: boolean) => void;
 }
 
-/** View controls that float over the pages. None of them change what prints. */
-export function CanvasDock({ zoom, onZoom, showCuts, onShowCuts, showBleed, onShowBleed }: CanvasDockProps) {
+/** Controls that float over the pages. The two kinds of marks also decide what prints. */
+export function CanvasDock({ zoom, onZoom, cameoMarks, onCameoMarks, cutMarks, onCutMarks, showBleed, onShowBleed }: CanvasDockProps) {
   /** The size on screen, so the first step from "Fit width" goes from what the person sees. */
   const current = (): number => {
     const page = document.querySelector(".page");
@@ -37,7 +39,10 @@ export function CanvasDock({ zoom, onZoom, showCuts, onShowCuts, showBleed, onSh
           Fit width
         </button>
       </div>
-      <button type="button" aria-pressed={showCuts} onClick={() => onShowCuts(!showCuts)}>
+      <button type="button" aria-pressed={cameoMarks} title="Marks the Silhouette Cameo needs. They print." onClick={() => onCameoMarks(!cameoMarks)}>
+        Cameo Marks
+      </button>
+      <button type="button" aria-pressed={cutMarks} title="Marks for cutting by hand. They print." onClick={() => onCutMarks(!cutMarks)}>
         Cut marks
       </button>
       <button type="button" aria-pressed={showBleed} onClick={() => onShowBleed(!showBleed)}>

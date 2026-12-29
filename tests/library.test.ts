@@ -112,7 +112,12 @@ describe("paper presets", () => {
     const papers = withPaper(STARTING_PAPERS, { notes: "Four passes", sheet: { ...LETTER_SHEET, gap: 2 } });
     await library.savePapers(papers);
     const older = structuredClone(await tables.get("settings", "papers")) as { list: { sheet: Partial<typeof LETTER_SHEET> }[] };
-    for (const paper of older.list) delete paper.sheet.labels;
+    for (const paper of older.list) {
+      delete paper.sheet.labels;
+      // Papers from before these were choices still print what the Cameo needs.
+      delete paper.sheet.cameoMarks;
+      delete paper.sheet.cutMarks;
+    }
     await tables.put("settings", "papers", older);
     expect(await library.papers()).toEqual(papers);
     await library.savePapers(STARTING_PAPERS);

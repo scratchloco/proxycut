@@ -3,7 +3,7 @@ import { facesOf, printingOf, sidesOf, type CardFace, type DeckCard } from "./ca
 import type { Deck } from "./deck";
 import type { Drawing } from "./drawing";
 import type { Page, PageRow } from "./pagination";
-import { backSlot, type Rect } from "./sheet";
+import { backSlot, type Rect, type SheetSettings } from "./sheet";
 
 /**
  * What goes in one slot. The preview and the print files both draw from this. `original` prints the
@@ -91,12 +91,12 @@ export function printFiles(pages: readonly Page[], cardBack: CardFace | null): P
 
 const LONGEST_NAME = 70;
 
-/** The deck name and page number, in the bottom margin between the marks. */
-export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side, paper: Rect): Drawing["texts"][number] {
+/** The deck name and page number, in the bottom margin between the marks, and above the lines for cutting by hand. */
+export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side, sheet: Pick<SheetSettings, "paper" | "cutMarks">): Drawing["texts"][number] {
   const name = deck.name.length > LONGEST_NAME ? `${deck.name.slice(0, LONGEST_NAME).trimEnd()}...` : deck.name;
   return {
-    x: paper.width / 2,
-    y: paper.height - 7,
+    x: sheet.paper.width / 2,
+    y: sheet.paper.height - (sheet.cutMarks ? 12 : 7),
     size: 3,
     value: `${name}, page ${page.number} of ${pageCount}${side === "back" ? ", back" : ""}`,
   };
