@@ -19,6 +19,8 @@ export interface SheetSettings {
     armLength: number;
     lineThickness: number;
   };
+  /** Moves every back page to line up with its front. Measured from a printed test sheet. */
+  back: { right: number; down: number; clockwiseDegrees: number };
 }
 
 /**
@@ -33,6 +35,7 @@ export const LETTER_SHEET: SheetSettings = {
   gap: 1.25,
   outerBleed: 0.625,
   marks: { inset: 10, squareSize: 5, armLength: 8, lineThickness: 1 },
+  back: { right: 0, down: 0, clockwiseDegrees: 0 },
 };
 
 export interface Rect {
@@ -95,6 +98,18 @@ export function layOutSheet(settings: SheetSettings): SheetLayout {
       { x: inset, y: bottom - armLength, width: lineThickness, height: armLength },
     ],
     cornerRadius: card.cornerRadius,
+  };
+}
+
+/** The rectangle around all the cut lines, for checking and placing the cut file. */
+export function cutArea({ slots }: SheetLayout): Rect {
+  const x = Math.min(...slots.map((s) => s.x));
+  const y = Math.min(...slots.map((s) => s.y));
+  return {
+    x,
+    y,
+    width: Math.max(...slots.map((s) => s.x + s.width)) - x,
+    height: Math.max(...slots.map((s) => s.y + s.height)) - y,
   };
 }
 

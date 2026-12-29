@@ -71,7 +71,7 @@ export function readArchidektDeck(data: unknown): RequestedDeck {
 }
 
 const unreadable = (): ImportError =>
-  new ImportError("Archidekt sent this deck in a form ProxyMoxy does not recognise. Paste the decklist instead.");
+  new ImportError("Archidekt sent this deck in a form ProxyMoxy does not recognize. Paste the decklist instead.");
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

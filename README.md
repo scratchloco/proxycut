@@ -4,7 +4,7 @@ A web page that turns a Magic: The Gathering decklist into sheets you can print 
 
 Paste an Archidekt link or a decklist. ProxyMoxy finds the exact versions on Scryfall and shows every page next to a card list grouped by page. Change quantities, remove cards or move them between pages, and undo anything.
 
-PDFs, cut files and upscaling are not built yet.
+A two-sided test sheet and matching cut file check your printer and cutter. Deck PDFs and upscaling are not built yet.
 
 ## Run it on your computer
 
@@ -33,6 +33,7 @@ npm run deploy
 | --- | --- |
 | `src/import` | Reads Archidekt decks and pasted lists, and finds each version on Scryfall |
 | `src/core` | Decides what goes on each page and where everything sits on the sheet, in millimetres |
+| `src/export` | Prepares card art and writes PDFs |
 | `src/ui` | The screen |
 | `worker` | The helper that fetches Archidekt decks |
 

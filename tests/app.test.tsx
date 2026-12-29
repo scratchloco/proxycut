@@ -105,11 +105,17 @@ it("warns when a measurement does not work, and can reset it", async () => {
   expect(screen.queryByText(/do not fit on the paper/)).toBeNull();
 });
 
+it("offers the printer setup before any deck is loaded", async () => {
+  render(<App />);
+  await userEvent.setup().click(screen.getByText("Test sheet"));
+  expect(screen.getByText(/255.75 mm wide and 177.25 mm high/)).toBeTruthy();
+});
+
 it("explains a failed load and puts focus back in the box", async () => {
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole("button", { name: "Load deck" }));
-  expect((await screen.findByRole("alert")).textContent).toMatch(/Paste an Archidekt deck link/);
+  expect((await screen.findByText(/Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
   expect(document.activeElement).toBe(screen.getByRole("textbox"));
 });
 

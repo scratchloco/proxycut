@@ -44,7 +44,7 @@ describe("Archidekt decks", () => {
 
   it("stops when the data is not what it expects", () => {
     expect(() => readArchidektDeck({ name: "x", categories: [], cards: [{ quantity: 1, categories: [] }] })).toThrow(
-      /does not recognise/,
+      /does not recognize/,
     );
   });
 });
