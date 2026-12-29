@@ -1,5 +1,5 @@
 import { facesOf, type DeckCard } from "./cards";
-import { printedEntries, type CardCopies, type Deck, type Entry } from "./deck";
+import { printedEntries, withPageLabels, type CardCopies, type Deck, type Entry } from "./deck";
 import type { Page } from "./pagination";
 
 /** What was in the PDFs made for a deck so far. */
@@ -64,7 +64,8 @@ export function notPrinted(deck: Deck, printed: Printed): Deck {
     left[key] = (left[key] ?? 0) - done;
     return done < entry.quantity ? [loose(entry, entry.quantity - done)] : [];
   });
-  return { ...deck, name: `${deck.name}, new cards`, entries };
+  // These cards land on other pages, so the names no longer fit.
+  return withPageLabels({ ...deck, name: `${deck.name}, new cards`, entries }, []);
 }
 
 /** A new deck with only the picked copies. Nothing done to it changes the deck they came from. */

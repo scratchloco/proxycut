@@ -31,6 +31,17 @@ export interface Entry {
   ownSheet?: boolean;
 }
 
+/** What a page is called, beside its number. */
+export interface PageLabel {
+  sides: Sides;
+  /** Position among the pages with the same number of sides. */
+  page: number;
+  /** Typed by the person. It wins over the group's name. */
+  name?: string;
+  /** The kind of cards that were grouped here, such as "Nonbasic lands". */
+  group?: string;
+}
+
 /** A group of cards that the deck site does not count in the deck, such as a maybeboard. */
 export interface LeftOut {
   name: string;
@@ -61,6 +72,8 @@ export interface Deck {
   notes: readonly string[];
   /** Null for a pasted list, which has nowhere to refresh from. */
   source: DeckSource | null;
+  /** Only pages that are called something. Left out when there are none. */
+  pageLabels?: readonly PageLabel[];
   /** Left out until a PDF is made. */
   printed?: Printed;
   /** Made here from picked cards, to print again and again. */
@@ -121,9 +134,11 @@ export type DeckAction =
   /** Prints the person's own picture for a card that has none. */
   | { type: "use-pictures"; cardKey: string; faces: Faces }
   | { type: "remove-entries"; entryIds: readonly string[] }
-  /** Puts cards on new pages that nothing else flows into. */
-  | { type: "regroup"; entryIds: readonly string[] }
-  /** Lets go of every group, blank slot and card placed by hand, so the deck fills the fewest pages. */
+  /** Puts cards on new pages that nothing else flows into, called after the group if it has a name. */
+  | { type: "regroup"; entryIds: readonly string[]; group?: string }
+  /** Without a name, the page goes back to its group's name or just its number. */
+  | { type: "name-page"; sides: Sides; page: number; name: string }
+  /** Lets go of every group, page name, blank slot and card placed by hand, so the deck fills the fewest pages. */
   | { type: "pack" }
   /** Accepts Scryfall's pick for one card, or for every card that still needs a yes. */
   | { type: "confirm-versions"; cardKeys: readonly string[] }
@@ -205,7 +220,16 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
     case "remove-entries":
       return tidy({ ...deck, entries: deck.entries.filter((e) => !action.entryIds.includes(e.id)) }, capacity);
     case "regroup":
-      return tidy(regroup(deck, action.entryIds, capacity), capacity);
+      return tidy(regroup(deck, action.entryIds, action.group, capacity), capacity);
+    case "name-page": {
+      const { sides, page } = action;
+      const name = action.name.trim();
+      const old = deck.pageLabels?.find((l) => l.sides === sides && l.page === page);
+      if (name === (old?.name ?? "")) return deck;
+      const label: PageLabel = { sides, page, ...(name && { name }), ...(old?.group && { group: old.group }) };
+      const others = (deck.pageLabels ?? []).filter((l) => l !== old);
+      return withPageLabels(deck, label.name || label.group ? [...others, label] : others);
+    }
     case "pack":
       return tidy(pack(deck, capacity), capacity);
     case "confirm-versions": {
@@ -377,13 +401,32 @@ function pickVersion(deck: Deck, cardKey: string, printing: Printing): Deck {
   return sidesOf(card) === sidesOf(picked) ? next : placeAfresh(next, cardKey);
 }
 
-function regroup(deck: Deck, entryIds: readonly string[], capacity: number): Deck {
+export function withPageLabels(deck: Deck, labels: readonly PageLabel[]): Deck {
+  const next = { ...deck };
+  if (labels.length > 0) next.pageLabels = labels;
+  else delete next.pageLabels;
+  return next;
+}
+
+function regroup(deck: Deck, entryIds: readonly string[], group: string | undefined, capacity: number): Deck {
   const chosen = deck.entries.filter((e) => entryIds.includes(e.id));
   const placed = new Map<string, Entry[]>();
+  const before = deck.pageLabels ?? [];
+  const isOld = (label: PageLabel): boolean => group !== undefined && label.group === group;
+  // The pages this group had are about to go, or are left with other cards.
+  const labels = before.filter((label) => !isOld(label));
   for (const sides of ["one-sided", "two-sided"] as const) {
     const keys = new Set(chosen.map((e) => e.cardKey).filter((key) => sidesOf(cardByKey(deck, key)) === sides));
     let page = paginate(deck, capacity, { keepEmpty: true }).filter((p) => p.sides === sides).length;
     let room = capacity;
+    if (group !== undefined && keys.size > 0) {
+      const copies = countCopies(chosen.filter((e) => keys.has(e.cardKey)));
+      const typed = before.filter((l) => isOld(l) && l.sides === sides).sort((a, b) => a.page - b.page).map((l) => l.name);
+      for (let i = 0; i < Math.ceil(copies / capacity); i += 1) {
+        const name = typed[i];
+        labels.push({ sides, page: page + i, ...(name && { name }), group });
+      }
+    }
     for (const cardKey of keys) {
       const own: Entry[] = [];
       let left = countCopies(chosen.filter((e) => e.cardKey === cardKey));
@@ -408,7 +451,7 @@ function regroup(deck: Deck, entryIds: readonly string[], capacity: number): Dec
     placed.delete(entry.cardKey);
     return own;
   });
-  return { ...deck, entries };
+  return withPageLabels({ ...deck, entries }, labels);
 }
 
 function pack(deck: Deck, capacity: number): Deck {
@@ -416,7 +459,7 @@ function pack(deck: Deck, capacity: number): Deck {
   const added = keys.filter((key) => staysPut(cardByKey(deck, key)));
   const flowing = keys
     .filter((key) => !added.includes(key))
-    .reduce(placeAfresh, { ...deck, entries: deck.entries.filter((e) => !added.includes(e.cardKey)) });
+    .reduce(placeAfresh, withPageLabels({ ...deck, entries: deck.entries.filter((e) => !added.includes(e.cardKey)) }, []));
   // Custom cards are always pinned to a page, so they go on the last ones with space.
   return added
     .filter((key) => !isBlank(cardByKey(deck, key)))
@@ -494,5 +537,9 @@ export function tidy(deck: Deck, capacity: number): Deck {
     const pinnedPage = newIndex.get(`${sidesOf(cardFor(deck, entry))}:${entry.pinnedPage}`) ?? null;
     return pinnedPage === entry.pinnedPage ? entry : { ...entry, pinnedPage };
   });
-  return { ...deck, entries };
+  const labels = (deck.pageLabels ?? []).flatMap((label): PageLabel[] => {
+    const page = newIndex.get(`${label.sides}:${label.page}`);
+    return page === undefined ? [] : [{ ...label, page }];
+  });
+  return withPageLabels({ ...deck, entries }, labels);
 }

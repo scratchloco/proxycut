@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Sides } from "../core/cards";
-import type { Page } from "../core/pagination";
+import { labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
 
 interface MoveDialogProps {
@@ -69,6 +69,7 @@ export function MoveDialog({ subject, count, sides, from, pages, roomOn, onMove,
             <li key={page.index}>
               <button type="button" disabled={!fits} onClick={() => (slot === null || !onPlace ? onMove(page.index) : onPlace(page, slot))}>
                 Page {page.number}
+                {labelAfter(page)}
                 {page === from && " (this page)"}
                 {!fits && ` (only ${plural(roomOn(page), "slot")} not already placed by hand)`}
               </button>

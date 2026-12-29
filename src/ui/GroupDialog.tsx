@@ -115,7 +115,7 @@ export function GroupDialog({ deck, capacity, onFound, onGroup, onPack, onClose 
                 </span>
               </button>
               <p id={`${id}-reset-note`} className="hint">
-                Clears every group, blank slot and card placed by hand.
+                Clears every group, page name, blank slot and card placed by hand.
               </p>
             </li>
           </ul>

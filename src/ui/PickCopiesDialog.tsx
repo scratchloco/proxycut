@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cardName, facesOf, isBlank } from "../core/cards";
-import type { Page } from "../core/pagination";
+import { labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
 
 interface PickCopiesDialogProps {
@@ -75,6 +75,7 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
                   <h3>
                     Page {page.number}
                     {page.sides === "two-sided" && ", two-sided"}
+                    {labelAfter(page)}
                   </h3>
                   <button
                     type="button"

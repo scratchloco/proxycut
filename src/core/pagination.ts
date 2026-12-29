@@ -19,7 +19,14 @@ export interface Page {
   slots: readonly PageRow[];
   /** Cards were regrouped here, so nothing flows into its spare slots. */
   ownSheet: boolean;
+  /** What the page is called: the name the person typed, or else its group's. */
+  label: string | null;
+  /** The group's name, which is what is left when a typed name goes. */
+  group: string | null;
 }
+
+/** Follows a page's number wherever the page is named. */
+export const labelAfter = ({ label }: Page): string => (label ? `: ${label}` : "");
 
 /**
  * Puts every copy on a page. The card list and the page previews both read this result, so they
@@ -36,7 +43,17 @@ export function paginate(deck: Deck, capacity: number, options: { keepEmpty?: bo
       });
       if (rows.length === 0 && !options.keepEmpty) return;
       const slots = rows.flatMap((row) => Array.from({ length: row.quantity }, () => row));
-      pages.push({ number: pages.length + 1, sides, index, rows, slots, ownSheet: rows.some((r) => r.entry.ownSheet) });
+      const { name, group = null } = deck.pageLabels?.find((l) => l.sides === sides && l.page === index) ?? {};
+      pages.push({
+        number: pages.length + 1,
+        sides,
+        index,
+        rows,
+        slots,
+        ownSheet: rows.some((r) => r.entry.ownSheet),
+        label: name ?? group,
+        group,
+      });
     });
   }
   return pages;

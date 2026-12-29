@@ -1,6 +1,6 @@
 import type { BleedStyle } from "./bleed";
 import type { CardFace, CardRequest, CardTraits, CardVersion, DeckCard, Faces, Printing } from "./cards";
-import type { Deck, DeckSource, Entry } from "./deck";
+import type { Deck, DeckSource, Entry, PageLabel } from "./deck";
 import { mapPrinted, type Printed } from "./printed";
 import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
 import type { SheetSettings } from "./sheet";
@@ -224,6 +224,18 @@ function readEntry(value: unknown, cards: Deck["cards"]): Entry {
   };
 }
 
+function readPageLabel(value: unknown): PageLabel {
+  const label = fields(value, "page name");
+  const sides = label["sides"];
+  if (sides !== "one-sided" && sides !== "two-sided") return damaged("page name");
+  return {
+    sides,
+    page: whole(label["page"], 0, "page name"),
+    ...optionalText(label, "name"),
+    ...optionalText(label, "group"),
+  };
+}
+
 function readLink(source: Fields): DeckLink {
   // Decks saved before other sites were supported only have a number from Archidekt.
   const old = source["archidektId"];
@@ -282,6 +294,7 @@ export function readSavedDeck(value: unknown): SavedDeck {
       cardBack: deck["cardBack"] === null ? null : readFace(deck["cardBack"], ownUrl),
       notes: list(deck["notes"], "notes").map((note) => text(note, "notes")),
       source: readSource(deck["source"]),
+      ...(deck["pageLabels"] !== undefined && { pageLabels: list(deck["pageLabels"], "page name").map(readPageLabel) }),
       ...(deck["printed"] !== undefined && { printed: readPrinted(deck["printed"]) }),
       ...(deck["isList"] === true && { isList: true as const }),
     },

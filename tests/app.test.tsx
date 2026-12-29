@@ -27,6 +27,10 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
 });
 afterEach(() => {
   cleanup();
@@ -923,19 +927,19 @@ it("puts all cards of one kind on their own page, and undoes it", async () => {
 
 it("groups nothing by itself, and resets to the fewest pages", async () => {
   const user = await loadDeck();
-  expect(screen.queryByText(/own sheet/)).toBeNull();
+  expect(screen.queryByText(/: Artifacts/)).toBeNull();
   const before = bothViews();
   const open = () => user.click(screen.getByRole("button", { name: "Group cards" }));
   await open();
   expect(screen.getByText("Your cards already fill the fewest pages.")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: /^Artifacts/ }));
-  expect(screen.getAllByText(/own sheet/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/: Artifacts/).length).toBeGreaterThan(0);
   await open();
   await user.click(screen.getByRole("button", { name: /^Reset to fewest pages/ }));
-  expect(screen.queryByText(/own sheet/)).toBeNull();
+  expect(screen.queryByText(/: Artifacts/)).toBeNull();
   expect(bothViews()).toEqual(before);
   await user.click(screen.getByRole("button", { name: "Undo" }));
-  expect(screen.getAllByText(/own sheet/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/: Artifacts/).length).toBeGreaterThan(0);
 });
 
 it("looks up card types for a deck saved without them, and can try again", async () => {
@@ -955,4 +959,28 @@ it("looks up card types for a deck saved without them, and can try again", async
   // Looking something up is not a change to undo.
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).getAttribute("aria-disabled") ?? "true").toBe("true");
   await waitFor(async () => expect(JSON.stringify(await tables.all("decks"))).toContain('"typeLine":"Artifact"'));
+});
+
+it("renames a page, and goes back to the group's name when the name is cleared", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Group cards" }));
+  await user.click(screen.getByRole("button", { name: /^Artifacts/ }));
+  expect(screen.getAllByRole("heading", { name: "Page 2: Artifacts" })).toHaveLength(2);
+  const rename = async (page: number, to: string): Promise<void> => {
+    await user.click(screen.getByRole("button", { name: `More for page ${page}` }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename page" }));
+    const dialog = screen.getByRole("dialog", { name: `Rename page ${page}` });
+    expect((await axe.run(dialog, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+    await user.clear(within(dialog).getByLabelText("Page name"));
+    await user.keyboard(`${to}{Enter}`);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  };
+  await rename(2, "Shiny things");
+  // Once in the list, and once over the preview.
+  expect(screen.getAllByText("Page 2: Shiny things")).toHaveLength(2);
+  expect(within(screen.getByRole("navigation", { name: "Jump to page" })).getByRole("button", { name: "Page 2: Shiny things" })).toBeTruthy();
+  await rename(2, "");
+  expect(screen.getAllByText("Page 2: Artifacts")).toHaveLength(2);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getAllByText("Page 2: Shiny things")).toHaveLength(2);
 });

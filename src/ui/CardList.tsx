@@ -1,7 +1,7 @@
 import { useId, useState, type Ref } from "react";
 import { cardName, facesOf, hasVersions, isBlank, isBlurry, isCustom, printingOf, staysPut } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
-import type { Page, PageRow } from "../core/pagination";
+import { labelAfter, type Page, type PageRow } from "../core/pagination";
 import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
 import { plural } from "../import/request";
 import { IconButton } from "./IconButton";
@@ -36,6 +36,7 @@ interface CardListProps {
   onSupply: (row: PageRow) => void;
   onSelectPage: (page: Page) => void;
   onClearPage: (page: Page) => void;
+  onRenamePage: (page: Page) => void;
   /** Cards placed by hand never leave their page, so a page can be too full. */
   canAddBlank: (page: Page) => boolean;
   onAddBlank: (page: Page) => void;
@@ -148,7 +149,7 @@ interface PageSectionProps extends Actions {
   isFiltered: boolean;
 }
 
-function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPage, canAddBlank, onAddBlank, ...actions }: PageSectionProps) {
+function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPage, onRenamePage, canAddBlank, onAddBlank, ...actions }: PageSectionProps) {
   const [closed, setClosed] = useState(false);
   const open = isFiltered || !closed;
   const settled = page.slots.filter(({ card }) => facesOf(card) && isCardSettled(card, actions.stateOf)).length;
@@ -163,7 +164,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
             </svg>
             Page {page.number}
             {page.sides === "two-sided" && ", two-sided"}
-            {page.ownSheet && ", own sheet"}
+            {labelAfter(page) || (page.ownSheet && ", own sheet")}
           </button>
         </h3>
         {free > 0 && <span className="badge">{free} free</span>}
@@ -175,6 +176,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
           className="more"
           items={[
             ...(actions.selecting ? [{ label: "Select page", onSelect: () => onSelectPage(page) }] : []),
+            { label: "Rename page", onSelect: () => onRenamePage(page) },
             { label: "Add a blank slot", disabled: !canAddBlank(page), onSelect: () => onAddBlank(page) },
             { label: "Clear page", onSelect: () => onClearPage(page) },
           ]}
@@ -195,7 +197,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
   );
 }
 
-type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "canAddBlank" | "onAddBlank"> & {
+type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "onRenamePage" | "canAddBlank" | "onAddBlank"> & {
   row: PageRow;
   page: Page;
   /** Empty slots on the page. */
