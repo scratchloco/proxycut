@@ -264,6 +264,8 @@ it("opens decks, printing and settings from the menu, and names the icons", asyn
   expect(menu.queryByText("Settings")).toBeNull();
 
   await user.click(menu.getByRole("button", { name: "Pasted decklist, switch decks" }));
+  await user.click(screen.getByRole("button", { name: "Open new deck" }));
+  await user.click(screen.getByRole("button", { name: "Paste a decklist instead" }));
   expect(within(screen.getByRole("dialog", { name: "Decks" })).getByLabelText("Archidekt link or decklist")).toBeTruthy();
   screen.getByRole("dialog").dispatchEvent(new Event("close"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -333,7 +335,7 @@ it("brings the deck and every change back after a reload, and lists it with the 
   history.replaceState(null, "", "/");
   render(<App library={createLibrary(tables)} />);
   await user.click(await screen.findByRole("button", { name: "Open a deck" }));
-  await user.click(await screen.findByRole("button", { name: "Open Pasted decklist" }));
+  await user.click(await screen.findByRole("button", { name: /^Open Pasted decklist/ }));
   await screen.findByRole("heading", { name: "Cards by page" });
   expect(bothViews()).toEqual(before);
 });
@@ -514,4 +516,46 @@ it("filters the list, and closes, selects, moves and clears whole pages", async 
   await user.click(screen.getByRole("menuitem", { name: "Clear page" }));
   expect(bothViews().list.flat()).not.toContain("Card 9");
   expect(bothViews().list.flat()).toHaveLength(3);
+});
+
+it("switches decks and opens a new link from the deck title", async () => {
+  const user = await loadDeck();
+  await screen.findByText("Saved");
+  await user.click(screen.getByRole("checkbox", { name: "Card 1" }));
+  const title = () => screen.getByRole("button", { name: /, switch decks$/ });
+  await user.click(title());
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open new deck" }));
+  await user.keyboard("{Delete}{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(title());
+  // Neither key reached the selected card.
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Card 1" }).checked).toBe(true);
+
+  await user.click(title());
+  await user.click(screen.getByRole("button", { name: "Open new deck" }));
+  const link = screen.getByLabelText("Archidekt link");
+  expect(document.activeElement).toBe(link);
+  await user.keyboard("1 Sol Ring{Enter}");
+  expect((await screen.findByText(/^Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
+
+  const cards = [{
+    quantity: 2,
+    categories: [],
+    card: { uid: "tst-1", collectorNumber: "1", edition: { editioncode: "tst" }, oracleCard: { name: "Card 1" } },
+  }];
+  vi.stubGlobal("fetch", (url: string) =>
+    Promise.resolve(Response.json(url.startsWith("/api/") ? { name: "Linked deck", categories: [], cards } : { data: CARDS })),
+  );
+  await user.clear(link);
+  await user.type(link, "archidekt.com/decks/1{Enter}");
+  await screen.findByRole("button", { name: "Linked deck, switch decks" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await screen.findByText("Saved");
+
+  await user.click(title());
+  expect((await screen.findByText("Open now")).closest("li")?.textContent).toContain("Linked deck 2 cards, changed");
+  await user.click(screen.getByRole("button", { name: /^Open Pasted decklist/ }));
+  await screen.findByRole("button", { name: "Pasted decklist, switch decks" });
+  expect(screen.getByText(/^11 cards/).textContent).toBe("11 cards · 3 pages");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

@@ -28,6 +28,7 @@ import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import type { Dragged } from "./drag";
+import { DeckSwitcher } from "./DeckSwitcher";
 import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
@@ -562,19 +563,15 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       <header className="toolbar">
         <div className="toolbar-title">
           <Logo />
-          <button
-            type="button"
-            className="deck-name"
-            data-icon="decks"
-            aria-haspopup="dialog"
-            aria-label={`${deck.name}, switch decks`}
-            onClick={() => setDialog("decks")}
-          >
-            <strong>{deck.name}</strong>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 10l5 5 5-5" />
-            </svg>
-          </button>
+          <DeckSwitcher
+            name={deck.name}
+            library={library}
+            openId={saving.savedId}
+            savedCount={saving.count + restores}
+            onOpen={openSaved}
+            onLoad={load}
+            onPaste={() => setDialog("decks")}
+          />
           {source && (
             <IconButton
               icon="refresh"
