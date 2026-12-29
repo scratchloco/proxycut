@@ -15,6 +15,13 @@ export interface CardFace {
 /** One face, or a front and a back that are printed on two sides. */
 export type Faces = readonly [CardFace] | readonly [CardFace, CardFace];
 
+/** What kind of card a printing is, for putting cards of one kind together. */
+export interface CardTraits {
+  /** The front's, such as "Legendary Creature — Elf". */
+  typeLine: string;
+  fullArt: boolean;
+}
+
 /** One exact printing of a card. Never swapped for another without the person asking. */
 export interface Printing {
   scryfallId: string;
@@ -26,6 +33,8 @@ export interface Printing {
   borderColor: string;
   lowResolution: boolean;
   isBasicLand: boolean;
+  /** Decks saved by an earlier version do not have these until they are looked up. */
+  traits?: CardTraits;
   faces: Faces;
 }
 

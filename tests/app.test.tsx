@@ -6,7 +6,7 @@ import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
 import { savedTheme } from "../src/ui/theme";
-import { memoryTables, scryfallCard, twoFacedCard } from "./helpers";
+import { memoryTables, scryfallCard, testDeck, twoFacedCard } from "./helpers";
 
 const CARDS = [
   ...Array.from({ length: 9 }, (_, i) => scryfallCard(`Card ${i + 1}`, "tst", String(i + 1))),
@@ -897,4 +897,40 @@ it("numbers the two sides of a page as a pair, and jumps to each", async () => {
   await user.click(back);
   expect(back.getAttribute("aria-current")).toBe("true");
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Page 3B, back (mirrored)" }));
+});
+
+it("puts all cards of one kind on their own page, and undoes it", async () => {
+  const typed = CARDS.map((c, i) => ([1, 7].includes(i) ? { ...c, type_line: "Land — Gate" } : c));
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: typed })));
+  const user = await loadDeck();
+  const before = bothViews();
+  await user.click(screen.getByRole("button", { name: "Group cards" }));
+  const dialog = screen.getByRole("dialog", { name: "Group cards" });
+  expect((await axe.run(dialog, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  await user.click(within(dialog).getByRole("button", { name: "Nonbasic lands 2 cards, 1 page" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(bothViews().list).toContainEqual(["Card 2", "Card 8"]);
+  expect(document.activeElement?.textContent).toContain("Card 2");
+  expect(screen.getByText(/^Nonbasic lands regrouped on page \d$/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(bothViews()).toEqual(before);
+});
+
+it("looks up card types for a deck saved without them, and can try again", async () => {
+  const library = createLibrary(tables);
+  const { id } = await library.save(testDeck([{ key: "tst-1", quantity: 1 }, { key: "tst-2", quantity: 1 }]));
+  history.replaceState(null, "", `/#deck=${id}`);
+  let answers = 0;
+  vi.stubGlobal("fetch", () => {
+    answers += 1;
+    return Promise.resolve(answers === 1 ? new Response("", { status: 500 }) : Response.json({ data: CARDS.slice(0, 2) }));
+  });
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Group cards" }));
+  await user.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("button", { name: "Artifacts 2 cards, 1 page" })).toBeTruthy();
+  // Looking something up is not a change to undo.
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).getAttribute("aria-disabled") ?? "true").toBe("true");
+  await waitFor(async () => expect(JSON.stringify(await tables.all("decks"))).toContain('"typeLine":"Artifact"'));
 });

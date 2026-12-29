@@ -23,6 +23,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Choose the art.** Pick another version of any card, find sharper versions of blurry scans, or use your own image.
 - **Add cards.** Search by name, add custom cards, or add the tokens your deck makes.
 - **Keep your own cards.** When you are logged in, custom cards you add are saved to My cards, apart from any deck. Add them to other decks, or print them by themselves.
+- **Group cards by type.** Choose Group, then a kind of card, such as nonbasic lands or full art. All of them move to their own pages.
 - **Print backs.** Double-faced cards print with each back placed behind its front, or with both faces on one side. You can also add your own card back image.
 - **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
 - **Keep up with your deck.** Re-sync a linked deck, then choose which changes to accept. Moxfield and MTGGoldfish decks need a fresh copy of the list each time.

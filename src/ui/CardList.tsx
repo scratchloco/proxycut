@@ -17,6 +17,8 @@ interface CardListProps {
   /** Several cards can be selected at once. */
   selecting: boolean;
   onSelecting: (on: boolean) => void;
+  /** Offers to put all cards of one kind on their own pages. */
+  onGroup: () => void;
   onToggle: (row: PageRow, page: Page) => void;
   onQuantity: (row: PageRow, quantity: number) => void;
   onRemove: (row: PageRow) => void;
@@ -50,7 +52,7 @@ const matches = ({ card }: PageRow, filter: string): boolean => {
     .every((word) => text.includes(word));
 };
 
-export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCards, onTokens, onHidden, onSelecting, ...actions }: CardListProps) {
+export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCards, onTokens, onHidden, onSelecting, onGroup, ...actions }: CardListProps) {
   const id = useId();
   const [filter, setFilter] = useState("");
   const [onlyUnsettled, setOnlyUnsettled] = useState(false);
@@ -99,6 +101,16 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
         </label>
         <button
           type="button"
+          className="group-cards"
+          aria-haspopup="dialog"
+          aria-label="Group cards"
+          title="Put cards of one kind on their own pages"
+          onClick={onGroup}
+        >
+          Group
+        </button>
+        <button
+          type="button"
           className="select-toggle"
           data-on={selecting}
           aria-label={selecting ? "Done selecting" : "Select several cards"}
@@ -126,7 +138,7 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
   );
 }
 
-type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onSearch" | "onAddCustom" | "onMyCards" | "onTokens" | "onHidden" | "onSelecting">;
+type Actions = Omit<CardListProps, "ref" | "pages" | "capacity" | "onSearch" | "onAddCustom" | "onMyCards" | "onTokens" | "onHidden" | "onSelecting" | "onGroup">;
 
 interface PageSectionProps extends Actions {
   page: Page;
