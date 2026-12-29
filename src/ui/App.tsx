@@ -20,6 +20,7 @@ import { ImportForm } from "./ImportForm";
 import { MoveDialog } from "./MoveDialog";
 import { PagePreview } from "./PagePreview";
 import { SheetPanel } from "./SheetPanel";
+import { TestSheetPanel } from "./TestSheetPanel";
 import { VersionNotice } from "./VersionNotice";
 
 interface PrintJob {
@@ -152,12 +153,28 @@ export function App() {
     focusNext.current = next;
   };
 
+  const setup = (
+    <>
+      <SheetPanel
+        sheet={sheet}
+        problems={problems}
+        onChange={(next) => {
+          dispatch({ type: "sheet", sheet: next });
+          setMessage("Sheet measurements changed");
+        }}
+      />
+      <TestSheetPanel sheet={sheet} />
+    </>
+  );
+
   if (!deck) {
     return (
       <main className="welcome">
         <h1>ProxyMoxy</h1>
         <p>Turn a decklist into sheets you can print and cut.</p>
         <ImportForm onLoad={load} />
+        <h2>Printer and cutter setup</h2>
+        {setup}
       </main>
     );
   }
@@ -204,14 +221,7 @@ export function App() {
             <summary>Load another deck</summary>
             <ImportForm onLoad={load} />
           </details>
-          <SheetPanel
-            sheet={sheet}
-            problems={problems}
-            onChange={(next) => {
-              dispatch({ type: "sheet", sheet: next });
-              setMessage("Sheet measurements changed");
-            }}
-          />
+          {setup}
           {notes.length > 0 && (
             <ul className="notes" aria-label="About this deck">
               {notes.map((note) => (

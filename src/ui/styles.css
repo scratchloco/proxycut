@@ -133,6 +133,11 @@ a {
   line-height: 1.1;
 }
 
+.welcome h2 {
+  margin-top: 24px;
+  font-size: 1.125rem;
+}
+
 .import {
   display: grid;
   gap: 8px;
@@ -262,6 +267,18 @@ input[type="range"] {
   border: 1px solid var(--control-line);
   border-radius: 6px;
   background: var(--surface);
+}
+
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
 }
 
 .notes {

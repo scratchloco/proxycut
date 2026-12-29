@@ -77,7 +77,7 @@ async function fetchCollection(identifiers: Identifier[], signal?: AbortSignal):
   }
   if (!response.ok) throw new ImportError(`Scryfall answered with an error (${response.status}). Try again in a minute.`);
   const body = (await response.json()) as { data?: ScryfallCard[] };
-  if (!Array.isArray(body.data)) throw new ImportError("Scryfall sent an answer ProxyMoxy does not recognise.");
+  if (!Array.isArray(body.data)) throw new ImportError("Scryfall sent an answer ProxyMoxy does not recognize.");
   return body.data;
 }
 
