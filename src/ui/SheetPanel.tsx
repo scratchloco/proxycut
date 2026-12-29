@@ -26,10 +26,10 @@ const back = (label: string, key: keyof SheetSettings["back"]): Measurement => (
 const MEASUREMENTS: readonly Measurement[] = [
   { label: "Gap between cards", range: [0, 40], read: (s) => s.gap, write: (s, gap) => ({ ...s, gap }) },
   { label: "Bleed around the outside", range: [0, 40], read: (s) => s.outerBleed, write: (s, outerBleed) => ({ ...s, outerBleed }) },
-  mark("Marks: distance from paper edge", "inset"),
-  mark("Marks: square size", "squareSize"),
-  mark("Marks: arm length", "armLength"),
-  mark("Marks: line thickness", "lineThickness"),
+  mark("Cameo Marks: distance from paper edge", "inset"),
+  mark("Cameo Marks: square size", "squareSize"),
+  mark("Cameo Marks: arm length", "armLength"),
+  mark("Cameo Marks: line thickness", "lineThickness"),
   back("Backs: move right", "right"),
   back("Backs: move down", "down"),
   back("Backs: turn clockwise, in degrees", "clockwiseDegrees"),
@@ -77,7 +77,14 @@ export function SheetPanel({ sheet, problems, onChange }: SheetPanelProps) {
             );
           })}
         </div>
-        <button type="button" disabled={sheet === LETTER_SHEET} onClick={() => onChange(LETTER_SHEET)}>
+        <button
+          type="button"
+          disabled={MEASUREMENTS.every(({ read }) => read(sheet) === read(LETTER_SHEET))}
+          onClick={() => {
+            const { labels, cameoMarks, cutMarks } = sheet;
+            onChange({ ...LETTER_SHEET, labels, cameoMarks, cutMarks });
+          }}
+        >
           Reset measurements
         </button>
       </details>

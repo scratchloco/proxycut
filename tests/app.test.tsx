@@ -284,7 +284,7 @@ it("keeps every option in Settings, and deck actions on the main screen", async 
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
-  for (const name of ["Show cut lines and marks", "Show bleed", "Print basic lands (1)", "Print the deck name and page number in the margin"]) {
+  for (const name of ["Cameo Marks", "Cut marks, for cutting by hand", "Show bleed", "Print basic lands (1)", "Print the deck name and page number in the margin"]) {
     expect(settings.getByRole("checkbox", { name })).toBeTruthy();
   }
   for (const label of ["Card back image (optional)", "Paper preset", "Gap between cards", "Restore a backup file"]) {
@@ -485,12 +485,29 @@ it("changes how the pages look from the dock, without changing the deck", async 
   const before = bothViews();
   const dock = within(screen.getByRole("group", { name: "Page view" }));
   expect(document.querySelectorAll(".cut-line").length).toBeGreaterThan(0);
-  await user.click(dock.getByRole("button", { name: "Cut marks" }));
+  await user.click(dock.getByRole("button", { name: "Cameo Marks" }));
   expect(document.querySelectorAll(".cut-line, .mark")).toHaveLength(0);
   expect(document.querySelectorAll(".bleed").length).toBeGreaterThan(0);
   await user.click(dock.getByRole("button", { name: "Zoom in" }));
   expect(dock.getByLabelText("Zoom").textContent).toBe("125%");
   expect(bothViews()).toEqual(before);
+});
+
+it("turns on marks for cutting by hand, and warns when the Cameo has nothing to go by", async () => {
+  const user = await loadDeck();
+  const dock = within(screen.getByRole("group", { name: "Page view" }));
+  expect(document.querySelectorAll(".hand-mark")).toHaveLength(0);
+  await user.click(dock.getByRole("button", { name: "Cut marks" }));
+  expect(document.querySelectorAll(".hand-mark").length).toBeGreaterThan(0);
+  expect(document.querySelectorAll(".mark").length).toBeGreaterThan(0);
+
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole<HTMLInputElement>("checkbox", { name: "Cut marks, for cutting by hand" }).checked).toBe(true);
+  expect(dialog.queryByText(/The Cameo cannot cut these sheets/)).toBeNull();
+  await user.click(dialog.getByRole("checkbox", { name: "Cameo Marks" }));
+  expect(dialog.getByText(/The Cameo cannot cut these sheets/)).toBeTruthy();
+  expect(document.querySelectorAll(".mark")).toHaveLength(0);
 });
 
 it("brings maybeboard cards and basic lands back from the notice", async () => {

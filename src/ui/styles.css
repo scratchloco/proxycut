@@ -1327,6 +1327,19 @@ button.quantity {
   stroke-width: 0.35;
 }
 
+/* The outline makes these thin marks easier to see on screen. They print without it. */
+.hand-mark {
+  fill: #000000;
+  stroke: #000000;
+  stroke-width: 0.75px;
+  vector-effect: non-scaling-stroke;
+}
+
+.hand-mark.white {
+  fill: #ffffff;
+  stroke: #ffffff;
+}
+
 .mark {
   fill: #000000;
 }
@@ -1657,6 +1670,19 @@ button.upscale-status {
 
 .upscale-mark[data-status="failed"] circle {
   fill: #a3221b;
+}
+
+.mark-options {
+  display: grid;
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mark-options legend {
+  padding: 0;
+  font-weight: 600;
 }
 
 .sides {

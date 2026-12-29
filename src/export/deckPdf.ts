@@ -1,5 +1,6 @@
 import type { PDFImage } from "pdf-lib";
 import type { Deck } from "../core/deck";
+import { cutMarks } from "../core/cutMarks";
 import { artKey, placeCards, sheetLabel, type PrintFile, type Side } from "../core/printPlan";
 import { layOutSheet, type SheetSettings } from "../core/sheet";
 import type { PrintArt } from "./cardArt";
@@ -25,7 +26,8 @@ export async function deckPdf({ deck, file, pageCount, settings, art }: DeckPdfO
     const draw = (side: Side): void => {
       const sheet = addSheet(pdf, layout);
       const drawSide = (): void => {
-        for (const card of placeCards(page, side, settings.columns, deck.cardBack)) {
+        const cards = placeCards(page, side, settings.columns, deck.cardBack);
+        for (const card of cards) {
           if (!card.art) continue;
           const key = artKey(card.art);
           const image = images.get(key);
@@ -33,9 +35,12 @@ export async function deckPdf({ deck, file, pageCount, settings, art }: DeckPdfO
           if (!image || !prepared) throw new Error(`No picture was prepared for ${key}`);
           drawCard(sheet, layout, card.slot, image, prepared.bleed);
         }
+        const isFront = side === "front";
+        const forHand = isFront && settings.cutMarks ? cutMarks(layout, cards.map((c) => c.slot), settings) : null;
         drawInk(sheet, font, layout, {
-          rects: side === "front" ? [...layout.marks] : [],
-          texts: settings.labels ? [sheetLabel(deck, page, pageCount, side, layout.paper)] : [],
+          rects: [...(isFront && settings.cameoMarks ? layout.marks : []), ...(forHand?.black ?? [])],
+          whiteRects: forHand?.white ?? [],
+          texts: settings.labels ? [sheetLabel(deck, page, pageCount, side, settings)] : [],
         });
       };
       if (side === "front") drawSide();

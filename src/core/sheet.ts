@@ -23,6 +23,10 @@ export interface SheetSettings {
   back: { right: number; down: number; clockwiseDegrees: number };
   /** Prints the deck name and page number in the bottom margin. */
   labels: boolean;
+  /** Prints the marks that the Cameo finds the cards by. */
+  cameoMarks: boolean;
+  /** Prints marks for cutting by hand. */
+  cutMarks: boolean;
 }
 
 /**
@@ -39,6 +43,8 @@ export const LETTER_SHEET: SheetSettings = {
   marks: { inset: 10, squareSize: 5, armLength: 8, lineThickness: 1 },
   back: { right: 0, down: 0, clockwiseDegrees: 0 },
   labels: true,
+  cameoMarks: true,
+  cutMarks: false,
 };
 
 export interface Rect {
@@ -126,6 +132,7 @@ export function sheetProblems(settings: SheetSettings): string[] {
     rect.y + rect.height <= layout.paper.height;
   const problems: string[] = [];
   if (!layout.bleeds.every(inside)) problems.push("The cards and their bleed do not fit on the paper.");
+  if (!settings.cameoMarks) return problems;
   if (!layout.marks.every(inside)) problems.push("The registration marks do not fit on the paper.");
   if (layout.marks.some((mark) => layout.bleeds.some((bleed) => overlaps(mark, bleed)))) {
     problems.push("A card's bleed runs into a registration mark, so the cutter may misread it.");

@@ -1,8 +1,9 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { addBleed, hasSolidEdge, type Pixels } from "../src/core/bleed";
+import { cutMarks } from "../src/core/cutMarks";
 import { cutFileDxf, cutFileSvg } from "../src/core/cutFile";
-import { backSlot, cutArea, layOutSheet, LETTER_SHEET } from "../src/core/sheet";
+import { backSlot, cutArea, layOutSheet, LETTER_SHEET, type Rect } from "../src/core/sheet";
 import { drawTestSheet } from "../src/core/testSheet";
 import { testSheetPdf } from "../src/export/testSheetPdf";
 
@@ -56,6 +57,60 @@ describe("bleed", () => {
       expect(alpha).toBe(255);
       expect(Math.min(x, 19 - x) + Math.min(y, 19 - y)).toBeGreaterThanOrEqual(6);
     }
+  });
+});
+
+describe("marks for cutting by hand", () => {
+  const layout = layOutSheet(LETTER_SHEET);
+  const all = layout.slots.map((_, i) => i);
+  const right = (r: Rect): number => r.x + r.width;
+  const bottom = (r: Rect): number => r.y + r.height;
+  const overlap = (a: Rect, b: Rect): boolean =>
+    Math.min(right(a), right(b)) - Math.max(a.x, b.x) > 1e-6 && Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y) > 1e-6;
+  const inMargin = (r: Rect): boolean => !layout.bleeds.some((bleed) => overlap(r, bleed));
+
+  it.each([true, false])("stay off the finished cards and on the paper (Cameo Marks: %s)", (cameoMarks) => {
+    const { black, white } = cutMarks(layout, all, { ...LETTER_SHEET, cameoMarks });
+    for (const mark of [...black, ...white]) {
+      expect(layout.slots.some((slot) => overlap(mark, slot))).toBe(false);
+      expect(Math.min(mark.x, mark.y, layout.paper.width - right(mark), layout.paper.height - bottom(mark))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("touch every edge of every card, in black and in white", () => {
+    const { black, white } = cutMarks(layout, all, LETTER_SHEET);
+    for (const ink of [black, white]) {
+      for (const slot of layout.slots) {
+        const beside = ink.filter((m) => !inMargin(m) && m.x < right(slot) + 0.3 && right(m) > slot.x - 0.3 && m.y < bottom(slot) + 0.3 && bottom(m) > slot.y - 0.3);
+        for (const side of [
+          (m: Rect) => Math.abs(right(m) - slot.x),
+          (m: Rect) => Math.abs(m.x - right(slot)),
+          (m: Rect) => Math.abs(bottom(m) - slot.y),
+          (m: Rect) => Math.abs(m.y - bottom(slot)),
+        ]) {
+          expect(beside.filter((m) => side(m) < 1e-6).length).toBeGreaterThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  it("line up with all 12 cuts from both ends, but keep away from the Cameo's marks", () => {
+    const lines = (cameoMarks: boolean): Rect[] => cutMarks(layout, all, { ...LETTER_SHEET, cameoMarks }).black.filter(inMargin);
+    expect(lines(false)).toHaveLength(24);
+    // The outer cuts lose the end beside a mark. The bottom right corner has no mark.
+    expect(lines(true)).toHaveLength(18);
+    const frame = LETTER_SHEET.marks.inset;
+    for (const line of lines(true)) {
+      const { width, height } = layout.paper;
+      expect(right(line) <= frame - 2 || line.x >= width - frame + 2 || bottom(line) <= frame - 2 || line.y >= height - frame + 2).toBe(true);
+    }
+  });
+
+  it("only mark the slots that hold a card", () => {
+    const { black, white } = cutMarks(layout, [0], LETTER_SHEET);
+    const slot = layout.slots[0];
+    for (const mark of [...black, ...white].filter((m) => !inMargin(m))) expect(mark.x).toBeLessThan(right(slot ?? mark) + 0.3);
+    expect(cutMarks(layout, [], LETTER_SHEET)).toEqual({ black: [], white: [] });
   });
 });
 

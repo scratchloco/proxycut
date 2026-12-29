@@ -37,6 +37,7 @@ import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
 import { ImportForm } from "./ImportForm";
+import { MarkOptions, type MarkChange } from "./MarkOptions";
 import { MoveDialog } from "./MoveDialog";
 import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
@@ -143,7 +144,6 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
-  const [showCuts, setShowCuts] = useState(true);
   const [showBleed, setShowBleed] = useState(true);
   const [zoom, setZoom] = useState<Zoom>(100);
   const [theme, setTheme] = useState<Theme>(savedTheme);
@@ -430,6 +430,11 @@ export function Editor({ library, start }: { library: Library; start: Startup })
   const basics = deck ? countBasicLands(deck) : 0;
   const showBasics = (include: boolean): void =>
     change({ type: "include-basic-lands", include }, `${plural(basics, "basic land")} ${include ? "added" : "left out"}`);
+  const setMarks = (marks: MarkChange): void => {
+    dispatch({ type: "papers", papers: withSheet(papers, { ...sheet, ...marks }) });
+    const [name, on] = marks.cutMarks === undefined ? ["Cameo Marks", marks.cameoMarks] : ["Cut marks", marks.cutMarks];
+    setMessage(`${name} ${on ? "on" : "off"}`);
+  };
   const closeDialog = (): void => {
     setDialog(backToPrint ? "print" : null);
     setBackToPrint(false);
@@ -468,10 +473,6 @@ export function Editor({ library, start }: { library: Library; start: Startup })
       </SettingsSection>
       {deck && (
         <SettingsSection title="Page previews">
-          <label className="field-inline">
-            <input type="checkbox" checked={showCuts} onChange={(e) => setShowCuts(e.target.checked)} />
-            Show cut lines and marks
-          </label>
           <label className="field-inline">
             <input type="checkbox" checked={showBleed} onChange={(e) => setShowBleed(e.target.checked)} />
             Show bleed
@@ -518,6 +519,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             setMessage("Sheet measurements changed");
           }}
         />
+        <MarkOptions sheet={sheet} onChange={setMarks} />
         <label className="field-inline">
           <input
             type="checkbox"
@@ -562,6 +564,7 @@ export function Editor({ library, start }: { library: Library; start: Startup })
           picturesToUpscale(pages, deck.cardBack).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length
         }
         findUpscaled={library.upscaled.get}
+        onMarks={setMarks}
         onSettings={() => openFromPrint("settings")}
         onUpscale={() => openFromPrint("upscale")}
       />
@@ -770,9 +773,8 @@ export function Editor({ library, start }: { library: Library; start: Startup })
                 key={`${page.sides}-${page.index}`}
                 page={page}
                 layout={layout}
-                columns={sheet.columns}
+                sheet={sheet}
                 cardBack={deck.cardBack}
-                showCuts={showCuts}
                 showBleed={showBleed}
                 stateOf={upscaler.stateOf}
                 showStatus={showStatus}
@@ -789,8 +791,10 @@ export function Editor({ library, start }: { library: Library; start: Startup })
             <CanvasDock
               zoom={zoom}
               onZoom={setZoom}
-              showCuts={showCuts}
-              onShowCuts={setShowCuts}
+              cameoMarks={sheet.cameoMarks}
+              onCameoMarks={(cameoMarks) => setMarks({ cameoMarks })}
+              cutMarks={sheet.cutMarks}
+              onCutMarks={(cutMarks) => setMarks({ cutMarks })}
               showBleed={showBleed}
               onShowBleed={setShowBleed}
             />

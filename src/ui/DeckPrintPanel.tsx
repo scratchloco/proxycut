@@ -8,6 +8,7 @@ import type { Paper } from "../core/papers";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { blurryCards } from "./BlurryNotice";
+import { MarkOptions, type MarkChange } from "./MarkOptions";
 import { fileName, save } from "./save";
 
 interface DeckPrintPanelProps {
@@ -19,6 +20,7 @@ interface DeckPrintPanelProps {
   /** Pictures that would print sharper once upscaled. */
   notUpscaled: number;
   findUpscaled: FindUpscaled;
+  onMarks: (marks: MarkChange) => void;
   onSettings: () => void;
   onUpscale: () => void;
 }
@@ -32,6 +34,7 @@ export function DeckPrintPanel({
   hasProblems,
   notUpscaled,
   findUpscaled,
+  onMarks,
   onSettings,
   onUpscale,
 }: DeckPrintPanelProps) {
@@ -142,6 +145,7 @@ export function DeckPrintPanel({
         </p>
       )}
       {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
+      <MarkOptions sheet={sheet} onChange={onMarks} />
       <p>
         Paper: <strong>{paper.name}</strong>{" "}
         <button type="button" className="link" aria-label="Change paper in settings" onClick={onSettings}>

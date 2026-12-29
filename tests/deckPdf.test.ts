@@ -181,13 +181,17 @@ describe("deck PDF", () => {
 
   it("labels each side with the deck name and page number, shortening long names", () => {
     const deck = { ...mixedDeck(), name: "x".repeat(200) };
-    const { paper, marks, bleeds } = layOutSheet(LETTER_SHEET);
+    const { marks, bleeds } = layOutSheet(LETTER_SHEET);
     const page = paginate(deck, CAPACITY)[1];
     if (!page) throw new Error("No page");
-    const label = sheetLabel(deck, page, 3, "back", paper);
+    const label = sheetLabel(deck, page, 3, "back", LETTER_SHEET);
     expect(label.value).toMatch(/^x{70}\.\.\., page 2 of 3, back$/);
     // The words sit below every card's bleed and between the marks.
     expect(label.y - label.size).toBeGreaterThan(Math.max(...bleeds.map((b) => b.y + b.height)));
+    // Lines for cutting by hand take its usual place.
+    const raised = sheetLabel(deck, page, 3, "front", { ...LETTER_SHEET, cutMarks: true });
+    expect(raised.y - raised.size).toBeGreaterThan(Math.max(...bleeds.map((b) => b.y + b.height)));
+    expect(raised.y + raised.size * 0.25).toBeLessThan(LETTER_SHEET.paper.height - 8);
     const reach = (label.value.length * label.size * 0.6) / 2;
     for (const mark of marks.filter((m) => m.y + m.height > label.y - label.size)) {
       expect(mark.x > label.x + reach || mark.x + mark.width < label.x - reach).toBe(true);
