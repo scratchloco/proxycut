@@ -34,7 +34,7 @@ export function MoveDialog({ subject, count, sides, from, pages, roomOn, onMove,
   const matching = pages.filter((page) => page.sides === sides);
   const others = matching.filter((page) => page !== from);
   const offered = slot === null ? others : matching;
-  const alone = from !== null && from.rows.length === 1 && from === matching.at(-1);
+  const alone = from !== null && from.slots.length === count && from === matching.at(-1);
   return (
     <dialog ref={dialog} className="move-dialog" aria-labelledby="move-title" onClose={onClose}>
       <h2 id="move-title">Move {subject}</h2>

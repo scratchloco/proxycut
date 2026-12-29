@@ -11,7 +11,7 @@ It runs in your browser. There is nothing to install, and you do not need an acc
 1. **Paste a deck link** from Archidekt, Moxfield or MTGGoldfish and choose Get Deck. For a list from anywhere else, choose "Paste a decklist instead". Lists with set codes and collector numbers get the exact versions.
    - **Archidekt** decks load by themselves, unless they are private.
    - **Moxfield and MTGGoldfish** take one extra step, because ProxyMoxy does not fetch decks from them. It shows you how to copy or download the list, and you add it there. Some MTGGoldfish cards may ask you to confirm the version.
-2. **Check the pages.** Each US Letter sheet holds 8 cards. Change quantities, remove cards, or drag them to another spot, and undo anything.
+2. **Check the pages.** Each US Letter sheet holds 8 cards. Change quantities, remove cards, or drag them to another spot, from the list or on the pages, and undo anything.
 3. **Upscale the art** if you want sharper prints. This step is optional.
 4. **Choose Print / Export PDF.** You get one file for one-sided sheets and one for two-sided sheets, depending on what the deck needs.
 5. **Print at 100% with borderless off,** then cut with a Silhouette Cameo or by hand.
