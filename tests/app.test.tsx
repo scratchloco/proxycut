@@ -169,7 +169,7 @@ it("shows what changed on Archidekt before changing the deck", async () => {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
   await screen.findByRole("heading", { level: 1 });
-  await user.type(screen.getByRole("textbox"), "archidekt.com/decks/1");
+  await user.type(screen.getByLabelText("Archidekt link or decklist"), "archidekt.com/decks/1");
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   const refresh = await screen.findByRole("button", { name: "Refresh from Archidekt" });
   await user.click(refresh);
@@ -221,7 +221,7 @@ it("explains a failed load and puts focus back in the box", async () => {
   await screen.findByRole("heading", { level: 1 });
   await user.click(screen.getByRole("button", { name: "Load deck" }));
   expect((await screen.findByText(/Paste an Archidekt deck link/)).getAttribute("role")).toBe("alert");
-  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  expect(document.activeElement).toBe(screen.getByLabelText("Archidekt link or decklist"));
 });
 
 it("has no accessibility problems axe can find", async () => {
@@ -313,4 +313,41 @@ it("still works in a browser that blocks storage, and says that nothing is saved
   cleanup();
   await loadDeck();
   expect(await screen.findByText(/^Your changes are not saved/)).toBeTruthy();
+});
+
+it("warns about blurry scans and swaps in a version the person picks", async () => {
+  const user = await loadDeck();
+  const blurry = scryfallCard("Card 2", "old", "7", { image_status: "lowres" });
+  const versions = [scryfallCard("Card 2", "tst", "2"), blurry, scryfallCard("Card 2", "new", "8")];
+  vi.stubGlobal("fetch", (url: string) =>
+    Promise.resolve(Response.json(url.includes("search") ? { data: versions } : { prints_search_uri: "https://api.scryfall.com/cards/search?q=x" })),
+  );
+  await user.click(screen.getByRole("button", { name: "Change art of Card 2" }));
+  await user.click(await screen.findByRole("radio", { name: /OLD 7/ }));
+  await user.click(screen.getByRole("button", { name: "Use this version" }));
+  expect(document.activeElement?.textContent).toContain("Card 2");
+  await user.click(screen.getByText("1 card has a blurry scan"));
+
+  await user.click(screen.getByRole("button", { name: "Find a sharper version of Card 2" }));
+  await screen.findByRole("radio", { name: /NEW 8/ });
+  expect(screen.queryByRole("radio", { name: /OLD 7/ })).toBeNull();
+  expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  await user.click(screen.getByRole("radio", { name: /NEW 8/ }));
+  await user.click(screen.getByRole("button", { name: "Use this version" }));
+  expect(screen.queryByText(/blurry scan/)).toBeNull();
+});
+
+it("keeps separate measurements and notes for each paper", async () => {
+  const user = await loadDeck();
+  const paper = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Paper preset" });
+  const gap = () => screen.getByLabelText<HTMLInputElement>("Gap between cards").value;
+  await user.type(screen.getByLabelText("Gap between cards"), "{Control>}a{/Control}2{Enter}");
+  await user.type(screen.getByLabelText("Printer and blade settings"), "Four passes");
+  await user.tab();
+  await user.selectOptions(paper(), "Matte paper, laminated");
+  expect(gap()).toBe("1.25");
+  expect(screen.queryByText("Four passes")).toBeNull();
+  await user.selectOptions(paper(), "Gloss photo paper");
+  expect(gap()).toBe("2");
+  expect(screen.getAllByText("Four passes").length).toBeGreaterThan(0);
 });

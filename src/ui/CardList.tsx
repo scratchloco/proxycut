@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { cardName, isCustom, printingOf } from "../core/cards";
+import { cardName, isBlurry, isCustom, printingOf } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import type { Page, PageRow } from "../core/pagination";
 
@@ -15,16 +15,23 @@ interface CardListProps {
   onMove: (row: PageRow, page: Page) => void;
   onConfirm: (row: PageRow) => void;
   onAddCustom: () => void;
+  onTokens: () => void;
+  onPickVersion: (row: PageRow) => void;
 }
 
-export function CardList({ ref, pages, capacity, onAddCustom, ...actions }: CardListProps) {
+export function CardList({ ref, pages, capacity, onAddCustom, onTokens, ...actions }: CardListProps) {
   return (
     <section ref={ref} className="card-list" aria-label="Cards by page" tabIndex={-1}>
       <div className="card-list-title">
         <h2>Cards by page</h2>
-        <button type="button" onClick={onAddCustom}>
-          Add Custom
-        </button>
+        <div className="saved-deck-actions">
+          <button type="button" onClick={onTokens}>
+            Tokens
+          </button>
+          <button type="button" onClick={onAddCustom}>
+            Add Custom
+          </button>
+        </div>
       </div>
       {pages.map((page) => (
         <section key={`${page.sides}-${page.index}`} aria-labelledby={`list-page-${page.number}`}>
@@ -47,9 +54,9 @@ export function CardList({ ref, pages, capacity, onAddCustom, ...actions }: Card
   );
 }
 
-type CardRowProps = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom"> & { row: PageRow; page: Page };
+type CardRowProps = Omit<CardListProps, "ref" | "pages" | "capacity" | "onAddCustom" | "onTokens"> & { row: PageRow; page: Page };
 
-function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm }: CardRowProps) {
+function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
@@ -80,6 +87,17 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
               <span className="visually-hidden">, {name} on Scryfall, opens in a new tab</span>
             </a>
           )}
+          {!isCustom(card) && (
+            <button
+              type="button"
+              className="link"
+              aria-label={printing ? `Change art of ${name}` : `Choose a version of ${name}`}
+              onClick={() => onPickVersion(row)}
+            >
+              {printing ? "Change art" : "Choose a version"}
+            </button>
+          )}
+          {isBlurry(card) && <span className="tag blurry">Blurry scan</span>}
           {entry.pinnedPage !== null && !page.ownSheet && !isCustom(card) && <span className="tag">Placed by hand</span>}
           {card.asCheckCard && <span className="tag">Check card</span>}
           {card.bleedStyle && (

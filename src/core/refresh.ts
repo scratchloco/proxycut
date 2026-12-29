@@ -1,4 +1,4 @@
-import { keepChoices, sidesOf, type DeckCard } from "./cards";
+import { keepChoices, printingOf, sidesOf, type DeckCard } from "./cards";
 import {
   appendCopies,
   cardByKey,
@@ -24,6 +24,8 @@ export interface DeckChange {
   after: number;
   /** The person changed this card here too, so it needs their choice. */
   changedHere: boolean;
+  /** The part of that change that was the person picking their own version. */
+  pickedHere: boolean;
 }
 
 /** Lists what changed on Archidekt since the deck was last loaded. `latest` is a fresh import. */
@@ -40,7 +42,7 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
     if (old !== undefined) {
       if (old === copies || here(key) === copies) continue;
       const changedHere = here(key) !== old;
-      changes.push({ id: key, kind: "quantity", card, previous: null, before: old, here: here(key), after: copies, changedHere });
+      changes.push({ id: key, kind: "quantity", card, previous: null, before: old, here: here(key), after: copies, changedHere, pickedHere: false });
       continue;
     }
     // A new version of a card that lost one is the same card with different art.
@@ -49,22 +51,25 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
     const counted = here(previousKey ?? key);
     if (here(key) === copies && (previousKey === undefined || counted === 0)) continue;
     const had = previousKey === undefined ? 0 : (before[previousKey] ?? 0);
+    const previous = previousKey === undefined ? null : cardByKey(deck, previousKey);
+    const pickedHere = previous?.picked === true && printingOf(previous)?.scryfallId !== printingOf(card)?.scryfallId;
     changes.push({
       id: key,
       kind: previousKey === undefined ? "added" : "version",
       card,
-      previous: previousKey === undefined ? null : cardByKey(deck, previousKey),
+      previous,
       before: had,
       here: counted,
       after: copies,
-      changedHere: counted !== had,
+      changedHere: counted !== had || pickedHere,
+      pickedHere,
     });
   }
   for (const key of gone) {
     const had = before[key] ?? 0;
     if (here(key) === 0) continue;
     const changedHere = here(key) !== had;
-    changes.push({ id: key, kind: "removed", card: cardByKey(deck, key), previous: null, before: had, here: here(key), after: 0, changedHere });
+    changes.push({ id: key, kind: "removed", card: cardByKey(deck, key), previous: null, before: had, here: here(key), after: 0, changedHere, pickedHere: false });
   }
   return changes;
 }
@@ -75,7 +80,7 @@ export function findChanges(deck: Deck, latest: Deck): DeckChange[] {
  */
 export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChange[], capacity: number): Deck {
   const latestCards = Object.fromEntries(
-    Object.entries(latest.cards).map(([key, card]) => [key, keepChoices(deck.cards[key], card)]),
+    Object.entries(latest.cards).map(([key, card]) => [key, refreshed(deck.cards[key], card)]),
   );
   let next: Deck = {
     ...deck,
@@ -101,6 +106,12 @@ export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChan
   }
   for (const { card, after } of chosen) next = setTotalCopies(next, card.key, after);
   return tidy({ ...next, entries: joinNeighbours(next.entries) }, capacity);
+}
+
+/** A card that is still in the deck keeps the version picked for it here. */
+function refreshed(here: DeckCard | undefined, latest: DeckCard): DeckCard {
+  const card = keepChoices(here, latest);
+  return here?.picked ? { ...card, version: here.version, picked: true } : card;
 }
 
 const copiesOf = (deck: Deck, cardKey: string): number => countCopies(deck.entries.filter((e) => e.cardKey === cardKey));

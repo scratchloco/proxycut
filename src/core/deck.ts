@@ -1,5 +1,15 @@
 import type { BleedStyle } from "./bleed";
-import { facesOf, isCustom, printingOf, sidesOf, type CardFace, type DeckCard, type Sides } from "./cards";
+import {
+  facesOf,
+  isCustom,
+  keepChoices,
+  printingOf,
+  sidesOf,
+  type CardFace,
+  type DeckCard,
+  type Printing,
+  type Sides,
+} from "./cards";
 import { paginate } from "./pagination";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
@@ -70,6 +80,10 @@ export type DeckAction =
   | { type: "regroup"; entryIds: readonly string[] }
   /** Accepts Scryfall's pick for one card, or for every card that still needs a yes. */
   | { type: "confirm-versions"; cardKeys: readonly string[] }
+  /** Uses another version for every copy of a card. */
+  | { type: "pick-version"; cardKey: string; printing: Printing }
+  /** Sets how many copies of each token there are. */
+  | { type: "set-tokens"; tokens: readonly { card: DeckCard; copies: number }[] }
   | { type: "check-cards"; cardKeys: readonly string[]; on: boolean }
   /** Null lets the app decide. */
   | { type: "bleed-style"; cardKeys: readonly string[]; style: BleedStyle | null }
@@ -111,6 +125,16 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
       }
       return { ...deck, cards };
     }
+    case "pick-version":
+      return tidy(pickVersion(deck, action.cardKey, action.printing), capacity);
+    case "set-tokens":
+      return tidy(
+        action.tokens.reduce((next, { card, copies }) => {
+          const cards = next.cards[card.key] ? next.cards : { ...next.cards, [card.key]: card };
+          return setTotalCopies({ ...next, cards }, card.key, Math.min(Math.max(copies, 0), MAX_COPIES));
+        }, deck),
+        capacity,
+      );
     case "check-cards":
       return tidy(
         action.cardKeys.reduce((next, key) => setCheckCard(next, key, action.on, capacity), deck),
@@ -220,14 +244,30 @@ function setCheckCard(deck: Deck, cardKey: string, on: boolean, capacity: number
     const others = next.entries.filter((e) => e.cardKey !== cardKey);
     return placeCustom({ ...next, entries: others }, cardKey, copies, capacity);
   }
+  return placeAfresh(next, cardKey);
+}
+
+/** Lets go of the pages a card was placed on, keeping its place in the deck's order. */
+function placeAfresh(deck: Deck, cardKey: string): Deck {
+  const copies = countCopies(deck.entries.filter((e) => e.cardKey === cardKey));
   let placed = false;
-  const entries = next.entries.flatMap((entry): Entry[] => {
+  const entries = deck.entries.flatMap((entry): Entry[] => {
     if (entry.cardKey !== cardKey) return [entry];
     if (placed) return [];
     placed = true;
     return [{ id: entry.id, cardKey, quantity: copies, pinnedPage: null }];
   });
-  return { ...next, entries };
+  return { ...deck, entries };
+}
+
+/** The card keeps its key, so a refresh still knows which card on Archidekt it stands for. */
+function pickVersion(deck: Deck, cardKey: string, printing: Printing): Deck {
+  const card = cardByKey(deck, cardKey);
+  if (isCustom(card)) return deck;
+  const version = { status: "exact", printing } as const;
+  const picked = keepChoices(card, { key: cardKey, request: card.request, version, picked: true });
+  const next = { ...deck, cards: { ...deck.cards, [cardKey]: picked } };
+  return sidesOf(card) === sidesOf(picked) ? next : placeAfresh(next, cardKey);
 }
 
 function regroup(deck: Deck, entryIds: readonly string[], capacity: number): Deck {

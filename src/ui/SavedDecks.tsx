@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { mergePapers, STARTING_PAPERS, type Papers } from "../core/papers";
 import { SavedDataError } from "../core/savedDeck";
-import { LETTER_SHEET, type SheetSettings } from "../core/sheet";
 import { plural } from "../import/request";
 import type { DeckSummary, Library } from "../storage/library";
 import { save } from "./save";
@@ -12,9 +12,9 @@ interface SavedDecksProps {
   openId: string | null;
   /** Changes whenever something is saved. */
   savedCount: number;
-  sheet: SheetSettings;
+  papers: Papers;
   onOpen: (id: string) => Promise<void>;
-  onSheet: (sheet: SheetSettings) => void;
+  onPapers: (papers: Papers) => void;
 }
 
 /** The Delete button is replaced by a safer one, which takes over its focus. */
@@ -22,7 +22,7 @@ const takeFocus = (button: HTMLButtonElement | null): void => button?.focus();
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
-export function SavedDecks({ library, openId, savedCount, sheet, onOpen, onSheet }: SavedDecksProps) {
+export function SavedDecks({ library, openId, savedCount, papers, onOpen, onPapers }: SavedDecksProps) {
   const id = useId();
   const [decks, setDecks] = useState<readonly DeckSummary[]>([]);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export function SavedDecks({ library, openId, savedCount, sheet, onOpen, onSheet
 
   const backUp = (): void => {
     void attempt(async () => {
-      const file = await library.backup(sheet === LETTER_SHEET ? null : sheet);
+      const file = await library.backup(papers === STARTING_PAPERS ? null : papers);
       save(`proxymoxy-backup-${new Date().toISOString().slice(0, 10)}.json`, "application/json", file);
       return "Backup downloaded";
     });
@@ -79,14 +79,15 @@ export function SavedDecks({ library, openId, savedCount, sheet, onOpen, onSheet
     const file = input.files?.[0];
     if (!file) return;
     void attempt(async () => {
-      const restored = await library.restore(await file.text(), LETTER_SHEET);
+      const restored = await library.restore(await file.text());
       setChanges((n) => n + 1);
       const parts = [`${plural(restored.added, "deck")} restored`];
       if (restored.alreadyHere > 0) parts.push(`${plural(restored.alreadyHere, "deck")} already here`);
-      if (restored.sheet && sheet === LETTER_SHEET) {
-        onSheet(restored.sheet);
-        parts.push("sheet measurements restored");
-      } else if (restored.sheet) parts.push("your current sheet measurements were kept");
+      const merged = restored.papers ? mergePapers(papers, restored.papers) : papers;
+      if (merged !== papers) {
+        onPapers(merged);
+        parts.push("paper presets restored");
+      } else if (restored.papers) parts.push("your current paper presets were kept");
       return parts.join(", ");
     }).finally(() => {
       // Lets the same file be chosen again.
@@ -159,7 +160,7 @@ export function SavedDecks({ library, openId, savedCount, sheet, onOpen, onSheet
       <h3>Backup</h3>
       <p className="hint">
         Decks are saved in this browser only, and clearing its data deletes them. Safari can also delete them after 7
-        days of use without a visit here. A backup file holds every deck, your own images and your sheet measurements.
+        days of use without a visit here. A backup file holds every deck, your own images and your paper presets.
       </p>
       <div className="saved-deck-actions">
         <button type="button" aria-disabled={decks.length === 0} onClick={() => decks.length > 0 && backUp()}>

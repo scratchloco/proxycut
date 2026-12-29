@@ -1,6 +1,7 @@
 import type { BleedStyle } from "./bleed";
 import type { CardFace, CardRequest, CardVersion, DeckCard, Faces, Printing } from "./cards";
 import type { Deck, DeckSource, Entry } from "./deck";
+import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
 import type { SheetSettings } from "./sheet";
 
 /**
@@ -22,8 +23,8 @@ export interface Backup {
   kind: "proxymoxy-backup";
   format: typeof FORMAT;
   createdAt: string;
-  /** Null when the sheet measurements are still the starting values. */
-  sheet: SheetSettings | null;
+  /** Null when the paper presets are still the starting ones. */
+  papers: Papers | null;
   decks: SavedDeck[];
   /** Pictures as base64, by the hash of their contents. */
   pictures: Record<string, { type: string; data: string }>;
@@ -174,6 +175,7 @@ function readCard(value: unknown, key: string): DeckCard {
     key,
     request,
     version: readVersion(card["version"]),
+    ...(card["picked"] === true && { picked: true }),
     ...(card["asCheckCard"] === true && { asCheckCard: true }),
     ...(style !== undefined && { bleedStyle: style as BleedStyle }),
   };
@@ -244,6 +246,30 @@ function fillIn(value: unknown, starting: unknown): unknown {
     : damaged("measurements");
 }
 
+export function readPapers(value: unknown, starting: SheetSettings): Papers {
+  const papers = fields(value, "papers");
+  const [first, ...others] = list(papers["list"], "papers").map((item) => {
+    const paper = fields(item, "paper");
+    return {
+      id: text(paper["id"], "paper"),
+      name: text(paper["name"], "paper"),
+      notes: text(paper["notes"], "paper"),
+      sheet: readSheet(paper["sheet"], starting),
+    };
+  });
+  if (!first) return damaged("papers");
+  const all = [first, ...others];
+  const activeId = text(papers["activeId"], "papers");
+  if (new Set(all.map((p) => p.id)).size !== all.length || !all.some((p) => p.id === activeId)) damaged("papers");
+  return { list: [first, ...others], activeId };
+}
+
+/** The first backups held one set of measurements instead of paper presets. */
+function readBackupPapers(backup: Fields, starting: SheetSettings): Papers | null {
+  if (backup["papers"]) return readPapers(backup["papers"], starting);
+  return backup["sheet"] ? withSheet(STARTING_PAPERS, readSheet(backup["sheet"], starting)) : null;
+}
+
 export function readBackup(json: string, starting: SheetSettings): Backup {
   let value: unknown;
   try {
@@ -259,7 +285,7 @@ export function readBackup(json: string, starting: SheetSettings): Backup {
     kind: "proxymoxy-backup",
     format: FORMAT,
     createdAt: time(backup["createdAt"]),
-    sheet: backup["sheet"] === null ? null : readSheet(backup["sheet"], starting),
+    papers: readBackupPapers(backup, starting),
     decks: list(backup["decks"], "decks").map(readSavedDeck),
     pictures: record(backup["pictures"], "pictures", (item) => {
       const picture = fields(item, "picture");

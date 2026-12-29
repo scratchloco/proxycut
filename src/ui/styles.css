@@ -76,6 +76,12 @@ button.primary:hover:not([aria-disabled="true"]) {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
+button.primary[aria-disabled="true"] {
+  border-color: var(--control-line);
+  background: var(--line);
+  color: var(--text);
+}
+
 button.link {
   min-height: 24px;
   padding: 0;
@@ -278,6 +284,162 @@ input[type="range"] {
 /* Always on the page so that screen readers announce it, so it gives back its gap when empty. */
 .sidebar > .save-problem:empty {
   margin-bottom: -12px;
+}
+
+.paper {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 0;
+}
+
+.paper details > :not(summary) {
+  margin-top: 8px;
+}
+
+.paper summary,
+.notice summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.notice summary {
+  font-weight: 600;
+}
+
+.notice ul {
+  margin-top: 6px;
+}
+
+.paper-notes {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.paper .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.paper .field > label {
+  font-weight: 600;
+}
+
+.paper textarea,
+.paper input,
+.picker input:is([type="text"], [type="number"]) {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.move-dialog.versions {
+  width: min(860px, calc(100vw - 32px));
+}
+
+.picker form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-top: 12px;
+}
+
+.picker-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 20px;
+}
+
+.picker-filters .field {
+  display: grid;
+  gap: 4px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-height: 52vh;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  overflow-y: auto;
+}
+
+.choice {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 8px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.choice:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.choice:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.choice input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.choice img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 63 / 88;
+  border-radius: 5px;
+}
+
+.choice em {
+  display: block;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.picker .tokens {
+  width: 100%;
+  margin: 0;
+}
+
+.tokens li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tokens li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tokens label {
+  font-weight: 600;
+}
+
+.tokens img {
+  flex: none;
+  border-radius: 4px;
+}
+
+.tokens input {
+  width: 72px;
 }
 
 .saved-decks {
