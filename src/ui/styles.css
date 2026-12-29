@@ -212,7 +212,7 @@ a {
 
 /* As much room on the left as the settings button takes on the right, so Get Deck is in the middle. */
 .get-deck-buttons::before {
-  width: 36px;
+  width: 44px;
   content: "";
 }
 
