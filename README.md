@@ -1,20 +1,48 @@
 # <img src="public/proxymoxy-logo-full.svg" alt="ProxyMoxy" height="64">
 
-A web page that turns a Magic: The Gathering decklist into sheets you can print and cut, for personal playtesting.
+ProxyMoxy turns a Magic: The Gathering decklist into sheets you can print and cut, for personal playtesting.
 
-Paste an Archidekt link or a decklist. ProxyMoxy finds the exact versions on Scryfall and shows every page next to a card list grouped by page. Change quantities, remove cards or move them between pages, and undo anything. Pick another version of any card, find sharper versions of blurry scans, and add the tokens your deck makes. Choose Select to pick several cards and remove them or give them their own sheet. Add your own card images. Refresh a linked deck to see what changed on Archidekt.
+**Open it here: [proxymoxy.recasper.workers.dev](https://proxymoxy.recasper.workers.dev)**
 
-Download the deck as PDFs, with bleed and Silhouette Cameo registration marks (or marks for cutting by hand): one file for one-sided sheets and one for two-sided sheets, where every back lines up behind its front. Double-faced cards can also print with both faces on one side. Your own card back image is optional.
+It runs in your browser. There is nothing to install and no account to make.
 
-Decks save in your browser as you work, with your own images. Each paper preset keeps its own measurements, back alignment and notes. Reopen recent decks, or move them to another browser with a backup file.
+## Make a deck
 
-Upscale card art to about 600 dots per inch in the browser, on your own graphics chip, or bring in pictures from Upscayl. Every card shows its status, and you can compare before and after or keep the original.
+1. **Paste an Archidekt deck link** and choose Get Deck. The deck cannot be private. For a list from anywhere else, choose "Paste a decklist instead". Lists with set codes and collector numbers get the exact versions.
+2. **Check the pages.** Each US Letter sheet holds 8 cards. Change quantities, remove cards, or drag them to another spot, and undo anything.
+3. **Upscale the art** if you want sharper prints. This step is optional.
+4. **Choose Print / Export PDF.** You get one file for one-sided sheets and one for two-sided sheets, depending on what the deck needs.
+5. **Print at 100% with borderless off,** then cut with a Silhouette Cameo or by hand.
 
-Print again without starting over: only the cards that are new or changed since the last PDF, a correction set of the copies that printed or cut badly, or a print list saved from any cards you pick.
+Before your first deck, print and cut the test sheet. It is in Settings, under "Test sheet", with step-by-step instructions.
 
-A two-sided test sheet and matching cut file check your printer and cutter.
+## What it can do
 
-## Run it on your computer
+- **Choose the art.** Pick another version of any card, find sharper versions of blurry scans, or use your own image.
+- **Add cards.** Search by name, add custom cards, or add the tokens your deck makes.
+- **Print backs.** Double-faced cards print with each back placed behind its front, or with both faces on one side. You can also add your own card back image.
+- **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
+- **Keep up with Archidekt.** Re-sync a linked deck, then choose which changes to accept.
+- **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
+- **Save settings for each paper.** Each preset keeps its own measurements, back alignment and notes.
+
+## Cut the cards
+
+**With a Silhouette Cameo:** sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet" in Settings: DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the preset's measurements.
+
+**By hand:** turn on "Cut marks, for cutting by hand" when you print, and turn Cameo Marks off.
+
+## Good to know
+
+- **Decks are saved only in the browser you made them in.** They do not sync between devices, and clearing the browser's data deletes them. Safari can also delete them after 7 days of use without a visit. To move or protect them, download a backup in Settings and restore it in the other browser.
+- **Upscaling needs a browser with WebGPU.** Start with Chrome on a Mac. A computer is faster than a phone.
+- **Not tested yet:** printing and cutting on real paper, Safari, and real phones. Testing so far has been in Chrome, at desktop and phone sizes. The sheet measurements are starting values, so rely on your own test sheet.
+
+## For developers
+
+You only need this section to change ProxyMoxy or host your own copy.
+
+### Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
@@ -25,15 +53,15 @@ npm run dev
 
 Then open the address it prints.
 
-## Put it online
+### Put it online
 
-ProxyMoxy runs on Cloudflare's free plan, as a page plus a small helper that fetches Archidekt decks. Sign in with `npx wrangler login`, then:
+ProxyMoxy runs on Cloudflare's free plan, as a page plus a small helper that fetches Archidekt decks and their custom card pictures. Sign in with `npx wrangler login`, then:
 
 ```sh
 npm run deploy
 ```
 
-## Work on it
+### Work on it
 
 `npm run check` runs the type check, lint, tests and build.
 
@@ -45,6 +73,6 @@ npm run deploy
 | `src/upscale` | Runs the upscaling model with WebGPU. `tools/pack-upscale-model.py` makes `model.bin` |
 | `src/storage` | Saves decks in the browser, and makes and restores backup files |
 | `src/ui` | The screen |
-| `worker` | The helper that fetches Archidekt decks |
+| `worker` | The helper that fetches Archidekt decks and their custom card pictures |
 
 Never commit card images, decklists or print files. This repository is public.
