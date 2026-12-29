@@ -52,14 +52,14 @@ export function UpscaleMark({ status, place }: UpscaleMarkProps) {
   return (
     <svg className="upscale-mark" data-status={status} viewBox="0 0 24 24" aria-hidden="true" {...place}>
       {isBlurry && (
-        <filter id={blur} filterUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
-          <feGaussianBlur stdDeviation="0.75" />
+        <filter id={blur} filterUnits="userSpaceOnUse" x="-4" y="-4" width="32" height="32" colorInterpolationFilters="sRGB">
+          <feGaussianBlur stdDeviation="1.4" />
         </filter>
       )}
       {!isEye && <circle cx="12" cy="12" r="11" />}
       <g filter={isBlurry ? `url(#${blur})` : undefined}>
         <path d={SHAPES[status]} />
-        {isEye && <circle className="pupil" cx="12" cy="12" r="3.4" />}
+        {isEye && <circle className="pupil" cx="12" cy="12" r={isBlurry ? 4 : 3.4} />}
       </g>
     </svg>
   );

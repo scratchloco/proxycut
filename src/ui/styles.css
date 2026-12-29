@@ -2167,11 +2167,18 @@ button.upscale-status {
 
 .upscale-mark[data-status="none"] {
   --eye: var(--paper-danger);
+  /* The blur spreads past the edge. */
+  overflow: visible;
 }
 
 .upscale-mark:has(.pupil) path {
   fill: var(--paper);
   stroke: var(--eye);
+}
+
+/* A strong blur fades the lines, so they start out thicker. */
+.upscale-mark[data-status="none"] path {
+  stroke-width: 3.4;
 }
 
 .upscale-mark .pupil {
