@@ -9,6 +9,7 @@ import {
   printedEntries,
   roomOnPage,
   MAX_COPIES,
+  type CardCopies,
   type Deck,
   type DeckAction,
   type DeckSource,
@@ -19,7 +20,7 @@ import { applyChanges, findChanges, hasNewArt, onlyMoves, type DeckChange } from
 import { amend, record, redo, startHistory, undo, type History } from "../core/history";
 import { activePaper, mergePapers, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
-import { makePrintList, withPrinted, type Printed } from "../core/printed";
+import { listOfCards, makePrintList, withPrinted, type Printed } from "../core/printed";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
 import { isSettled, picturesOf, picturesToUpscale, type DeckPicture } from "../core/upscale";
 import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
@@ -48,6 +49,7 @@ import { RecentDecks } from "./RecentDecks";
 import { ImportForm } from "./ImportForm";
 import type { MarkChange } from "./MarkOptions";
 import { MoveDialog } from "./MoveDialog";
+import { MyCardsPanel } from "./MyCardsPanel";
 import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
 import { PickCopiesDialog } from "./PickCopiesDialog";
@@ -60,8 +62,9 @@ import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
 import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
+import { makeThumb } from "./thumbnail";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
-import { lostPicturesNotice, useAutosave } from "./useAutosave";
+import { lostPicturesNotice, saveProblem as problemText, useAutosave } from "./useAutosave";
 import { useLinkedHover } from "./useLinkedHover";
 import { UpscalePanel } from "./UpscalePanel";
 import { useUpscaler } from "./useUpscaler";
@@ -134,7 +137,7 @@ interface Spot {
   page: number;
 }
 
-type MenuDialog = "decks" | "copy" | "upscale" | "print" | "settings";
+type MenuDialog = "decks" | "cards" | "copy" | "upscale" | "print" | "settings";
 
 type RefreshState =
   | { status: "idle" | "checking" }
@@ -165,6 +168,8 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [picks, setPicks] = useState<{ kind: "correction" | "list"; entryIds: ReadonlySet<string>; fromPrint?: true } | null>(null);
   const [choosingTokens, setChoosingTokens] = useState(false);
   const [message, setMessage] = useState("");
+  /** Why a card is in the deck but not in My cards. */
+  const [keepProblem, setKeepProblem] = useState<string | null>(null);
   /** The person went back to the opening page. The deck stays in memory, so nothing can be lost. */
   const [atHome, setAtHome] = useState(false);
   const isEditing = deck !== null && !atHome;
@@ -290,9 +295,36 @@ export function Editor({ library, account, start }: { library: Library; account:
     setSelectedIds(new Set());
   };
 
-  const addCustom = (card: DeckCard, quantity: number): void => {
+  const myCards = account.status === "in" ? account.cards : null;
+
+  /** Saves a card to the account in the background. The deck has it either way. */
+  const keepCard = async (card: DeckCard): Promise<void> => {
+    if (!myCards) return;
+    const name = cardName(card);
+    setKeepProblem(null);
+    try {
+      await myCards.add(card, (face) => makeThumb(face, sheet.card));
+      setMessage(`${name} saved to My cards`);
+    } catch (problem) {
+      setKeepProblem(`${name} is in this deck, but not in My cards. ${problemText(problem)} To try again, open My cards and choose "Save cards from my decks".`);
+    }
+  };
+
+  const addMyCards = (picked: CardCopies[]): void => {
+    if (!deck) return;
+    const action: DeckAction = { type: "add-my-cards", cards: picked };
+    const next = changeDeck(deck, action, capacity);
+    const [first] = picked;
+    const page = paginate(next, capacity).find((p) => p.rows.some((r) => r.card.key === first?.card.key));
+    if (first && page) focusNext.current = { cardKey: first.card.key, page: page.number };
+    setDialog(null);
+    change(action, `${plural(countCopies(next.entries) - countCopies(deck.entries), "copy", "copies")} added from My cards`);
+  };
+
+  const addCustom = (card: DeckCard, quantity: number, keep: boolean): void => {
     if (!deck) return;
     setAddingCustom(false);
+    if (keep) void keepCard(card);
     const action: DeckAction = { type: "add-custom", card, quantity };
     const landed = paginate(changeDeck(deck, action, capacity), capacity).find((p) => p.rows.some((r) => r.card === card));
     if (landed) focusNext.current = { cardKey: card.key, page: landed.number };
@@ -354,6 +386,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   const load = (loaded: Deck): void => {
     refreshRequest.current?.abort();
     saving.setNotice(null);
+    setKeepProblem(null);
     setRefresh({ status: "idle" });
     setDialog(null);
     setAtHome(false);
@@ -562,7 +595,7 @@ export function Editor({ library, account, start }: { library: Library; account:
 
   const saveProblem = (
     <div role="alert" className="save-problem">
-      {[saving.problem, saving.notice].map((text) => text && <p key={text} className="error">{text}</p>)}
+      {[saving.problem, saving.notice, keepProblem].map((text) => text && <p key={text} className="error">{text}</p>)}
       {saving.problem === LOGGED_OUT && (
         <a href={LOG_IN} target="_blank" rel="noreferrer">
           Log in (opens in a new tab)
@@ -596,6 +629,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       changes={restores}
       onOpen={openSaved}
       onAll={() => setDialog("decks")}
+      onMyCards={() => setDialog("cards")}
       onCopied={(copied) => {
         const merged = mergePapers(papers, copied);
         if (merged !== papers) dispatch({ type: "papers", papers: merged });
@@ -672,6 +706,21 @@ export function Editor({ library, account, start }: { library: Library; account:
     </PanelDialog>
   );
 
+  const cardsDialog = myCards && (
+    <PanelDialog key="cards" title="My cards" message={message} onClose={() => setDialog(null)}>
+      <MyCardsPanel
+        cards={myCards}
+        sheet={sheet}
+        deckName={isEditing ? deck.name : null}
+        onAdd={addMyCards}
+        onPrint={(picked) => {
+          load(listOfCards(picked, crypto.randomUUID()));
+          setDialog("print");
+        }}
+      />
+    </PanelDialog>
+  );
+
   const copyDialog = copying && (
     <PanelDialog
       key="copy"
@@ -719,7 +768,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} showStatus={showStatus} onShowStatus={setShowStatus} />
     </PanelDialog>
   );
-  const dialogs = dialog && { decks: decksDialog, copy: copyDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
+  const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, copy: copyDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
 
   const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />;
 
@@ -891,6 +940,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             }}
             onSearch={() => setSearching(true)}
             onAddCustom={() => setAddingCustom(true)}
+            onMyCards={myCards && (() => setDialog("cards"))}
             onSupply={(row) => setSupplying(row.card.key)}
             canAddBlank={hasRoom}
             onAddBlank={(page) => addBlank(page, Math.min(page.slots.length, capacity - 1))}
@@ -1080,16 +1130,19 @@ export function Editor({ library, account, start }: { library: Library; account:
           }}
         />
       )}
-      {addingCustom && <AddCustomDialog sheet={sheet} onAdd={addCustom} onClose={() => setAddingCustom(false)} />}
+      {addingCustom && <AddCustomDialog sheet={sheet} canKeep={myCards !== null} onAdd={addCustom} onClose={() => setAddingCustom(false)} />}
       {searching && <SearchDialog onAdd={addFound} onClose={() => setSearching(false)} />}
       {suppliedCard && (
         <AddCustomDialog
           sheet={sheet}
           card={suppliedCard}
+          canKeep={myCards !== null}
           onClose={() => setSupplying(null)}
-          onAdd={({ version }) => {
+          onAdd={(made, _, keep) => {
+            const { version } = made;
             setSupplying(null);
             if (version.status !== "custom") return;
+            if (keep) void keepCard(made);
             const action: DeckAction = { type: "use-pictures", cardKey: suppliedCard.key, faces: version.faces };
             focusCard(action, suppliedCard.key);
             change(action, `${cardName(suppliedCard)} now uses your picture`);

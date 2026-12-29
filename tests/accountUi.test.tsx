@@ -2,9 +2,11 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { customCard } from "../src/core/customCard";
 import { STARTING_PAPERS, withPaper } from "../src/core/papers";
 import { connect } from "../src/storage/account";
 import { createLibrary } from "../src/storage/library";
+import { keepPicture } from "../src/storage/pictures";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
 import { accountServer } from "./accountServer";
@@ -139,4 +141,90 @@ it("keeps the decks of someone who is logged in inside the account menu", async 
   await waitFor(() => expect(screen.queryByRole("menuitem", { name: /^Test deck/ })).toBeNull());
   await user.click(screen.getByRole("menuitem", { name: "All saved decks" }));
   expect(await screen.findByRole("dialog", { name: "Decks" })).toBeTruthy();
+});
+
+async function openWithCards() {
+  const here = memoryTables();
+  const { library, account } = await connect(here);
+  if (account.status !== "in") throw new Error("Not logged in");
+  let made = 0;
+  URL.createObjectURL = () => `blob:cards/${(made += 1)}`;
+  for (const name of ["Dragon", "Griffin"]) {
+    const url = await keepPicture(new TextEncoder().encode(name).buffer as ArrayBuffer, "image/png");
+    await account.cards.add(customCard(name, name, { url, width: 1, height: 1 }, null, 0), () => Promise.resolve(null));
+  }
+  const view = render(<App library={library} account={account} />);
+  return { account, view, user: userEvent.setup() };
+}
+
+it("prints saved cards without a deck", async () => {
+  const { user, view } = await openWithCards();
+  await user.click(await screen.findByRole("button", { name: "Account" }));
+  await user.click(screen.getByRole("menuitem", { name: "My cards" }));
+  await screen.findByRole("dialog", { name: "My cards" });
+  const copies = await screen.findByLabelText("Copies of Dragon");
+  expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Print without a deck" }));
+  expect(screen.getByText("Set how many copies you want first.")).toBeTruthy();
+  const { violations } = await axe.run(view.container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+  expect(violations).toEqual([]);
+  await user.type(copies, "3");
+  await user.type(screen.getByLabelText("Copies of Griffin"), "2");
+  await user.click(screen.getByRole("button", { name: "Print 5 without a deck" }));
+  expect(await screen.findByRole("dialog", { name: "Print this deck" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Custom cards, switch decks" })).toBeTruthy();
+  expect(document.querySelector(".stats")?.textContent).toBe("5 cards · 1 page");
+});
+
+it("adds saved cards to the open deck in one step, and deletes them for good", async () => {
+  await (await connect(memoryTables())).library.save(deck);
+  history.replaceState(null, "", "/#deck=test");
+  const { user, account } = await openWithCards();
+  const open = async (): Promise<void> => {
+    await user.click(await screen.findByRole("button", { name: "Add Card" }));
+    await user.click(screen.getByRole("menuitem", { name: "My Cards" }));
+  };
+  const stats = () => document.querySelector(".stats")?.textContent;
+  for (const total of ["5 cards · 1 page", "8 cards · 1 page"]) {
+    await open();
+    await user.type(await screen.findByLabelText("Copies of Dragon"), "2");
+    await user.type(screen.getByLabelText("Copies of Griffin"), "1");
+    await user.click(screen.getByRole("button", { name: "Add 3 to Test deck" }));
+    await waitFor(() => expect(stats()).toBe(total));
+  }
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(stats()).toBe("5 cards · 1 page");
+  await open();
+  await user.click(await screen.findByRole("button", { name: "Delete Dragon" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep" }));
+  await user.click(screen.getByRole("button", { name: "Delete for good" }));
+  await screen.findByText("Dragon deleted from My cards");
+  expect((await account.cards.list()).map((c) => c.name)).toEqual(["Griffin"]);
+});
+
+it("saves a new custom card to My cards, unless the person says not to", async () => {
+  vi.stubGlobal("Image", class {
+    src = "";
+    naturalWidth = 745;
+    naturalHeight = 1040;
+    decode = () => Promise.resolve();
+  });
+  await (await connect(memoryTables())).library.save(deck);
+  history.replaceState(null, "", "/#deck=test");
+  const { user, account } = await openWithCards();
+  const add = async (name: string, keep: boolean): Promise<void> => {
+    await user.click(await screen.findByRole("button", { name: "Add Card" }));
+    await user.click(screen.getByRole("menuitem", { name: "Custom Card" }));
+    await user.upload(screen.getByLabelText("Front image"), new File([name], `${name}.png`, { type: "image/png" }));
+    await screen.findByRole("img", { name: "Front, as cut" });
+    if (!keep) await user.click(screen.getByLabelText(/^Also save it to My cards/));
+    await user.click(screen.getByRole("button", { name: "Add card" }));
+  };
+  await add("Private", false);
+  await add("Hydra", true);
+  await screen.findByText("Hydra saved to My cards");
+  expect((await account.cards.list()).map((c) => c.name).sort()).toEqual(["Dragon", "Griffin", "Hydra"]);
+  isDown = true;
+  await add("Offline", true);
+  expect(await screen.findByText(/^Offline is in this deck, but not in My cards/)).toBeTruthy();
 });

@@ -95,6 +95,12 @@ export const countCards = (deck: Deck): number =>
 export const countBasicLands = (deck: Deck): number =>
   countCopies(deck.entries.filter((e) => isBasicLand(deck, e)));
 
+/** Copies of one card, to add to a deck. */
+export interface CardCopies {
+  card: DeckCard;
+  quantity: number;
+}
+
 export type DeckAction =
   | { type: "set-quantity"; entryId: string; quantity: number }
   | { type: "remove-copies"; entryId: string; count: number }
@@ -106,6 +112,8 @@ export type DeckAction =
   | { type: "clear-page"; rows: readonly { entryId: string; count: number }[] }
   | { type: "unpin"; entryId: string }
   | { type: "add-custom"; card: DeckCard; quantity: number }
+  /** Adds cards from the person's own collection. Ones the deck already has get more copies. */
+  | { type: "add-my-cards"; cards: readonly CardCopies[] }
   /** Adds copies of a card that was looked up by name. */
   | { type: "add-card"; card: DeckCard; quantity: number }
   /** Leaves one slot of a page empty. The cards after it shift along. */
@@ -168,6 +176,16 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
       const cards = { ...deck.cards, [card.key]: card };
       return tidy(placeCustom({ ...deck, cards }, card.key, quantity, capacity), capacity);
     }
+    case "add-my-cards":
+      return tidy(
+        action.cards.reduce((next, { card, quantity }) => {
+          const here = countCopies(next.entries.filter((e) => e.cardKey === card.key));
+          // The new one has its pictures for sure, which the one in the deck may have lost.
+          const cards = { ...next.cards, [card.key]: keepChoices(next.cards[card.key], card) };
+          return placeCustom({ ...next, cards }, card.key, Math.min(quantity, MAX_COPIES - here), capacity);
+        }, deck),
+        capacity,
+      );
     case "add-card": {
       const { card, quantity } = action;
       const here = countCopies(deck.entries.filter((e) => e.cardKey === card.key));

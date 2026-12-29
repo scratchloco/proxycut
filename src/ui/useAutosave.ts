@@ -101,7 +101,7 @@ export function deckInAddress(): string | null {
 export function lostPicturesNotice(count: number, online: boolean): string | null {
   if (count === 0) return null;
   return online
-    ? `This deck uses ${plural(count, "picture")} of yours that ${count === 1 ? "is" : "are"} not in this browser, because pictures you add are not saved to your account yet. Print it from the browser where you added them, or add the cards again.`
+    ? `This deck uses ${plural(count, "picture")} of yours that ${count === 1 ? "is" : "are"} not in this browser, because only the images in My cards are saved to your account. Print it from the browser where you added them, or add the cards again.`
     : `This browser no longer has ${plural(count, "picture")} of yours that this deck uses. Restore a backup, or add the cards again.`;
 }
 

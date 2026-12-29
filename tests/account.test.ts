@@ -4,7 +4,7 @@ import { changeDeck } from "../src/core/deck";
 import { STARTING_PAPERS, withPaper } from "../src/core/papers";
 import { connect, LOGGED_OUT } from "../src/storage/account";
 import { createLibrary, type Library } from "../src/storage/library";
-import { keepPicture } from "../src/storage/pictures";
+import { hashOf, keepPicture } from "../src/storage/pictures";
 import type { Tables } from "../src/storage/tables";
 import { accountServer, AUDIENCE, TEAM } from "./accountServer";
 import { memoryTables, testDeck } from "./helpers";
@@ -33,6 +33,8 @@ async function logIn(here: Tables = memoryTables()) {
   return { here, library, account };
 }
 const names = async (library: Library): Promise<string[]> => (await library.recent()).map((d) => d.name).sort();
+const THUMB = "data:image/jpeg;base64,AAAA";
+const noThumb = () => Promise.resolve(null);
 const deck = testDeck([{ key: "a", quantity: 2 }]);
 
 describe("the account helper", () => {
@@ -204,6 +206,90 @@ describe("an account", () => {
     await phone.library.remove("test");
     await library.tidy();
     expect(await here.keys("pictures")).toEqual([]);
+  });
+
+  it("keeps custom cards with their images, apart from any deck", async () => {
+    // Large enough to be saved in three parts.
+    const bytes = new Uint8Array(3_200_000).map((_, i) => i % 251).buffer;
+    const url = await keepPicture(bytes, "image/png");
+    const card = customCard("one", "My Dragon", { url, width: 1, height: 1 }, null, 3);
+    const mac = await logIn();
+    await mac.account.cards.add(card, () => Promise.resolve(THUMB));
+    // The same card from another deck is not saved twice.
+    await mac.account.cards.add({ ...card, key: "custom/two" }, noThumb);
+    expect(await mac.account.cards.list()).toMatchObject([{ name: "My Dragon" }]);
+
+    vi.resetModules();
+    const other = await import("../src/storage/account");
+    const here = memoryTables();
+    const phone = await other.connect(here);
+    if (phone.account.status !== "in") throw new Error("Not logged in");
+    const [saved] = await phone.account.cards.list();
+    if (!saved) throw new Error("No card");
+    const opened = await phone.account.cards.open(saved);
+    expect(opened.version).toMatchObject({ status: "custom", faces: [{ name: "My Dragon", bleed: 3 }] });
+    const [hash] = await here.keys("pictures");
+    const picture = (await here.get("pictures", hash ?? "")) as { type: string; bytes: ArrayBuffer };
+    expect(picture.type).toBe("image/png");
+    expect(Buffer.from(picture.bytes).equals(Buffer.from(bytes))).toBe(true);
+    // It stays here with no deck, so its upscaled copy does too.
+    await phone.library.tidy();
+    expect(await here.keys("pictures")).toHaveLength(1);
+
+    who = "friend@example.com";
+    expect(await (await logIn()).account.cards.list()).toEqual([]);
+    const theirs = await passOn(`/api/account/pictures/${hash}`);
+    expect(theirs.status).toBe(204);
+  });
+
+  it("keeps the image of a deleted card for as long as a deck uses it", async () => {
+    const url = await keepPicture(new TextEncoder().encode("griffin").buffer as ArrayBuffer, "image/png");
+    const card = customCard("griffin", "My Griffin", { url, width: 1, height: 1 }, null, 0);
+    const { library, account } = await logIn();
+    const isOnline = async (): Promise<boolean> => (await passOn(`/api/account/pictures/${await hashOf(new TextEncoder().encode("griffin").buffer as ArrayBuffer)}`)).status === 200;
+    await account.cards.add(card, noThumb);
+    await library.save(changeDeck(deck, { type: "add-custom", card, quantity: 1 }, 8));
+    const [saved] = await account.cards.list();
+    await account.cards.remove(saved?.id ?? "");
+    expect(await account.cards.list()).toEqual([]);
+    expect(await isOnline()).toBe(true);
+    vi.resetModules();
+    const phone = await (await import("../src/storage/account")).connect(memoryTables());
+    expect((await phone.library.open("test")).lostPictures).toBe(0);
+    await library.remove("test");
+    expect(await isOnline()).toBe(false);
+  });
+
+  it("saves the custom cards that are already in decks", async () => {
+    const make = async (name: string) =>
+      customCard(name, name, { url: await keepPicture(new TextEncoder().encode(name).buffer as ArrayBuffer, "image/png"), width: 1, height: 1 }, null, 0);
+    const [local, online] = [await make("Local"), await make("Online")];
+    const here = memoryTables();
+    await createLibrary(here).save(changeDeck({ ...deck, id: "local" }, { type: "add-custom", card: local, quantity: 1 }, 8));
+    const { library, account } = await logIn(here);
+    await library.save(changeDeck(deck, { type: "add-custom", card: online, quantity: 1 }, 8));
+
+    vi.resetModules();
+    const phone = await (await import("../src/storage/account")).connect(memoryTables());
+    if (phone.account.status !== "in") throw new Error("Not logged in");
+    expect(await phone.account.cards.addFromDecks(noThumb)).toEqual({ added: 0, missing: 1 });
+
+    expect(await account.cards.addFromDecks(noThumb)).toEqual({ added: 2, missing: 0 });
+    expect((await account.cards.list()).map((c) => c.name).sort()).toEqual(["Local", "Online"]);
+    expect(await account.cards.addFromDecks(noThumb)).toEqual({ added: 0, missing: 0 });
+  });
+
+  it("refuses images that are not what they say, or too large", async () => {
+    const send = async (body: string | ArrayBuffer, type = "image/png", hash = "a".repeat(64)): Promise<number> =>
+      (await passOn(`/api/account/pictures/${hash}`, { method: "PUT", body, headers: { "x-picture-type": type } })).status;
+    expect(await send("not that one")).toBe(400);
+    expect(await send("page", "text/html")).toBe(400);
+    expect(await send(new ArrayBuffer(20_000_001))).toBe(400);
+    const url = await keepPicture(new TextEncoder().encode("script").buffer as ArrayBuffer, "image/svg+xml");
+    const { account } = await logIn();
+    await account.cards.add(customCard("svg", "Vector", { url, width: 1, height: 1 }, null, 0), noThumb);
+    const answer = await passOn(`/api/account/pictures/${await hashOf(new TextEncoder().encode("script").buffer as ArrayBuffer)}`);
+    expect(answer.headers.get("content-type")).toBe("application/octet-stream");
   });
 
   it("is only offered where it is set up", async () => {

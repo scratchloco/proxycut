@@ -1019,6 +1019,57 @@ input[type="checkbox"] {
   width: 72px;
 }
 
+.my-cards {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.my-cards .tokens {
+  gap: 12px;
+}
+
+.my-cards .tokens li > div {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.my-cards .tokens li > div > .my-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.my-cards .tokens label {
+  font-weight: 400;
+}
+
+.my-cards .tokens input {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.no-thumb {
+  flex: none;
+  width: 73px;
+  height: 102px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.my-cards-use {
+  flex-wrap: wrap;
+}
+
+.my-cards-use button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .saved-decks {
   display: grid;
   gap: 8px;

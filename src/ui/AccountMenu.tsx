@@ -21,12 +21,13 @@ interface AccountMenuProps {
   onOpen: (id: string) => Promise<void>;
   /** Shows every deck, where they can also be deleted. */
   onAll: () => void;
+  onMyCards: () => void;
 }
 
 const MOST_SHOWN = 4;
 
 /** A login button, or a menu with the decks and choices of someone who is logged in. */
-export function AccountMenu({ account, library, openId, changes, onCopied, onOpen, onAll }: AccountMenuProps) {
+export function AccountMenu({ account, library, openId, changes, onCopied, onOpen, onAll, onMyCards }: AccountMenuProps) {
   const [decks, setDecks] = useState<readonly DeckSummary[]>([]);
   const [toCopy, setToCopy] = useState(0);
   const [isCopying, setIsCopying] = useState(false);
@@ -112,6 +113,7 @@ export function AccountMenu({ account, library, openId, changes, onCopied, onOpe
           }
           items={[
             { label: "All saved decks", onSelect: onAll },
+            { label: "My cards", onSelect: onMyCards },
             {
               label: `Copy ${toCopy > 0 ? plural(toCopy, "decklist") : "decklists"} to my account`,
               disabled: isCopying,
