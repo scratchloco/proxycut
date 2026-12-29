@@ -864,7 +864,6 @@ select {
 .custom-icon svg,
 .dismiss svg,
 .page-heading svg,
-.drag-hint,
 .icon-button svg {
   display: block;
   width: 18px;
@@ -944,11 +943,11 @@ select {
 }
 
 .card-row {
+  --row: var(--surface);
   position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 8px;
   margin: 1px -8px;
   padding: 2px 8px;
   border-radius: var(--radius-control);
@@ -956,7 +955,8 @@ select {
 }
 
 .card-row:is(:hover, [data-linked]) {
-  background: var(--canvas);
+  --row: var(--canvas);
+  background: var(--row);
 }
 
 .card-row[data-linked] {
@@ -964,7 +964,8 @@ select {
 }
 
 .card-row[data-selected="true"] {
-  background: var(--accent-soft);
+  --row: var(--accent-soft);
+  background: var(--row);
   box-shadow: inset 3px 0 var(--accent);
 }
 
@@ -1003,16 +1004,19 @@ button.thumbnail:hover {
 
 .card-name {
   display: block;
-  overflow-wrap: anywhere;
+  overflow: hidden;
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .card-version {
   display: flex;
   flex-wrap: wrap;
+  min-height: 24px;
   align-items: center;
   gap: 2px 8px;
 }
@@ -1046,34 +1050,55 @@ button.thumbnail:hover {
   font-size: 0.875rem;
 }
 
-/* The actions keep their space while they are hidden, so nothing jumps when they appear. */
-.row-cluster,
-.card-row-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-
+/* Lined up with the first two lines, and clear of any note below them. */
 .row-cluster {
-  gap: 4px;
-  margin-left: auto;
+  --size: 28px;
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  margin-top: calc((43px - var(--size)) / 2);
 }
 
+/* These lie over the end of the card's name, so a row never changes height when they appear. */
 .card-row-actions {
+  position: absolute;
+  right: 100%;
+  display: flex;
+  background: var(--row);
+  /* Softens the edge where a long line runs under the buttons. */
+  box-shadow: -6px 0 6px var(--row);
   opacity: 0;
+  pointer-events: none;
 }
 
-.card-row:is(:hover, :focus-within, [data-selected="true"]) .card-row-actions {
+.card-row:is(:hover, [data-selected="true"], :has(:focus-visible)) .card-row-actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
-.card-row-actions .icon-button {
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
+.card-row:is(:hover, [data-selected="true"], :has(:focus-visible)) .card-name {
+  margin-right: 88px;
 }
 
-.card-row-actions .icon-button svg {
+.row-cluster :is(.icon-button, button.quantity) {
+  width: var(--size);
+  height: var(--size);
+  min-height: 0;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 50%;
+  background: none;
+}
+
+.row-cluster :is(.icon-button, button.quantity):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.row-cluster :is(.icon-button, button.quantity):active {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.row-cluster .icon-button svg {
   width: 18px;
 }
 
@@ -1086,9 +1111,6 @@ button.thumbnail:hover {
 }
 
 button.quantity {
-  min-width: 32px;
-  min-height: 28px;
-  padding: 0 6px;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -1330,10 +1352,10 @@ button.quantity {
   outline: 3px solid #0f766e;
 }
 
-.slot-spot .icon-button,
-.drag-hint {
+.slot-spot .icon-button {
   position: absolute;
   top: 4px;
+  right: 4px;
   width: 28px;
   height: 28px;
   min-height: 28px;
@@ -1345,26 +1367,8 @@ button.quantity {
   pointer-events: none;
 }
 
-.slot-spot .icon-button {
-  right: 4px;
-}
-
-.drag-hint {
-  left: 4px;
-  padding: 5px;
-}
-
-.sheet .slot-spot .drag-hint {
-  inset: 4px auto auto 4px;
-  width: 28px;
-  height: 28px;
-}
-
-.slot-spot:is(:hover, :focus-within) :is(.icon-button, .drag-hint) {
-  opacity: 1;
-}
-
 .slot-spot:is(:hover, :focus-within) .icon-button {
+  opacity: 1;
   pointer-events: auto;
 }
 
@@ -1826,33 +1830,31 @@ button.upscale-status {
   }
 }
 
-/* Tapping a card selects it, and then its actions get a line of their own with room for a finger. */
+/* Tapping a card selects it, which shows its actions. They are larger here, for a finger. */
 @media (hover: none) {
-  .card-row:not([data-selected="true"]) .card-row-actions:not(:has(:focus-visible)) {
-    position: absolute;
-    right: 0;
-    opacity: 0;
-    pointer-events: none;
+  .row-cluster {
+    --size: 38px;
   }
 
-  .card-row[data-selected="true"] .row-cluster {
-    flex-basis: 100%;
-    justify-content: flex-end;
+  .card-row:is(:hover, [data-selected="true"], :has(:focus-visible)) .card-name {
+    margin-right: 118px;
   }
 
   .card-row {
-    padding-block: 5px;
-  }
-
-  .card-row-actions .icon-button,
-  button.quantity {
-    width: 44px;
-    height: 44px;
+    padding-block: 4px;
   }
 }
 
 @media (max-width: 360px) {
   .toolbar-actions .icon-button {
     width: 32px;
+  }
+
+  .row-cluster {
+    --size: 30px;
+  }
+
+  .card-row:is(:hover, [data-selected="true"], :has(:focus-visible)) .card-name {
+    margin-right: 94px;
   }
 }

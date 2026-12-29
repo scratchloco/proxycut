@@ -192,7 +192,7 @@ function CardRow({ row, page, selected, onToggle, onQuantity, onRemove, onMove, 
         </button>
       )}
       <div className="card-row-main">
-        <label className="card-name" htmlFor={`select-${page.number}-${entry.id}`}>
+        <label className="card-name" htmlFor={`select-${page.number}-${entry.id}`} title={name}>
           {name}
         </label>
         <p className="card-version">
