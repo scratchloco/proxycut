@@ -1,0 +1,67 @@
+# Changelog
+
+What changed in ProxyMoxy, newest first. Dates are US Central time, and each number links to the pull request with the full details.
+
+## December 30, 2026
+
+### Features
+
+- **Teal colors are back.** Light mode, dark mode and the logos return to the original teal, replacing the orange from December 29. ([#37](https://github.com/scratchloco/proxymoxy/pull/37))
+
+### Small changes and fixes
+
+- On the opening page, Settings moved to the top right corner and Get Deck moved to the right of the link field. ([#39](https://github.com/scratchloco/proxymoxy/pull/39))
+- Menus are wider, so items such as "Search by Name" stay on one line. ([#38](https://github.com/scratchloco/proxymoxy/pull/38))
+- The keyboard focus outline shows on all four sides of every menu item. "All saved decks" is now called "My decks". ([#40](https://github.com/scratchloco/proxymoxy/pull/40))
+
+## December 29, 2026
+
+### Features
+
+- **Log in to save decks online.** People who were invited can open their decks and paper presets on any device. ProxyMoxy still works without a login. ([#28](https://github.com/scratchloco/proxymoxy/pull/28))
+- **My cards.** When you are logged in, custom cards are saved to your account, apart from any deck. Add them to other decks, or print them by themselves. ([#30](https://github.com/scratchloco/proxymoxy/pull/30))
+- **Group cards by kind.** One tap moves all cards of a type, or all full art or borderless cards, to their own pages. "Reset to fewest pages" packs the deck together again. ([#33](https://github.com/scratchloco/proxymoxy/pull/33))
+- **Page names.** Grouped pages are named after their group, and you can rename any page. ([#34](https://github.com/scratchloco/proxymoxy/pull/34))
+- **Card buttons on the page previews.** Move, remove or change the quantity of a card right on its page. ([#35](https://github.com/scratchloco/proxymoxy/pull/35))
+- **Print again without starting over.** Print only what is new or changed, make a correction set of copies that came out badly, save a print list, or fill a page with one card. ([#19](https://github.com/scratchloco/proxymoxy/pull/19))
+- **Search for cards by name,** and leave blank slots on a page. Custom art uploaded to Archidekt now loads too. ([#21](https://github.com/scratchloco/proxymoxy/pull/21))
+- **New opening page.** It has one field for a deck link, with your recent decks below. ([#22](https://github.com/scratchloco/proxymoxy/pull/22))
+- **Paste a whole decklist into the link field.** This came with support for Moxfield and MTGGoldfish links, which was removed later the same day. ([#24](https://github.com/scratchloco/proxymoxy/pull/24))
+
+### Small changes and fixes
+
+- Moxfield and MTGGoldfish links now show a message that asks you to paste the decklist instead, because those links only led to copying the list by hand. ([#36](https://github.com/scratchloco/proxymoxy/pull/36))
+- Log in moved to the top right corner, with an account menu once you are logged in. ([#29](https://github.com/scratchloco/proxymoxy/pull/29))
+- Choosing a card selects only that card. A Select button turns on choosing several. ([#20](https://github.com/scratchloco/proxymoxy/pull/20))
+- Upscaled art is marked with a wand and a green check, and other art with a wand and a red x. ([#31](https://github.com/scratchloco/proxymoxy/pull/31))
+- Upscale icons on the page previews are off by default, with a button above the pages to show them. ([#32](https://github.com/scratchloco/proxymoxy/pull/32))
+- Two-sided pages are numbered as a pair, such as 13F for the front and 13B for the back. ([#26](https://github.com/scratchloco/proxymoxy/pull/26))
+- Settings holds only what has no other place in the app. ([#25](https://github.com/scratchloco/proxymoxy/pull/25))
+- Light and dark mode changed to AetherGate's orange. This was undone on December 30. ([#23](https://github.com/scratchloco/proxymoxy/pull/23))
+- The readme starts with the link to the app and how to make a deck. ([#27](https://github.com/scratchloco/proxymoxy/pull/27))
+
+## December 28, 2026
+
+### Features
+
+- **Turn a decklist into pages.** Paste an Archidekt link or a decklist, check every page, and change or move cards with undo. ([#1](https://github.com/scratchloco/proxymoxy/pull/1))
+- **PDFs that are ready to print.** One file for one-sided sheets and one for two-sided sheets, with bleed, page labels and optional card backs. ([#4](https://github.com/scratchloco/proxymoxy/pull/4))
+- **Test sheet and cut files.** Check your printer and Silhouette Cameo before you print a deck. ([#2](https://github.com/scratchloco/proxymoxy/pull/2))
+- **Marks for cutting by hand.** The marks for the Cameo are now called Cameo Marks and can be turned off. ([#18](https://github.com/scratchloco/proxymoxy/pull/18))
+- **Upscale card art in the browser.** Doubles the detail of card art, with a slider to compare it with the original. ([#14](https://github.com/scratchloco/proxymoxy/pull/14))
+- **Upscale one card, or only the cards you select.** ([#17](https://github.com/scratchloco/proxymoxy/pull/17))
+- **Choose the art.** Pick any version of a card, get a warning about blurry scans, add the tokens your deck makes, and save settings for each paper. ([#7](https://github.com/scratchloco/proxymoxy/pull/7))
+- **Refresh from Archidekt, select several cards, and add custom cards.** You review every change from Archidekt before it is made. ([#3](https://github.com/scratchloco/proxymoxy/pull/3))
+- **Saved decks.** Decks save in the browser as you work, with a list of recent decks and a backup file. ([#5](https://github.com/scratchloco/proxymoxy/pull/5))
+- **Drop a card in an exact spot.** Before, dragging a card within its own page did nothing. ([#16](https://github.com/scratchloco/proxymoxy/pull/16))
+- **New look.** Adds the logo, the teal colors, dark mode and a one-row header. ([#10](https://github.com/scratchloco/proxymoxy/pull/10))
+- **New card list.** Shorter rows, hidden maybeboard and basic lands, and highlighting that links the list to the pages. ([#11](https://github.com/scratchloco/proxymoxy/pull/11))
+
+### Small changes and fixes
+
+- Refreshing from Archidekt keeps the deck's order, and new cards go at the end. ([#6](https://github.com/scratchloco/proxymoxy/pull/6))
+- Switch decks from the deck title in the header. ([#12](https://github.com/scratchloco/proxymoxy/pull/12))
+- The options moved into a Settings window. ([#8](https://github.com/scratchloco/proxymoxy/pull/8))
+- Decks, printing and Settings open from icon buttons at the top right. ([#9](https://github.com/scratchloco/proxymoxy/pull/9))
+- Buttons in the card list are simpler, and rows stay one height. ([#15](https://github.com/scratchloco/proxymoxy/pull/15))
+- Buttons, menus and dialogs have rounder corners. ([#13](https://github.com/scratchloco/proxymoxy/pull/13))
