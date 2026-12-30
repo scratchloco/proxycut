@@ -1,7 +1,6 @@
 import type { CardFace, CardRequest, CardVersion, DeckCard } from "../core/cards";
 import type { Deck, Entry } from "../core/deck";
-import { readDeckLink, SITE_NAMES, SITES, type DeckLink } from "../core/sites";
-import { fetchArchidektDeck } from "./archidekt";
+import { archidektDeckId, fetchArchidektDeck } from "./archidekt";
 import { readDecklist } from "./decklist";
 import { ImportError } from "./errors";
 import { keepPicture } from "../storage/pictures";
@@ -13,14 +12,12 @@ export interface ImportOptions {
   onProgress?: (message: string) => void;
   /** Categories to print even though the deck site does not count them in the deck. */
   include?: readonly string[];
-  /** The deck that a pasted list was copied from, for sites that ProxyMoxy may not fetch from. */
-  copiedFrom?: DeckLink;
 }
 
-/** Turns a deck link or a pasted decklist into a deck that is ready to lay out. */
+/** Turns an Archidekt link or a pasted decklist into a deck that is ready to lay out. */
 export async function importDeck(text: string, options: ImportOptions = {}): Promise<Deck> {
-  const link = options.copiedFrom ?? readDeckLink(text);
-  const requested = await readInput(text, options);
+  const archidektId = archidektDeckId(text);
+  const requested = await readInput(text, archidektId, options);
   const custom = requested.custom ?? [];
   if (requested.cards.length + custom.length === 0) throw new ImportError("This deck has no cards to print.");
 
@@ -71,9 +68,9 @@ export async function importDeck(text: string, options: ImportOptions = {}): Pro
     includeBasicLands: false,
     cardBack: null,
     notes: requested.notes,
-    source: link
+    source: archidektId
       ? {
-          ...link,
+          archidektId,
           copies: Object.fromEntries(entries.map((e) => [e.cardKey, e.quantity])),
           leftOut: requested.leftOut ?? [],
         }
@@ -120,23 +117,30 @@ const missingKey = ({ name, setCode, collectorNumber }: CardRequest): string =>
 /** An address on its own, with or without https. */
 const looksLikeLink = (text: string): boolean => /^(?:https?:\/\/\S+|[\w-]+(?:\.[\w-]+)+\/\S*)$/i.test(text);
 
-async function readInput(text: string, { copiedFrom, include, signal, onProgress }: ImportOptions): Promise<RequestedDeck> {
+/** Popular sites that ProxyMoxy may not fetch decks from. */
+const PASTE_ONLY = [
+  { name: "Moxfield", link: /^(?:https?:\/\/)?(?:www\.)?moxfield\.com(?:[/?#]|$)/i },
+  { name: "MTGGoldfish", link: /^(?:https?:\/\/)?(?:www\.)?mtggoldfish\.com(?:[/?#]|$)/i },
+];
+
+/** What to do with a link that ProxyMoxy cannot open, or null when the text is not one. */
+export function explainLink(text: string): string | null {
   const input = text.trim();
-  if (copiedFrom) {
-    const { name } = SITES[copiedFrom.site];
-    if (!input) throw new ImportError(`Add the list from ${name} first.`);
-    if (looksLikeLink(input)) throw new ImportError(`That is a link. Add the list from ${name} here instead.`);
-    return { ...readDecklist(input), name: `${name} deck` };
+  if (archidektDeckId(input)) return null;
+  const site = PASTE_ONLY.find(({ link }) => link.test(input) && !/\s/.test(input));
+  if (site) return `ProxyMoxy cannot open ${site.name} links. Copy the decklist from ${site.name} and paste that instead.`;
+  if (!looksLikeLink(input)) return null;
+  return "That link is not an Archidekt deck. Paste a link like archidekt.com/decks/123456, or the decklist itself.";
+}
+
+async function readInput(text: string, id: string | null, options: ImportOptions): Promise<RequestedDeck> {
+  const input = text.trim();
+  if (!input) throw new ImportError("Paste an Archidekt deck link or a decklist first.");
+  if (id) {
+    options.onProgress?.("Getting the deck from Archidekt");
+    return fetchArchidektDeck(id, options.include, options.signal);
   }
-  if (!input) throw new ImportError(`Paste a deck link from ${SITE_NAMES}, or a decklist, first.`);
-  const link = readDeckLink(input);
-  if (link?.site === "archidekt") {
-    onProgress?.("Getting the deck from Archidekt");
-    return fetchArchidektDeck(link.id, include, signal);
-  }
-  if (link) throw new ImportError(`ProxyMoxy cannot fetch decks from ${SITES[link.site].name}. Paste the decklist instead.`);
-  if (looksLikeLink(input)) {
-    throw new ImportError(`That link is not a deck ProxyMoxy can open. Paste a deck link from ${SITE_NAMES}, or the decklist itself.`);
-  }
+  const problem = explainLink(input);
+  if (problem) throw new ImportError(problem);
   return readDecklist(input);
 }

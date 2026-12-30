@@ -2,6 +2,11 @@ import { MADE_ON_ARCHIDEKT } from "../core/cards";
 import { ImportError } from "./errors";
 import { plural, type RequestedCard, type RequestedCustom, type RequestedDeck } from "./request";
 
+const DECK_LINK = /^(?:https?:\/\/)?(?:www\.)?archidekt\.com\/(?:api\/)?decks\/(\d{1,12})(?:[/?#]\S*)?$/i;
+
+/** The deck number in an Archidekt link, or null when the text is not one. */
+export const archidektDeckId = (text: string): string | null => DECK_LINK.exec(text.trim())?.[1] ?? null;
+
 export async function fetchArchidektDeck(
   id: string,
   include: readonly string[] = [],

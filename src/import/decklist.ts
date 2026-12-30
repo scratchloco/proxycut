@@ -2,7 +2,6 @@ import type { CardRequest } from "../core/cards";
 import { MAX_COPIES } from "../core/deck";
 import { ImportError } from "./errors";
 import { plural, type RequestedDeck } from "./request";
-import { SITE_NAMES } from "../core/sites";
 
 // "1x Sol Ring (cmm) 217 *F* [Ramp]". Only the name is required.
 const LINE =
@@ -57,7 +56,7 @@ export function readDecklist(text: string): RequestedDeck {
   }
 
   if (cards.length === 0) {
-    throw new ImportError(`No cards found. Paste a deck link from ${SITE_NAMES}, or a list with one card on each line.`);
+    throw new ImportError("No cards found. Paste an Archidekt deck link, or a list with one card on each line.");
   }
   const notes: string[] = [];
   if (leftOut > 0) notes.push(`${plural(leftOut, "card")} left out from the sideboard or maybeboard.`);

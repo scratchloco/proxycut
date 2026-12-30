@@ -8,9 +8,8 @@ It runs in your browser. There is nothing to install, and you do not need an acc
 
 ## Make a deck
 
-1. **Paste a deck link** from Archidekt, Moxfield or MTGGoldfish and choose Get Deck. For a list from anywhere else, choose "Paste a decklist instead". Lists with set codes and collector numbers get the exact versions.
-   - **Archidekt** decks load by themselves, unless they are private.
-   - **Moxfield and MTGGoldfish** take one extra step, because ProxyMoxy does not fetch decks from them. It shows you how to copy or download the list, and you add it there. Some MTGGoldfish cards may ask you to confirm the version.
+1. **Paste an Archidekt deck link** and choose Get Deck. Private decks do not load.
+   - **For a deck from Moxfield, MTGGoldfish or anywhere else,** copy the decklist there and choose "Paste a decklist instead". Lists with set codes and collector numbers get the exact versions. Some MTGGoldfish cards may ask you to confirm the version.
 2. **Check the pages.** Each US Letter sheet holds 8 cards. Change quantities, remove cards, or drag them to another spot, from the list or on the pages, and undo anything.
 3. **Upscale the art** if you want sharper prints. This step is optional.
 4. **Choose Print / Export PDF.** You get one file for one-sided sheets and one for two-sided sheets, depending on what the deck needs.
@@ -27,7 +26,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Name your pages.** Choose "Rename page" from a page's menu in the card list. The page number stays beside the name.
 - **Print backs.** Double-faced cards print with each back placed behind its front, or with both faces on one side. You can also add your own card back image.
 - **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
-- **Keep up with your deck.** Re-sync a linked deck, then choose which changes to accept. Moxfield and MTGGoldfish decks need a fresh copy of the list each time.
+- **Keep up with your deck.** Re-sync a deck from Archidekt, then choose which changes to accept.
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
 - **Save settings for each paper.** Each preset keeps its own measurements, back alignment and notes.
 
@@ -42,7 +41,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Without a login, decks are saved only in the browser you made them in.** They do not sync between devices, and clearing the browser's data deletes them. Safari can also delete them after 7 days of use without a visit. To move or protect them, download a backup in Settings and restore it in the other browser.
 - **People who were invited can log in** at the top right to save decks, paper presets and My cards online and open them on any device. If two devices change the same deck, both versions are kept. The images in My cards are saved online too. Other pictures you add, such as card backs, and upscaled art stay on the device where you added or made them.
 - **Upscaling needs a browser with WebGPU.** Start with Chrome on a Mac. A computer is faster than a phone.
-- **Not tested yet:** printing and cutting on real paper, Safari, real phones, and the copy steps on the real Moxfield and MTGGoldfish sites. Testing so far has been in Chrome, at desktop and phone sizes. The sheet measurements are starting values, so rely on your own test sheet.
+- **Not tested yet:** printing and cutting on real paper, Safari, real phones, and lists copied from the real Moxfield and MTGGoldfish sites. Testing so far has been in Chrome, at desktop and phone sizes. The sheet measurements are starting values, so rely on your own test sheet.
 
 ## For developers
 
@@ -83,7 +82,7 @@ Each person's decks and cards are in a Durable Object of their own. Someone you 
 
 | Folder | What it does |
 | --- | --- |
-| `src/import` | Reads Archidekt decks and lists from other sites, and finds each version on Scryfall |
+| `src/import` | Reads Archidekt decks and pasted lists, and finds each version on Scryfall |
 | `src/core` | Decides what goes on each page and where everything sits on the sheet, in millimetres |
 | `src/export` | Prepares card art and writes PDFs |
 | `src/upscale` | Runs the upscaling model with WebGPU. `tools/pack-upscale-model.py` makes `model.bin` |

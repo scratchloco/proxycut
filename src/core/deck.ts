@@ -18,7 +18,6 @@ import {
 import { paginate } from "./pagination";
 import { placeCopies, type Placing, type Spot } from "./place";
 import type { Printed } from "./printed";
-import type { DeckLink } from "./sites";
 
 /** Some copies of a card. Copies placed by hand live in their own entry, pinned to a page. */
 export interface Entry {
@@ -51,7 +50,8 @@ export interface LeftOut {
 }
 
 /** Where a deck came from, and what it held when it was last loaded or refreshed. */
-export interface DeckSource extends DeckLink {
+export interface DeckSource {
+  archidektId: string;
   /** Copies of each card, by card key. */
   copies: Readonly<Record<string, number>>;
   /** Decks saved by an earlier version do not have this until they are refreshed. */
