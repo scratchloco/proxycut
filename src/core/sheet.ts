@@ -11,7 +11,13 @@ export const CUT_MARK_STYLES = {
   lines: "Full lines around every card",
 } as const;
 
-export const CUT_MARK_COLORS = { contrast: "Black and white", magenta: "Magenta", gray: "Gray" } as const;
+export const CUT_MARK_COLORS = {
+  contrast: "Black and white",
+  green: "Light green",
+  yellow: "Yellow",
+  magenta: "Magenta",
+  gray: "Gray",
+} as const;
 
 export const CUT_MARK_WIDTHS = { thin: "Thin (0.2 mm)", medium: "Medium (0.35 mm)", thick: "Thick (0.5 mm)" } as const;
 

@@ -6,7 +6,7 @@ export interface CutMarks {
   black: Rect[];
   /** Drawn over the black. */
   white: Rect[];
-  /** Every mark, when they print in one colour instead. */
+  /** The marks when they print in one colour instead. */
   colored: Rect[];
 }
 
@@ -26,7 +26,15 @@ const CLEAR = 15;
 /** Kept free between the lines and the path from one Cameo mark to the next. */
 const CLEAR_OF_PATH = 2;
 
-const COLORS: Record<CutMarkLook["color"], Rgb> = { contrast: [0, 0, 0], magenta: [230, 0, 126], gray: [140, 140, 140] };
+const COLORS: Record<CutMarkLook["color"], Rgb> = {
+  contrast: [0, 0, 0],
+  green: [130, 235, 90],
+  yellow: [255, 225, 0],
+  magenta: [230, 0, 126],
+  gray: [140, 140, 140],
+};
+/** Too light to see on white paper, so their lines in the margin stay black. */
+const LIGHT: ReadonlySet<CutMarkLook["color"]> = new Set(["green", "yellow"]);
 
 /** The colour of the marks that are not black and white. */
 export const markColor = ({ cutMarkLook }: SheetSettings): Rgb => COLORS[cutMarkLook.color];
@@ -114,8 +122,11 @@ export function cutMarks(layout: SheetLayout, used: readonly number[], settings:
   }
 
   const cameoMarks = printsCameoMarks(settings) ? layout.marks : [];
-  const ink = [...black.values(), ...[...lines.values()].filter((line) => cameoMarks.every((mark) => distance(line, mark) >= CLEAR))];
-  return color === "contrast" ? { black: ink, white: [...white.values()], colored: [] } : { black: [], white: [], colored: ink };
+  const besideCards = [...black.values()];
+  const inMargin = [...lines.values()].filter((line) => cameoMarks.every((mark) => distance(line, mark) >= CLEAR));
+  if (color === "contrast") return { black: [...besideCards, ...inMargin], white: [...white.values()], colored: [] };
+  if (LIGHT.has(color)) return { black: inMargin, white: [], colored: besideCards };
+  return { black: [], white: [], colored: [...besideCards, ...inMargin] };
 }
 
 /** The empty space between two shapes, or 0 when they touch. */

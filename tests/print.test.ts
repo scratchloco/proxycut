@@ -149,6 +149,16 @@ describe("marks for cutting by hand", () => {
     });
   });
 
+  it.each(["green", "yellow"] as const)("keep the lines on white paper black when the color is light (%s)", (color) => {
+    const { black, white, colored } = cutMarks(layout, all, { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, color } });
+    expect(white).toEqual([]);
+    expect(black.length).toBeGreaterThan(0);
+    expect(black.every(inMargin)).toBe(true);
+    // Every light mark is on the printed bleed of a card.
+    expect(colored.length).toBeGreaterThan(0);
+    expect(colored.some(inMargin)).toBe(false);
+  });
+
   it("print in one color when asked, in the same places", () => {
     const marks = (color: CutMarkLook["color"]) => cutMarks(layout, all, { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, color } });
     const contrast = marks("contrast");
