@@ -112,7 +112,7 @@ export function AccountMenu({ account, library, openId, changes, onCopied, onOpe
               : []
           }
           items={[
-            { label: "All saved decks", onSelect: onAll },
+            { label: "My decks", onSelect: onAll },
             { label: "My cards", onSelect: onMyCards },
             {
               label: `Copy ${toCopy > 0 ? plural(toCopy, "decklist") : "decklists"} to my account`,
