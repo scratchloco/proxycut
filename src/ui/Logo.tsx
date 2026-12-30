@@ -10,8 +10,7 @@ export function Logo({ large = false, onHome }: LogoProps) {
     <>
       <svg viewBox="92 20 328 472" aria-hidden="true">
         <rect className="logo-frame" x="108" y="36" width="296" height="440" rx="42" />
-        <path className="logo-left" d="M162 152h43l51 91v69l-54-98v146h-40z" />
-        <path className="logo-right" d="M350 152h-43l-51 91v69l54-98v146h40z" />
+        <path className="logo-letter" d="M162 152h43l51 91 51-91h43v208h-40V214l-54 98-54-98v146h-40z" />
       </svg>
       <span>
         Proxy<b>Moxy</b>
