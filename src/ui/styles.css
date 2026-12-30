@@ -1249,6 +1249,11 @@ select {
   text-align: left;
 }
 
+/* Items touch, so an outline around one would be covered by the next. This one is drawn inside the item. */
+.menu [role="menuitem"]:focus-visible {
+  outline-offset: -3px;
+}
+
 .menu a[role="menuitem"] {
   display: flex;
   align-items: center;

@@ -139,7 +139,7 @@ it("keeps the decks of someone who is logged in inside the account menu", async 
   await user.click(screen.getByRole("button", { name: "Account" }));
   expect(await screen.findByRole("menuitem", { name: /^Second deck/ })).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole("menuitem", { name: /^Test deck/ })).toBeNull());
-  await user.click(screen.getByRole("menuitem", { name: "All saved decks" }));
+  await user.click(screen.getByRole("menuitem", { name: "My decks" }));
   expect(await screen.findByRole("dialog", { name: "Decks" })).toBeTruthy();
 });
 
