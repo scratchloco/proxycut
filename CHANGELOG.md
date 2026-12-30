@@ -8,6 +8,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 
 - **Teal colors are back.** Light mode, dark mode and the logos return to the original teal, replacing the orange from December 29. ([#37](https://github.com/scratchloco/proxymoxy/pull/37))
 - **Choose Cameo or Hand cut.** This is in Settings, under "Print format", and replaces the separate switches for marks. Each keeps its own settings. Hand cut can fit 9 cards on a portrait page, or print cards with no gap so that neighbors share one cut. You can also choose where cut marks go, their color, their thickness and their distance from the bleed. ([#44](https://github.com/scratchloco/proxymoxy/pull/44))
+- **Help for every print setting.** Tap the "?" beside a setting to see what it is for. ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
 
 ### Small changes and fixes
 
@@ -16,6 +17,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 - The keyboard focus outline shows on all four sides of every menu item. "All saved decks" is now called "My decks". ([#40](https://github.com/scratchloco/proxymoxy/pull/40))
 - The M in the logo and the browser tab icon is now all one darker teal. ([#41](https://github.com/scratchloco/proxymoxy/pull/41))
 - Every pull request now adds its own line to this changelog. ([#43](https://github.com/scratchloco/proxymoxy/pull/43))
+- Paper presets are no longer in Settings. The one you were using stays in effect, and the others stay saved. The gap, bleed and back alignment are now in "Sheet measurements" under "Print format". ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
 
 ## December 29, 2026
 

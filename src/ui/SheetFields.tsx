@@ -1,16 +1,20 @@
 import { useId } from "react";
 import { backOf, isPortrait, LETTER_SHEET, type BackCorrection, type SheetSettings } from "../core/sheet";
+import { HelpTip } from "./HelpTip";
 
 interface Measurement {
   label: string;
+  /** What it is for. */
+  help: string;
   /** Smallest and largest value allowed. */
   range: readonly [number, number];
   read: (sheet: SheetSettings) => number;
   write: (sheet: SheetSettings, value: number) => SheetSettings;
 }
 
-const mark = (label: string, key: keyof SheetSettings["marks"]): Measurement => ({
+const mark = (label: string, key: keyof SheetSettings["marks"], help: string): Measurement => ({
   label,
+  help,
   range: [0, 40],
   read: (sheet) => sheet.marks[key],
   write: (sheet, value) => ({ ...sheet, marks: { ...sheet.marks, [key]: value } }),
@@ -18,13 +22,15 @@ const mark = (label: string, key: keyof SheetSettings["marks"]): Measurement => 
 
 const GAP: Measurement = {
   label: "Gap between cards",
+  help: "The space between neighboring cards. Their art runs into it, so a cut that is slightly off does not leave a white edge. If you cut with a Cameo, download the cut file again after changing this.",
   range: [0, 40],
   read: (sheet) => sheet.gap,
   write: (sheet, gap) => ({ ...sheet, gap }),
 };
 
-const back = (label: string, key: keyof BackCorrection): Measurement => ({
+const back = (label: string, key: keyof BackCorrection, help: string): Measurement => ({
   label,
+  help,
   range: [-5, 5],
   read: (sheet) => backOf(sheet)[key],
   write: (sheet, value) => ({ ...sheet, [isPortrait(sheet) ? "portraitBack" : "back"]: { ...backOf(sheet), [key]: value } }),
@@ -34,10 +40,26 @@ type Groups = Readonly<Record<string, readonly Measurement[]>>;
 
 const CAMEO_MARKS: Groups = {
   "Cameo Marks": [
-    mark("Distance from paper edge", "inset"),
-    mark("Square size", "squareSize"),
-    mark("Arm length", "armLength"),
-    mark("Line thickness", "lineThickness"),
+    mark(
+      "Distance from paper edge",
+      "inset",
+      "How far the three marks sit from the edge of the paper. Raise it if your printer cuts the marks off. Silhouette Studio calls this inset.",
+    ),
+    mark(
+      "Square size",
+      "squareSize",
+      "How wide and tall the solid square at the top left is. Keep the starting value unless the square in Silhouette Studio is a different size.",
+    ),
+    mark(
+      "Arm length",
+      "armLength",
+      "How long the lines of the two corner marks are, at the top right and bottom left. Silhouette Studio calls this length.",
+    ),
+    mark(
+      "Line thickness",
+      "lineThickness",
+      "How thick the lines of the two corner marks are. Silhouette Studio calls this thickness.",
+    ),
   ],
 };
 
@@ -45,9 +67,31 @@ const CAMEO_MARKS: Groups = {
 const groupsFor = (sheet: SheetSettings): Groups => ({
   Cards: [
     ...(sheet.touching ? [] : [GAP]),
-    { label: "Bleed around the outside", range: [0, 40], read: (s) => s.outerBleed, write: (s, outerBleed) => ({ ...s, outerBleed }) },
+    {
+      label: "Bleed around the outside",
+      help: "How far the art prints past the outer edges of the whole block of cards. It keeps a cut that is slightly off from leaving a white edge. Between cards, the gap does this.",
+      range: [0, 40],
+      read: (s) => s.outerBleed,
+      write: (s, outerBleed) => ({ ...s, outerBleed }),
+    },
   ],
-  Backs: [back("Move right", "right"), back("Move down", "down"), back("Turn clockwise, in degrees", "clockwiseDegrees")],
+  Backs: [
+    back(
+      "Move right",
+      "right",
+      "Shifts every printed back to the right, for when backs do not line up with their fronts. Use a minus number to shift left. The test sheet shows how much you need.",
+    ),
+    back(
+      "Move down",
+      "down",
+      "Shifts every printed back down, for when backs do not line up with their fronts. Use a minus number to shift up. The test sheet shows how much you need.",
+    ),
+    back(
+      "Turn clockwise, in degrees",
+      "clockwiseDegrees",
+      "Turns every printed back a little, for when backs come out tilted compared to their fronts. Use a minus number to turn the other way.",
+    ),
+  ],
 });
 
 interface SheetFieldsProps {
@@ -55,10 +99,10 @@ interface SheetFieldsProps {
   onChange: (sheet: SheetSettings, announcement: string) => void;
 }
 
-/** Where the cards sit on the sheet, and what prints in its margin. */
-export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
+/** What prints in the margin of each sheet, besides marks. */
+export function MarginLabelField({ sheet, onChange }: SheetFieldsProps) {
   return (
-    <>
+    <div className="help-area with-help">
       <label className="field-inline">
         <input
           type="checkbox"
@@ -67,6 +111,17 @@ export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
         />
         Print the deck name and page number in the margin
       </label>
+      <HelpTip topic="Deck name and page number">
+        Helps you keep sheets in order and match backs to fronts. It prints at the bottom of the paper, outside the cards.
+      </HelpTip>
+    </div>
+  );
+}
+
+/** Where the cards and their backs sit on the sheet. */
+export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
+  return (
+    <>
       <p className="hint">
         {sheet.paper.name}, in millimeters. These are starting values until a test sheet has been printed and cut.
       </p>
@@ -98,7 +153,7 @@ function Measurements({ sheet, groups, resetLabel, onChange }: MeasurementsProps
       {Object.entries(groups).map(([group, inGroup]) => (
         <fieldset key={group} className="measurements">
           <legend>{group}</legend>
-          {inGroup.map(({ label, range: [min, max], read, write }) => {
+          {inGroup.map(({ label, help, range: [min, max], read, write }) => {
             const value = read(sheet);
             const field = `${id}-${group}-${label}`.replaceAll(" ", "-");
             const commit = (input: HTMLInputElement): void => {
@@ -107,8 +162,11 @@ function Measurements({ sheet, groups, resetLabel, onChange }: MeasurementsProps
               else if (next !== value) onChange(write(sheet, next), "Sheet measurements changed");
             };
             return (
-              <div key={label}>
-                <label htmlFor={field}>{label}</label>
+              <div key={label} className="help-area">
+                <span className="with-help">
+                  <label htmlFor={field}>{label}</label>
+                  <HelpTip topic={label}>{help}</HelpTip>
+                </span>
                 <input
                   // A new key shows the new value after undo or reset.
                   key={value}

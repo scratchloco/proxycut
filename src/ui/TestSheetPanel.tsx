@@ -35,7 +35,7 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
       <p className="hint">Print and cut this once to check your printer{forCameo && " and cutter"} before making a deck.</p>
       {forCameo && (
         <p className="hint">
-          The cut file tells the Cameo where to cut. The same one fits every deck, until you change the gap between cards in this preset.
+          The cut file tells the Cameo where to cut. The same one fits every deck, until you change the gap between cards.
         </p>
       )}
       <div className="downloads">
@@ -96,8 +96,8 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
         </li>
         <li>
           <strong>Check the backs</strong> the same way. If one fails, find the highest number with white outside it on
-          the left and top edges of the back. Enter each with its sign swapped in Edit this preset, under Backs, as Move
-          right and Move down, then print again.
+          the left and top edges of the back. Enter each with its sign swapped in Sheet measurements, under Backs, as
+          Move right and Move down, then print again.
         </li>
       </ol>
     </details>

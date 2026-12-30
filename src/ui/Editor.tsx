@@ -51,7 +51,6 @@ import { ImportForm } from "./ImportForm";
 import { PrintFormat } from "./PrintFormat";
 import { MoveDialog } from "./MoveDialog";
 import { MyCardsPanel } from "./MyCardsPanel";
-import { PaperPanel } from "./PaperPanel";
 import { PagePreview } from "./PagePreview";
 import { PickCopiesDialog } from "./PickCopiesDialog";
 import { PageStrip } from "./PageStrip";
@@ -169,8 +168,7 @@ const isTyping = (target: EventTarget | null): boolean =>
 export function Editor({ library, account, start }: { library: Library; account: Account; start: Startup }) {
   const [history, dispatch] = useReducer(changeJob, start.job, startHistory<PrintJob>);
   const { deck, papers } = history.present;
-  const paper = activePaper(papers);
-  const { sheet } = paper;
+  const { sheet } = activePaper(papers);
   /** Ids of the selected entries. Undo can bring entries back, so ids that are gone are ignored. */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   /** Several cards can be selected at once. Otherwise, choosing a card lets go of the one before. */
@@ -662,15 +660,8 @@ export function Editor({ library, account, start }: { library: Library; account:
       message={message}
       onClose={closeDialog}
     >
-      <SettingsSection title="Paper preset">
-        <PaperPanel
-          papers={papers}
-          problems={problems}
-          onChange={changePapers}
-        />
-      </SettingsSection>
       <SettingsSection title="Print format">
-        <PrintFormat papers={papers} onChange={changePapers} />
+        <PrintFormat papers={papers} problems={problems} onChange={changePapers} />
       </SettingsSection>
       {isEditing && (
         <SettingsSection title={deck.isList ? "Card back for this print list" : "Card back for this deck"}>
@@ -742,7 +733,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       <DeckPrintPanel
         deck={deck}
         pages={pages}
-        paper={paper}
+        sheet={sheet}
         hasProblems={problems.length > 0}
         notUpscaledOn={(shown) =>
           picturesToUpscale(shown, deck.cardBack).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length

@@ -8,6 +8,7 @@ import {
   type CutMarkLook,
   type SheetSettings,
 } from "../core/sheet";
+import { HelpTip } from "./HelpTip";
 
 interface CutMarkOptionsProps {
   sheet: SheetSettings;
@@ -29,16 +30,35 @@ export function CutMarkOptions({ sheet, onChange }: CutMarkOptionsProps) {
     <fieldset className="mark-options">
       <legend>Cut marks</legend>
       <div className="sheet-choices">
-        <Choice label="Where cut marks go" value={cutMarkLook.style} choices={CUT_MARK_STYLES} onPick={(style) => setLook({ style })} />
+        <Choice
+          label="Where cut marks go"
+          help="Cut marks show where to cut. Marks at the card corners sit right beside each card. Marks at the paper's edges let you line up a ruler across the whole sheet."
+          value={cutMarkLook.style}
+          choices={CUT_MARK_STYLES}
+          onPick={(style) => setLook({ style })}
+        />
         {hasMarks && (
           <>
-            <Choice label="Cut mark color" value={cutMarkLook.color} choices={CUT_MARK_COLORS} onPick={(color) => setLook({ color })} />
-            <Choice label="Cut mark thickness" value={cutMarkLook.width} choices={CUT_MARK_WIDTHS} onPick={(width) => setLook({ width })} />
+            <Choice
+              label="Cut mark color"
+              help="Pick a color that stands out from your card art. Black and white shows up on both dark and light cards."
+              value={cutMarkLook.color}
+              choices={CUT_MARK_COLORS}
+              onPick={(color) => setLook({ color })}
+            />
+            <Choice
+              label="Cut mark thickness"
+              help="Thin marks give you a more exact line to follow. Thick marks are easier to see."
+              value={cutMarkLook.width}
+              choices={CUT_MARK_WIDTHS}
+              onPick={(width) => setLook({ width })}
+            />
           </>
         )}
         {hasEdgeLines && (
           <Choice
             label="Distance from bleed edge"
+            help="How far the marks at the paper's edges sit from the printed art. Closer marks are easier to line up with the cards. Marks further away are easier to tell apart from the art."
             value={cutMarkLook.distance}
             choices={CUT_MARK_DISTANCES}
             onPick={(distance) => setLook({ distance })}
@@ -58,18 +78,23 @@ export function CutMarkOptions({ sheet, onChange }: CutMarkOptionsProps) {
 
 interface ChoiceProps<K extends string> {
   label: string;
+  /** What it is for. */
+  help: string;
   value: K;
   /** The words for each choice. */
   choices: Readonly<Record<K, string>>;
   onPick: (value: K) => void;
 }
 
-function Choice<K extends string>({ label, value, choices, onPick }: ChoiceProps<K>) {
+function Choice<K extends string>({ label, help, value, choices, onPick }: ChoiceProps<K>) {
   const id = useId();
   const keys = Object.keys(choices) as K[];
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <span className="help-area with-help">
+        <label htmlFor={id}>{label}</label>
+        <HelpTip topic={label}>{help}</HelpTip>
+      </span>
       <select
         id={id}
         value={value}
