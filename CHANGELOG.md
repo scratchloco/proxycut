@@ -13,6 +13,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 - On the opening page, Settings moved to the top right corner and Get Deck moved to the right of the link field. ([#39](https://github.com/scratchloco/proxymoxy/pull/39))
 - Menus are wider, so items such as "Search by Name" stay on one line. ([#38](https://github.com/scratchloco/proxymoxy/pull/38))
 - The keyboard focus outline shows on all four sides of every menu item. "All saved decks" is now called "My decks". ([#40](https://github.com/scratchloco/proxymoxy/pull/40))
+- The M in the logo and the browser tab icon is now all one darker teal. ([#41](https://github.com/scratchloco/proxymoxy/pull/41))
 
 ## December 29, 2026
 
