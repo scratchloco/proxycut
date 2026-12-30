@@ -4,7 +4,6 @@ import type { Deck, DeckSource, Entry, PageLabel } from "./deck";
 import { mapPrinted, type Printed } from "./printed";
 import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
 import type { SheetSettings } from "./sheet";
-import { SITE_IDS, SITES, type DeckLink } from "./sites";
 
 /**
  * Decks as they are written down. Plain JSON with lasting ids and pictures kept apart under the hash
@@ -236,21 +235,17 @@ function readPageLabel(value: unknown): PageLabel {
   };
 }
 
-function readLink(source: Fields): DeckLink {
-  // Decks saved before other sites were supported only have a number from Archidekt.
-  const old = source["archidektId"];
-  const id = text(old ?? source["id"], "source");
-  const site = old === undefined ? SITE_IDS.find((known) => known === source["site"]) : "archidekt";
-  if (!site || SITES[site].readId(SITES[site].url(id)) !== id) return damaged("source");
-  return { site, id };
-}
-
 function readSource(value: unknown): DeckSource | null {
   if (value === null) return null;
   const source = fields(value, "source");
+  // Links to Moxfield and MTGGoldfish worked for a while. Those decks came from a pasted list, so now they are one.
+  if (source["site"] === "moxfield" || source["site"] === "mtggoldfish") return null;
+  // Decks saved during that time have the number under another name.
+  const archidektId = text(source["site"] === "archidekt" ? source["id"] : source["archidektId"], "source");
+  if (!/^\d+$/.test(archidektId)) damaged("source");
   const leftOut = source["leftOut"];
   return {
-    ...readLink(source),
+    archidektId,
     copies: record(source["copies"], "source", (copies) => whole(copies, 0, "source")),
     ...(leftOut !== undefined && {
       leftOut: list(leftOut, "source").map((item) => {

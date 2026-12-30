@@ -51,12 +51,18 @@ describe("saved decks", () => {
     expect(JSON.stringify(await tables.all("decks"))).not.toContain("blob:");
   });
 
-  it("still know their link if they were saved when Archidekt was the only site", async () => {
+  it.each([
+    ["Archidekt", { site: "archidekt", id: "42" }, { archidektId: "42", copies: { a: 1 } }],
+    ["Moxfield", { site: "moxfield", id: "AbC_d-EfGhIjKlMnOpQrSt" }, null],
+    ["MTGGoldfish", { site: "mtggoldfish", id: "deck/123" }, null],
+  ])("still open if they were saved from a link while several sites worked: %s", async (_, link, source) => {
     const library = createLibrary(tables);
     const { id } = await library.save(fromArchidekt(testDeck([{ key: "a", quantity: 1 }])));
     const [saved] = (await tables.all("decks")) as { deck: object }[];
-    await tables.put("decks", id, { ...saved, deck: { ...saved?.deck, source: { archidektId: "42", copies: { a: 1 } } } });
-    expect((await createLibrary(tables).open(id)).deck.source).toEqual({ site: "archidekt", id: "42", copies: { a: 1 } });
+    await tables.put("decks", id, { ...saved, deck: { ...saved?.deck, source: { ...link, copies: { a: 1 }, leftOut: [] } } });
+    const { deck } = await createLibrary(tables).open(id);
+    expect(deck.entries).toHaveLength(1);
+    expect(deck.source).toEqual(source && { ...source, leftOut: [] });
   });
 
   it("keep both versions when two tabs change the same deck", async () => {

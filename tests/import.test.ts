@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readDeckLink } from "../src/core/sites";
-import { readArchidektDeck } from "../src/import/archidekt";
+import { archidektDeckId, readArchidektDeck } from "../src/import/archidekt";
 import { readDecklist } from "../src/import/decklist";
 import { importDeck } from "../src/import/importDeck";
 import { findByName, findVersions, matchVersion } from "../src/import/scryfall";
@@ -16,25 +15,14 @@ const row = (name: string, set: string, number: string, extra: object = {}) => (
   ...extra,
 });
 
-describe("deck links", () => {
+describe("Archidekt links", () => {
   it.each([
-    ["https://archidekt.com/decks/365563/my_deck", "archidekt", "365563"],
-    [" www.archidekt.com/decks/12 ", "archidekt", "12"],
-    ["https://archidekt.com/decks/12?view=table#top", "archidekt", "12"],
-    ["https://moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt", "moxfield", "AbC_d-EfGhIjKlMnOpQrSt"],
-    ["www.moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt/primer", "moxfield", "AbC_d-EfGhIjKlMnOpQrSt"],
-    ["https://www.mtggoldfish.com/deck/123456#paper", "mtggoldfish", "deck/123456"],
-    ["mtggoldfish.com/deck/visual/123456", "mtggoldfish", "deck/123456"],
-    ["https://www.mtggoldfish.com/archetype/modern-living-end#paper", "mtggoldfish", "archetype/modern-living-end"],
-  ])("recognizes %s", (text, site, id) => expect(readDeckLink(text)).toEqual({ site, id }));
-
-  it.each([
-    "https://archidekt.com.evil.example/decks/12",
-    "https://moxfield.com/decks/public",
-    "https://moxfield.com/users/somebody",
-    "https://www.mtggoldfish.com/metagame/modern",
-    "1 Sol Ring",
-  ])("does not take %s for a deck", (text) => expect(readDeckLink(text)).toBeNull());
+    ["https://archidekt.com/decks/365563/my_deck", "365563"],
+    ["www.archidekt.com/decks/12", "12"],
+    ["https://archidekt.com/decks/12?view=table#top", "12"],
+    ["https://archidekt.com.evil.example/decks/12", null],
+    ["1 Sol Ring", null],
+  ])("reads %s", (text, id) => expect(archidektDeckId(text)).toBe(id));
 });
 
 describe("Archidekt decks", () => {
@@ -165,17 +153,10 @@ describe("importing", () => {
   });
 
   it("explains links to other sites", async () => {
-    await expect(importDeck("https://example.com/decks/1")).rejects.toThrow(/not a deck ProxyMoxy can open/);
-    await expect(importDeck("example.com/decks/1")).rejects.toThrow(/not a deck ProxyMoxy can open/);
-  });
-
-  it("remembers where a pasted list was copied from", async () => {
-    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: [scryfallCard("Sol Ring", "cmm", "217")] })));
-    const copiedFrom = { site: "moxfield", id: "AbC_d-EfGhIjKlMnOpQrSt" } as const;
-    const deck = await importDeck("2 Sol Ring (CMM) 217", { copiedFrom });
-    expect(deck.name).toBe("Moxfield deck");
-    expect(deck.source).toEqual({ ...copiedFrom, copies: { "cmm-217": 2 }, leftOut: [] });
-    await expect(importDeck("moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt", { copiedFrom })).rejects.toThrow(/That is a link/);
+    await expect(importDeck("https://example.com/decks/1")).rejects.toThrow(/not an Archidekt deck/);
+    await expect(importDeck("example.com/decks/1")).rejects.toThrow(/not an Archidekt deck/);
+    await expect(importDeck("www.moxfield.com/decks/AbC_d-EfGhIjKlMnOpQrSt")).rejects.toThrow(/decklist from Moxfield/);
+    await expect(importDeck("https://www.mtggoldfish.com/archetype/modern-x#paper")).rejects.toThrow(/decklist from MTGGoldfish/);
   });
 });
 
