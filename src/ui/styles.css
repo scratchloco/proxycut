@@ -309,8 +309,6 @@ a {
 
 .account [role="menu"] {
   z-index: 5;
-  width: max-content;
-  max-width: min(360px, calc(100vw - 24px));
   text-align: start;
   max-height: calc(100dvh - 72px);
   overflow-y: auto;
@@ -1234,7 +1232,10 @@ select {
   right: 0;
   z-index: 4;
   display: grid;
+  /* As wide as its longest item, instead of its small button, so that items stay on one line. Very long ones wrap. */
+  width: max-content;
   min-width: 140px;
+  max-width: min(360px, calc(100vw - 24px));
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
