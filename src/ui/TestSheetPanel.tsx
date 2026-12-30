@@ -31,8 +31,13 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
 
   return (
     <details className="panel">
-      <summary>Test sheet</summary>
+      <summary>{forCameo ? "Test sheet and cut files" : "Test sheet"}</summary>
       <p className="hint">Print and cut this once to check your printer{forCameo && " and cutter"} before making a deck.</p>
+      {forCameo && (
+        <p className="hint">
+          The cut file tells the Cameo where to cut. The same one fits every deck, until you change the gap between cards in this preset.
+        </p>
+      )}
       <div className="downloads">
         <button type="button" aria-disabled={busy} onClick={() => void downloadPdf()}>
           Test sheet (PDF)

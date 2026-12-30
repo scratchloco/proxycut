@@ -15,7 +15,7 @@ It runs in your browser. There is nothing to install, and you do not need an acc
 4. **Choose Print / Export PDF.** You get one file for one-sided sheets and one for two-sided sheets, depending on what the deck needs.
 5. **Print at 100% with borderless off,** then cut with a Silhouette Cameo or by hand.
 
-Before your first deck, print and cut the test sheet. It is in Settings, under "Test sheet", with step-by-step instructions.
+Before your first deck, print and cut the test sheet. It is in Settings, under "Print format", with step-by-step instructions.
 
 ## What it can do
 
@@ -33,7 +33,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 
 ## Cut the cards
 
-**With a Silhouette Cameo:** this is how ProxyMoxy starts. Sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet" in Settings: DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the preset's measurements.
+**With a Silhouette Cameo:** this is how ProxyMoxy starts. Sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet and cut files" in Settings, under "Print format": DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the preset's measurements.
 
 **By hand:** choose Hand cut under "Print format" in Settings. Then choose the page layout, where the cut marks go, their color, their thickness and their distance from the bleed. With no gap, neighboring cards share one cut, so cut down the middle of the mark between them.
 

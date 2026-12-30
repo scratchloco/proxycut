@@ -289,8 +289,15 @@ it("offers the printer setup before any deck is loaded", async () => {
   await screen.findByRole("heading", { level: 1 });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Settings" }));
-  await user.click(screen.getByText("Test sheet"));
+  await user.click(screen.getByText("Test sheet and cut files"));
   expect(screen.getByText(/255.75 mm wide and 177.25 mm high/)).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: /^Cut file/ })).toHaveLength(2);
+
+  // Only the Cameo uses a cut file.
+  await user.click(screen.getByRole("radio", { name: "Hand cut" }));
+  expect(screen.getByText("Test sheet")).toBeTruthy();
+  expect(screen.queryAllByRole("button", { name: /^Cut file/ })).toHaveLength(0);
+  expect(screen.queryByText(/Silhouette Studio/)).toBeNull();
 });
 
 it("keeps only what has no other home in Settings, and deck actions on the main screen", async () => {
@@ -307,7 +314,7 @@ it("keeps only what has no other home in Settings, and deck actions on the main 
   for (const label of ["Card back image (optional)", "Paper preset", "Gap between cards", "Restore a backup file"]) {
     expect(settings.getByLabelText(label)).toBeTruthy();
   }
-  expect(settings.getByText("Test sheet")).toBeTruthy();
+  expect(settings.getByText("Test sheet and cut files")).toBeTruthy();
   await user.click(settings.getByText("Edit this preset"));
   await user.click(margin);
   // The page behind an open dialog is silent to screen readers.

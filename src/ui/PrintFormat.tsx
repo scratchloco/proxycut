@@ -4,6 +4,7 @@ import { CUTTING, type Cutting, type SheetSettings } from "../core/sheet";
 import { CutMarkOptions } from "./CutMarkOptions";
 import { LayoutOptions } from "./LayoutOptions";
 import { CameoFields } from "./SheetFields";
+import { TestSheetPanel } from "./TestSheetPanel";
 
 interface PrintFormatProps {
   papers: Papers;
@@ -45,6 +46,7 @@ export function PrintFormat({ papers, onChange }: PrintFormatProps) {
           <CutMarkOptions sheet={sheet} onChange={changeSheet} />
         </>
       )}
+      <TestSheetPanel sheet={sheet} />
     </>
   );
 }

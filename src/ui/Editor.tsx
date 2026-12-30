@@ -62,7 +62,6 @@ import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
 import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
-import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { makeThumb } from "./thumbnail";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
@@ -669,7 +668,6 @@ export function Editor({ library, account, start }: { library: Library; account:
           problems={problems}
           onChange={changePapers}
         />
-        <TestSheetPanel sheet={sheet} />
       </SettingsSection>
       <SettingsSection title="Print format">
         <PrintFormat papers={papers} onChange={changePapers} />
