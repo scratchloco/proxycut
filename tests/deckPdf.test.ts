@@ -5,7 +5,7 @@ import { changeDeck, type Deck, type DeckAction } from "../src/core/deck";
 import { paginate, type Page } from "../src/core/pagination";
 import { artKey, checkCardPlaces, placeCards, printFiles, sheetLabel } from "../src/core/printPlan";
 import { applyChanges, findChanges } from "../src/core/refresh";
-import { cardsPerPage, layOutSheet, LETTER_SHEET } from "../src/core/sheet";
+import { cardsPerPage, layOutSheet, LETTER_SHEET, withLayout } from "../src/core/sheet";
 import { deckPdf } from "../src/export/deckPdf";
 import { fromArchidekt, testDeck } from "./helpers";
 
@@ -134,10 +134,10 @@ describe("deck PDF", () => {
   const PIXEL = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIgAf//Z";
   const art = { jpeg: Uint8Array.from(atob(PIXEL), (c) => c.charCodeAt(0)).buffer, bleed: { x: 1, y: 1 } };
 
-  async function make(deck: Deck, cardBack = deck.cardBack) {
-    const pages = paginate(deck, CAPACITY);
+  async function make(deck: Deck, cardBack = deck.cardBack, settings = LETTER_SHEET) {
+    const pages = paginate(deck, cardsPerPage(settings));
     const wanted = pages.flatMap((p) =>
-      (["front", "back"] as const).flatMap((side) => placeCards(p, side, 4, cardBack).flatMap((c) => c.art ?? [])),
+      (["front", "back"] as const).flatMap((side) => placeCards(p, side, settings.columns, cardBack).flatMap((c) => c.art ?? [])),
     );
     return Promise.all(
       printFiles(pages, cardBack).map(async (file) => {
@@ -145,7 +145,7 @@ describe("deck PDF", () => {
           deck,
           file,
           pageCount: pages.length,
-          settings: LETTER_SHEET,
+          settings,
           art: new Map(wanted.map((a) => [artKey(a), art])),
         });
         return PDFDocument.load(bytes);
@@ -161,6 +161,19 @@ describe("deck PDF", () => {
       expect(pdf?.getPages().every((p) => Math.round(p.getWidth()) === 792 && Math.round(p.getHeight()) === 612)).toBe(true);
       expect(pdf?.catalog.getViewerPreferences()?.getPrintScaling()).toBe("None");
     }
+  });
+
+  it("puts nine cards on an upright page, with the label up the side", async () => {
+    const sheet = withLayout(LETTER_SHEET, { portrait: true, touching: true });
+    const [pdf] = await make(testDeck([{ key: "a", quantity: 18 }]), null, sheet);
+    expect(pdf?.getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())])).toEqual([[612, 792], [612, 792]]);
+    const page = paginate(testDeck([{ key: "a", quantity: 1 }]), 9)[0];
+    if (!page) throw new Error("No page");
+    const label = sheetLabel(testDeck([{ key: "a", quantity: 1 }]), page, 1, "front", sheet);
+    expect(label.turned).toBe(true);
+    // Between the lines for cutting by hand and the cards.
+    expect(label.x - label.size * 0.75).toBeGreaterThan(8);
+    expect(label.x + label.size * 0.25).toBeLessThan(Math.min(...layOutSheet(sheet).bleeds.map((b) => b.x)));
   });
 
   it("stores a card once however many copies print", async () => {

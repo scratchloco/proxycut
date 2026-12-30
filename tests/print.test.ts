@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addBleed, hasSolidEdge, type Pixels } from "../src/core/bleed";
 import { cutMarks } from "../src/core/cutMarks";
 import { cutFileDxf, cutFileSvg } from "../src/core/cutFile";
-import { backSlot, cutArea, layOutSheet, LETTER_SHEET, type Rect } from "../src/core/sheet";
+import { backSlot, CUT_MARK_STYLES, cutArea, layOutSheet, LETTER_SHEET, withLayout, type CutMarkLook, type Rect } from "../src/core/sheet";
 import { drawTestSheet } from "../src/core/testSheet";
 import { testSheetPdf } from "../src/export/testSheetPdf";
 
@@ -110,7 +110,51 @@ describe("marks for cutting by hand", () => {
     const { black, white } = cutMarks(layout, [0], LETTER_SHEET);
     const slot = layout.slots[0];
     for (const mark of [...black, ...white].filter((m) => !inMargin(m))) expect(mark.x).toBeLessThan(right(slot ?? mark) + 0.3);
-    expect(cutMarks(layout, [], LETTER_SHEET)).toEqual({ black: [], white: [] });
+    expect(cutMarks(layout, [], LETTER_SHEET)).toEqual({ black: [], white: [], colored: [] });
+  });
+
+  describe.each([
+    ["portrait with a gap", { portrait: true, touching: false }],
+    ["portrait, touching", { portrait: true, touching: true }],
+    ["landscape, touching", { portrait: false, touching: true }],
+  ])("on %s", (_, choice) => {
+    const sheet = withLayout(LETTER_SHEET, choice);
+    const placed = layOutSheet(sheet);
+    const every = placed.slots.map((__, i) => i);
+    const styles = Object.keys(CUT_MARK_STYLES) as CutMarkLook["style"][];
+
+    it.each(styles)("keep to the cuts and to the printable part of the paper (%s)", (style) => {
+      for (const width of ["thin", "thick"] as const) {
+        const { black, white } = cutMarks(placed, every, { ...sheet, cutMarkLook: { style, width, color: "contrast" } });
+        expect(black.length).toBeGreaterThan(0);
+        for (const mark of [...black, ...white]) {
+          expect(Math.min(mark.x, mark.y, placed.paper.width - right(mark), placed.paper.height - bottom(mark))).toBeGreaterThanOrEqual(3 - 1e-6);
+          for (const slot of placed.slots) {
+            const across = Math.min(right(mark), right(slot)) - Math.max(mark.x, slot.x);
+            const down = Math.min(bottom(mark), bottom(slot)) - Math.max(mark.y, slot.y);
+            // A shared mark is centred on its cut, so at most half of it is on each card.
+            const allowed = choice.touching ? (width === "thin" ? 0.1 : 0.25) : 0;
+            if (across > 0 && down > 0) expect(Math.min(across, down)).toBeLessThanOrEqual(allowed + 1e-6);
+          }
+        }
+      }
+    });
+
+    it("show each cut once, from both ends of the paper", () => {
+      const { black } = cutMarks(placed, every, { ...sheet, cutMarkLook: { ...sheet.cutMarkLook, style: "margins" } });
+      const { columns, rows } = sheet;
+      const cuts = choice.touching ? columns + 1 + rows + 1 : 2 * columns + 2 * rows;
+      expect(black).toHaveLength(2 * cuts);
+      for (const line of black) expect(placed.bleeds.some((bleed) => overlap(line, bleed))).toBe(false);
+    });
+  });
+
+  it("print in one color when asked, in the same places", () => {
+    const marks = (color: CutMarkLook["color"]) => cutMarks(layout, all, { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, color } });
+    const contrast = marks("contrast");
+    const magenta = marks("magenta");
+    expect(magenta).toMatchObject({ black: [], white: [] });
+    expect(magenta.colored).toHaveLength(contrast.black.length + contrast.white.length);
   });
 });
 
@@ -161,6 +205,15 @@ describe("test sheet", () => {
       expect(find("front", number)?.y).toBeCloseTo(find("back", number)?.y ?? 0);
     }
     expect(slots[backSlot(0, 4)]?.x).toBeCloseTo(slots[3]?.x ?? 0);
+  });
+
+  it("has cut marks instead of the Cameo's marks when it is for cutting by hand", () => {
+    const portrait = withLayout(LETTER_SHEET, { portrait: true, touching: true });
+    const { rects, whiteRects, texts } = drawTestSheet(portrait, "front");
+    for (const mark of layOutSheet(portrait).marks) expect(rects).not.toContainEqual(mark);
+    expect(whiteRects?.length).toBeGreaterThan(0);
+    // Two of the nine cards show art instead of a number.
+    expect(texts.filter((t) => t.size === 16)).toHaveLength(7);
   });
 
   it("makes a two-page Letter PDF", async () => {

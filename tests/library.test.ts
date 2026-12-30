@@ -148,11 +148,23 @@ describe("paper presets", () => {
       // Papers from before these were choices still print what the Cameo needs.
       delete paper.sheet.cameoMarks;
       delete paper.sheet.cutMarks;
+      delete paper.sheet.cutMarkLook;
+      delete paper.sheet.touching;
+      delete paper.sheet.portraitBack;
     }
     await tables.put("settings", "papers", older);
     expect(await library.papers()).toEqual(papers);
     await library.savePapers(STARTING_PAPERS);
     expect(await tables.keys("settings")).toEqual([]);
+  });
+
+  it("do not accept a kind of cut mark that does not exist", async () => {
+    const library = createLibrary(tables);
+    await library.savePapers(withPaper(STARTING_PAPERS, { notes: "Mine" }));
+    const saved = structuredClone(await tables.get("settings", "papers")) as { list: { sheet: { cutMarkLook: { style: string } } }[] };
+    for (const paper of saved.list) paper.sheet.cutMarkLook.style = "toString";
+    await tables.put("settings", "papers", saved);
+    await expect(library.papers()).rejects.toThrow(/cut marks/);
   });
 
   it("keep measurements that were saved before there were presets", async () => {

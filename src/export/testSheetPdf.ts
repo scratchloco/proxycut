@@ -1,5 +1,5 @@
 import { layOutSheet, type SheetSettings } from "../core/sheet";
-import { ART_SLOTS, drawTestSheet } from "../core/testSheet";
+import { ART_SLOTS, drawTestSheet, withGap } from "../core/testSheet";
 import type { PrintArt } from "./cardArt";
 import { addSheet, drawCard, drawCorrected, drawInk, startPdf } from "./pdfPage";
 
@@ -8,7 +8,7 @@ export async function testSheetPdf(
   settings: SheetSettings,
   art: Record<keyof typeof ART_SLOTS, PrintArt>,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const layout = layOutSheet(settings);
+  const layout = layOutSheet(withGap(settings));
   const { pdf, font } = await startPdf("ProxyMoxy test sheet");
   const front = addSheet(pdf, layout);
   for (const kind of ["solidBorder", "borderless"] as const) {

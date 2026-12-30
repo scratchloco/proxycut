@@ -12,7 +12,8 @@ export const pageWidth = (zoom: Zoom): string => (zoom === "fit" ? "100%" : `${(
 interface CanvasDockProps {
   zoom: Zoom;
   onZoom: (zoom: Zoom) => void;
-  cameoMarks: boolean;
+  /** Null when the sheet has no room for them. */
+  cameoMarks: boolean | null;
   onCameoMarks: (on: boolean) => void;
   cutMarks: boolean;
   onCutMarks: (on: boolean) => void;
@@ -57,9 +58,11 @@ export function CanvasDock({
       <button type="button" aria-pressed={showStatus} title="Shows on each card if it is upscaled. Does not print." onClick={() => onShowStatus(!showStatus)}>
         Upscale icons
       </button>
-      <button type="button" aria-pressed={cameoMarks} title="Marks the Silhouette Cameo needs. They print." onClick={() => onCameoMarks(!cameoMarks)}>
-        Cameo Marks
-      </button>
+      {cameoMarks !== null && (
+        <button type="button" aria-pressed={cameoMarks} title="Marks the Silhouette Cameo needs. They print." onClick={() => onCameoMarks(!cameoMarks)}>
+          Cameo Marks
+        </button>
+      )}
       <button type="button" aria-pressed={cutMarks} title="Marks for cutting by hand. They print." onClick={() => onCutMarks(!cutMarks)}>
         Cut marks
       </button>

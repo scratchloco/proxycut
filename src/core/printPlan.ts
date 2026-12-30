@@ -3,7 +3,7 @@ import { facesOf, printingOf, sidesOf, type CardFace, type DeckCard } from "./ca
 import type { Deck } from "./deck";
 import type { Drawing } from "./drawing";
 import type { Page, PageRow } from "./pagination";
-import { backSlot, type Rect, type SheetSettings } from "./sheet";
+import { backSlot, isPortrait, type Rect, type SheetSettings } from "./sheet";
 
 /**
  * What goes in one slot. The preview and the print files both draw from this. `original` prints the
@@ -98,13 +98,21 @@ const LONGEST_NAME = 70;
 export const pageName = (page: Page, side: Side, cardBack: CardFace | null): string =>
   `${page.number}${hasBack(page, cardBack) ? SIDE_LETTERS[side] : ""}`;
 
-/** The deck name and page number, in the bottom margin between the marks, and above the lines for cutting by hand. */
+/**
+ * Where words go in the margin: at the bottom, between the marks, and above the lines for cutting by
+ * hand. Portrait sheets only have room up the left side, between those lines and the cards.
+ */
+export function labelPlace(sheet: Pick<SheetSettings, "paper" | "cutMarks">): Omit<Drawing["texts"][number], "value"> {
+  const { width, height } = sheet.paper;
+  if (isPortrait(sheet)) return { x: 10.6, y: height / 2, size: 3, turned: true };
+  return { x: width / 2, y: height - (sheet.cutMarks ? 12 : 7), size: 3 };
+}
+
+/** The deck name and page number. */
 export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side, sheet: Pick<SheetSettings, "paper" | "cutMarks">): Drawing["texts"][number] {
   const name = deck.name.length > LONGEST_NAME ? `${deck.name.slice(0, LONGEST_NAME).trimEnd()}...` : deck.name;
   return {
-    x: sheet.paper.width / 2,
-    y: sheet.paper.height - (sheet.cutMarks ? 12 : 7),
-    size: 3,
+    ...labelPlace(sheet),
     value: `${name}, page ${pageName(page, side, deck.cardBack)} of ${pageCount}`,
   };
 }

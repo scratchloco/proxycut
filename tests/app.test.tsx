@@ -575,6 +575,35 @@ it("turns on marks for cutting by hand, and warns when the Cameo has nothing to 
   expect(document.querySelectorAll(".mark")).toHaveLength(0);
 });
 
+it("changes the layout and the cut marks from the print dialog", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const pick = (label: string, choice: string) => user.selectOptions(dialog.getByRole("combobox", { name: label }), choice);
+  await pick("Paper direction", "Portrait, 9 cards a page");
+  expect(bothViews().previews[0]).toHaveLength(9);
+  expect(dialog.queryByRole("checkbox", { name: "Cameo Marks" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cameo Marks" })).toBeNull();
+  expect(document.querySelectorAll(".mark, .cut-line")).toHaveLength(0);
+  expect(dialog.getByRole<HTMLInputElement>("checkbox", { name: "Cut marks, for cutting by hand" }).checked).toBe(true);
+
+  await pick("Space between cards", "None, one shared cut");
+  expect(dialog.getByText(/cut down the middle of the mark/)).toBeTruthy();
+  await pick("Cut mark color", "Magenta");
+  expect(document.querySelector<SVGElement>(".hand-mark")?.style.fill).toMatch(/230.*126/);
+  const corners = document.querySelectorAll(".hand-mark").length;
+  await pick("Where cut marks go", "Paper edges only");
+  expect(document.querySelectorAll(".hand-mark").length).toBeLessThan(corners);
+  const { violations } = await axe.run(screen.getByRole("dialog"), { rules: { "color-contrast": { enabled: false } } });
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await pick("Paper direction", "Landscape, 8 cards a page");
+  await pick("Space between cards", "Gap, two cuts between cards");
+  expect(document.querySelectorAll(".mark").length).toBeGreaterThan(0);
+  expect(document.querySelectorAll(".hand-mark")).toHaveLength(0);
+  expect(bothViews().previews[0]).toHaveLength(8);
+});
+
 it("brings maybeboard cards and basic lands back from the notice", async () => {
   const deckRow = (n: number, category: string) => ({
     quantity: 1,

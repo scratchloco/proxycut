@@ -1,6 +1,7 @@
 import {
   clip,
   concatTransformationMatrix,
+  degrees,
   endPath,
   PDFDocument,
   popGraphicsState,
@@ -15,7 +16,7 @@ import {
   type RGB,
 } from "pdf-lib";
 import type { Drawing } from "../core/drawing";
-import type { Rect, SheetLayout, SheetSettings } from "../core/sheet";
+import { backOf, type Rect, type SheetLayout, type SheetSettings } from "../core/sheet";
 import type { PrintArt } from "./cardArt";
 
 const POINTS_PER_MM = 72 / 25.4;
@@ -40,7 +41,9 @@ export function drawCorrected(page: PDFPage, settings: SheetSettings, draw: () =
 }
 
 /** Turns the back page around its middle, then slides it. PDF measures up, so down is minus. */
-function backCorrection({ back, paper }: SheetSettings) {
+function backCorrection(settings: SheetSettings) {
+  const { paper } = settings;
+  const back = backOf(settings);
   const angle = (-back.clockwiseDegrees * Math.PI) / 180;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
@@ -76,7 +79,7 @@ export function drawCard(page: PDFPage, layout: SheetLayout, index: number, imag
   page.pushOperators(popGraphicsState());
 }
 
-export function drawInk(page: PDFPage, font: PDFFont, { paper }: SheetLayout, { rects, whiteRects = [], texts }: Drawing): void {
+export function drawInk(page: PDFPage, font: PDFFont, { paper }: SheetLayout, { rects, whiteRects = [], colorRects, texts }: Drawing): void {
   const draw = (shapes: readonly Rect[], color: RGB): void => {
     for (const { x, y, width, height } of shapes) {
       page.drawRectangle({ x: pt(x), y: pt(paper.height - y - height), width: pt(width), height: pt(height), color });
@@ -84,14 +87,20 @@ export function drawInk(page: PDFPage, font: PDFFont, { paper }: SheetLayout, { 
   };
   draw(rects, rgb(0, 0, 0));
   draw(whiteRects, rgb(1, 1, 1));
+  if (colorRects) {
+    const [red, green, blue] = colorRects.color;
+    draw(colorRects.rects, rgb(red / 255, green / 255, blue / 255));
+  }
   const known = new Set(font.getCharacterSet());
-  for (const { x, y, size, value } of texts) {
+  for (const { x, y, size, value, turned = false } of texts) {
     // The built-in font only has Western letters. Others, such as emoji, would stop the export.
     const text = [...value].filter((letter) => known.has(letter.codePointAt(0) ?? -1)).join("");
     const points = pt(size);
+    const half = font.widthOfTextAtSize(text, points) / 2;
     page.drawText(text, {
-      x: pt(x) - font.widthOfTextAtSize(text, points) / 2,
-      y: pt(paper.height - y),
+      x: pt(x) - (turned ? 0 : half),
+      y: pt(paper.height - y) - (turned ? half : 0),
+      rotate: degrees(turned ? 90 : 0),
       size: points,
       font,
     });

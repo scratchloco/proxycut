@@ -7,6 +7,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 ### Features
 
 - **Teal colors are back.** Light mode, dark mode and the logos return to the original teal, replacing the orange from December 29. ([#37](https://github.com/scratchloco/proxymoxy/pull/37))
+- **More ways to print.** Fit 9 cards on a portrait page, or print cards with no gap so that neighbors share one cut. Both are for cutting by hand. You can also choose where cut marks go, their color and their thickness. ([#44](https://github.com/scratchloco/proxymoxy/pull/44))
 
 ### Small changes and fixes
 

@@ -24,7 +24,7 @@ import { paginate, type Page, type PageRow } from "../core/pagination";
 import { listOfCards, makePrintList, withPrinted, type Printed } from "../core/printed";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
 import { isSettled, picturesOf, picturesToUpscale, type DeckPicture } from "../core/upscale";
-import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
+import { cardsPerPage, fitsCameo, layOutSheet, sheetProblems, type SheetSettings } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
@@ -626,10 +626,13 @@ export function Editor({ library, account, start }: { library: Library; account:
   const basics = deck ? countBasicLands(deck) : 0;
   const showBasics = (include: boolean): void =>
     change({ type: "include-basic-lands", include }, `${plural(basics, "basic land")} ${include ? "added" : "left out"}`);
+  const changeSheet = (next: SheetSettings, announcement: string): void => {
+    dispatch({ type: "papers", papers: withSheet(papers, next) });
+    setMessage(announcement);
+  };
   const setMarks = (marks: MarkChange): void => {
-    dispatch({ type: "papers", papers: withSheet(papers, { ...sheet, ...marks }) });
     const [name, on] = marks.cutMarks === undefined ? ["Cameo Marks", marks.cameoMarks] : ["Cut marks", marks.cutMarks];
-    setMessage(`${name} ${on ? "on" : "off"}`);
+    changeSheet({ ...sheet, ...marks }, `${name} ${on ? "on" : "off"}`);
   };
   const closeDialog = (): void => {
     setDialog(backToPrint ? "print" : null);
@@ -757,6 +760,7 @@ export function Editor({ library, account, start }: { library: Library; account:
         }}
         findUpscaled={library.upscaled.get}
         onMarks={setMarks}
+        onSheet={changeSheet}
         onSettings={() => openFromPrint("settings")}
         onUpscale={() => openFromPrint("upscale")}
       />
@@ -1052,7 +1056,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             <CanvasDock
               zoom={zoom}
               onZoom={setZoom}
-              cameoMarks={sheet.cameoMarks}
+              cameoMarks={fitsCameo(sheet) ? sheet.cameoMarks : null}
               onCameoMarks={(cameoMarks) => setMarks({ cameoMarks })}
               cutMarks={sheet.cutMarks}
               onCutMarks={(cutMarks) => setMarks({ cutMarks })}

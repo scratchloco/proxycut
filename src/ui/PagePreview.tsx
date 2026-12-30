@@ -3,10 +3,10 @@ import { cardName, hasVersions, isBlank, type CardFace, type DeckCard } from "..
 import { CardImage } from "./CardImage";
 import { IconButton } from "./IconButton";
 import { QuantityMenu } from "./QuantityMenu";
-import { cutMarks } from "../core/cutMarks";
+import { cutMarks, markColor } from "../core/cutMarks";
 import { labelAfter, type Page, type PageRow } from "../core/pagination";
 import { checkCardPlaces, hasBack, pageName, placeCards, type SlotArt } from "../core/printPlan";
-import type { Rect, SheetLayout, SheetSettings } from "../core/sheet";
+import { printsCameoMarks, type Rect, type SheetLayout, type SheetSettings } from "../core/sheet";
 import { cardStatuses, type StateOf, type UpscaleStatus } from "../core/upscale";
 import { mainStatus, STATUS_WORDS, UpscaleMark } from "./UpscaleMark";
 
@@ -86,6 +86,7 @@ function Sheet({
   const { columns, rows } = sheet;
   const placed = placeCards(page, side, columns, cardBack);
   const forHand = side === "front" && sheet.cutMarks ? cutMarks(layout, placed.filter((p) => !isBlank(p.row.card)).map((p) => p.slot), sheet) : null;
+  const handColor = `rgb(${markColor(sheet).join(" ")})`;
   const isSelected = (row: PageRow): boolean => selected.has(row.entry.id);
 
   /** The status of what this slot prints, which on the back can be the card back. */
@@ -138,7 +139,10 @@ function Sheet({
         })}
         {forHand?.black.map((mark, i) => <rect key={`black-${i}`} className="hand-mark" {...mark} />)}
         {forHand?.white.map((mark, i) => <rect key={`white-${i}`} className="hand-mark white" {...mark} />)}
-        {sheet.cameoMarks && (
+        {forHand?.colored.map((mark, i) => (
+          <rect key={`colored-${i}`} className="hand-mark" style={{ fill: handColor, stroke: handColor }} {...mark} />
+        ))}
+        {printsCameoMarks(sheet) && (
           <>
             {layout.slots.map((slot, i) => (
               <rect key={i} className="cut-line" {...slot} rx={cornerRadius} />
