@@ -4,7 +4,7 @@ import type { Deck } from "./deck";
 import type { Drawing } from "./drawing";
 import { marginLines } from "./cutMarks";
 import type { Page, PageRow } from "./pagination";
-import { backSlot, isPortrait, layOutSheet, type Rect, type SheetSettings } from "./sheet";
+import { backSlot, isPortrait, layOutSheet, printsCutMarks, type Rect, type SheetSettings } from "./sheet";
 
 /**
  * What goes in one slot. The preview and the print files both draw from this. `original` prints the
@@ -107,10 +107,10 @@ export const pageName = (page: Page, side: Side, cardBack: CardFace | null): str
 export function labelPlace(sheet: SheetSettings): Omit<Drawing["texts"][number], "value"> {
   const { width, height } = sheet.paper;
   if (isPortrait(sheet)) {
-    return { x: 10.6, y: height / 2, size: 3, turned: true, ...(sheet.cutMarks && { longest: sheet.card.height - 4 }) };
+    return { x: 10.6, y: height / 2, size: 3, turned: true, ...(printsCutMarks(sheet) && { longest: sheet.card.height - 4 }) };
   }
   const place = { x: width / 2, size: 3 };
-  if (!sheet.cutMarks) return { ...place, y: height - 7 };
+  if (!printsCutMarks(sheet)) return { ...place, y: height - 7 };
   const { at, size } = marginLines(layOutSheet(sheet), sheet).ends;
   return { ...place, y: height - (at >= 8 ? 5 : Math.max(12, at + size + 1)) };
 }

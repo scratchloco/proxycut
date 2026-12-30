@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { fitsCameo, isPortrait, withLayout, type SheetSettings } from "../core/sheet";
+import { isPortrait, withLayout, type SheetSettings } from "../core/sheet";
 
 const DIRECTIONS = { landscape: "Landscape, 8 cards a page", portrait: "Portrait, 9 cards a page" } as const;
 
@@ -17,10 +17,8 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
   const id = useId();
   const portrait = isPortrait(sheet);
   const { touching } = sheet;
-  const change = (layout: { portrait: boolean; touching: boolean }, announcement: string): void => {
-    const next = withLayout(sheet, layout);
-    onChange(next, next.cutMarks === sheet.cutMarks ? announcement : `${announcement}. Cut marks ${next.cutMarks ? "on" : "off"}`);
-  };
+  const change = (layout: { portrait: boolean; touching: boolean }, announcement: string): void =>
+    onChange(withLayout(sheet, layout), announcement);
   return (
     <fieldset className="mark-options">
       <legend>Page layout</legend>
@@ -52,9 +50,6 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
           </select>
         </div>
       </div>
-      {!fitsCameo(sheet) && (
-        <p className="hint">This layout is for cutting by hand. The Cameo needs landscape sheets with a gap between cards.</p>
-      )}
     </fieldset>
   );
 }

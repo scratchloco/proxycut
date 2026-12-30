@@ -3,12 +3,18 @@
  * and the print and cut files will too, so one change here moves all of them together.
  */
 
+/** How the cards get cut. Each has its own marks and settings. */
+export const CUTTING = { cameo: "Silhouette Cameo", hand: "Hand cut" } as const;
+
+export type Cutting = keyof typeof CUTTING;
+
 /** Where the marks for cutting by hand go, with the words for each choice. */
 export const CUT_MARK_STYLES = {
   both: "Card corners and paper edges",
   corners: "Card corners only",
   margins: "Paper edges only",
   lines: "Full lines around every card",
+  none: "No cut marks",
 } as const;
 
 export const CUT_MARK_COLORS = {
@@ -71,10 +77,9 @@ export interface SheetSettings {
   portraitBack: BackCorrection;
   /** Prints the deck name and page number in the bottom margin. */
   labels: boolean;
-  /** Prints the marks that the Cameo finds the cards by, on sheets that have room. Read it with `printsCameoMarks`. */
-  cameoMarks: boolean;
-  /** Prints marks for cutting by hand. */
-  cutMarks: boolean;
+  /** Sheets for the Cameo print the marks it finds the cards by. They are always landscape, with a gap. */
+  cutting: Cutting;
+  /** The marks on sheets for cutting by hand. */
   cutMarkLook: CutMarkLook;
 }
 
@@ -94,8 +99,7 @@ export const LETTER_SHEET: SheetSettings = {
   back: { right: 0, down: 0, clockwiseDegrees: 0 },
   portraitBack: { right: 0, down: 0, clockwiseDegrees: 0 },
   labels: true,
-  cameoMarks: true,
-  cutMarks: false,
+  cutting: "cameo",
   cutMarkLook: { style: "both", color: "contrast", width: "thin", distance: "auto" },
 };
 
@@ -105,27 +109,19 @@ export const gapOf = ({ gap, touching }: SheetSettings): number => (touching ? 0
 
 export const backOf = (settings: SheetSettings): BackCorrection => (isPortrait(settings) ? settings.portraitBack : settings.back);
 
-/** Nine cards leave no room for the Cameo's marks, and it cuts each card by itself, so it needs the gap. */
-export const fitsCameo = (settings: SheetSettings): boolean => !isPortrait(settings) && !settings.touching;
+export const printsCutMarks = ({ cutting, cutMarkLook }: SheetSettings): boolean => cutting === "hand" && cutMarkLook.style !== "none";
 
-export const printsCameoMarks = (settings: SheetSettings): boolean => settings.cameoMarks && fitsCameo(settings);
-
-/**
- * Turns the paper or changes the spacing. Cut marks come on for a sheet the Cameo cannot cut, and go
- * off again when it can.
- */
+/** Turns the paper or changes the spacing. */
 export function withLayout(settings: SheetSettings, { portrait, touching }: { portrait: boolean; touching: boolean }): SheetSettings {
   const { paper } = settings;
   const [short, long] = [Math.min(paper.width, paper.height), Math.max(paper.width, paper.height)];
-  const next: SheetSettings = {
+  return {
     ...settings,
     touching,
     paper: { ...paper, width: portrait ? short : long, height: portrait ? long : short },
     columns: portrait ? 3 : LETTER_SHEET.columns,
     rows: portrait ? 3 : LETTER_SHEET.rows,
   };
-  if (fitsCameo(next) === fitsCameo(settings)) return next;
-  return { ...next, cutMarks: !printsCameoMarks(next) };
 }
 
 export interface Rect {
@@ -214,7 +210,7 @@ export function sheetProblems(settings: SheetSettings): string[] {
     rect.y + rect.height <= layout.paper.height;
   const problems: string[] = [];
   if (!layout.bleeds.every(inside)) problems.push("The cards and their bleed do not fit on the paper.");
-  if (!printsCameoMarks(settings)) return problems;
+  if (settings.cutting !== "cameo") return problems;
   if (!layout.marks.every(inside)) problems.push("The registration marks do not fit on the paper.");
   if (layout.marks.some((mark) => layout.bleeds.some((bleed) => overlaps(mark, bleed)))) {
     problems.push("A card's bleed runs into a registration mark, so the cutter may misread it.");

@@ -549,49 +549,41 @@ it("changes how the pages look from the dock, without changing the deck", async 
   const user = await loadDeck();
   const before = bothViews();
   const dock = within(screen.getByRole("group", { name: "Page view" }));
-  expect(document.querySelectorAll(".cut-line").length).toBeGreaterThan(0);
-  await user.click(dock.getByRole("button", { name: "Cameo Marks" }));
-  expect(document.querySelectorAll(".cut-line, .mark")).toHaveLength(0);
   expect(document.querySelectorAll(".bleed").length).toBeGreaterThan(0);
+  await user.click(dock.getByRole("button", { name: "Bleed" }));
+  expect(document.querySelectorAll(".bleed")).toHaveLength(0);
+  // How the cards get cut is only chosen in Settings.
+  expect(dock.queryByRole("button", { name: /marks/i })).toBeNull();
   await user.click(dock.getByRole("button", { name: "Zoom in" }));
   expect(dock.getByLabelText("Zoom").textContent).toBe("125%");
   expect(bothViews()).toEqual(before);
 });
 
-it("turns on marks for cutting by hand, and warns when the Cameo has nothing to go by", async () => {
-  const user = await loadDeck();
-  const dock = within(screen.getByRole("group", { name: "Page view" }));
-  expect(document.querySelectorAll(".hand-mark")).toHaveLength(0);
-  await user.click(dock.getByRole("button", { name: "Cut marks" }));
-  expect(document.querySelectorAll(".hand-mark").length).toBeGreaterThan(0);
-  expect(document.querySelectorAll(".mark").length).toBeGreaterThan(0);
-
-  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
-  const dialog = within(screen.getByRole("dialog"));
-  expect(dialog.getByRole<HTMLInputElement>("checkbox", { name: "Cut marks, for cutting by hand" }).checked).toBe(true);
-  expect(dialog.queryByText(/The Cameo cannot cut these sheets/)).toBeNull();
-  await user.click(dialog.getByRole("checkbox", { name: "Cameo Marks" }));
-  expect(dialog.getByText(/The Cameo cannot cut these sheets/)).toBeTruthy();
-  expect(document.querySelectorAll(".mark")).toHaveLength(0);
-});
-
-it("changes the layout and the cut marks in Settings, and says which layout will print", async () => {
+it("switches between the Cameo and cutting by hand in Settings, and only shows the settings for that", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
   const print = within(screen.getByRole("dialog", { name: "Print this deck" }));
-  expect(print.getByText("Landscape, 8 cards a page, with a gap")).toBeTruthy();
-  expect(print.queryByRole("combobox")).toBeNull();
+  expect(print.getByText("Silhouette Cameo. Landscape, 8 cards a page, with a gap")).toBeTruthy();
+  expect(print.queryAllByRole("combobox")).toHaveLength(0);
+  expect(print.queryAllByRole("checkbox")).toHaveLength(0);
   await user.click(print.getByRole("button", { name: "Change print format in settings" }));
-  const dialog = within(screen.getByRole("dialog", { name: "Settings" }));
-  expect(dialog.getByRole("heading", { name: "Print format" })).toBeTruthy();
+
+  let dialog = within(screen.getByRole("dialog", { name: "Settings" }));
+  const cut = (method: string) => user.click(dialog.getByRole("radio", { name: method }));
   const pick = (label: string, choice: string) => user.selectOptions(dialog.getByRole("combobox", { name: label }), choice);
+  expect(dialog.getByRole<HTMLInputElement>("radio", { name: "Silhouette Cameo" }).checked).toBe(true);
+  expect(dialog.getByLabelText("Square size")).toBeTruthy();
+  expect(dialog.queryByRole("combobox", { name: "Paper direction" })).toBeNull();
+  expect(document.querySelectorAll(".mark").length).toBeGreaterThan(0);
+  expect(document.querySelectorAll(".hand-mark")).toHaveLength(0);
+
+  await cut("Hand cut");
+  expect(dialog.queryByLabelText("Square size")).toBeNull();
+  expect(document.querySelectorAll(".mark, .cut-line")).toHaveLength(0);
+  expect(document.querySelectorAll(".hand-mark").length).toBeGreaterThan(0);
   await pick("Paper direction", "Portrait, 9 cards a page");
   expect(bothViews().previews[0]).toHaveLength(9);
-  expect(screen.queryByRole("button", { name: "Cameo Marks" })).toBeNull();
-  expect(document.querySelectorAll(".mark, .cut-line")).toHaveLength(0);
-  expect(screen.getByRole("button", { name: "Cut marks" }).getAttribute("aria-pressed")).toBe("true");
   expect(dialog.getByText(/up to 1\.3 mm above and below the cards, and 7 mm at the sides/)).toBeTruthy();
-
   await pick("Space between cards", "None, one shared cut");
   await pick("Distance from bleed edge", "2 mm");
   await pick("Cut mark color", "Magenta");
@@ -603,16 +595,25 @@ it("changes the layout and the cut marks in Settings, and says which layout will
   expect(violations.map((v) => v.id)).toEqual([]);
 
   screen.getByRole("dialog", { name: "Settings" }).dispatchEvent(new Event("close"));
-  expect(await screen.findByText("Portrait, 9 cards a page, no gap")).toBeTruthy();
+  expect(await screen.findByText("Hand cut. Portrait, 9 cards a page, no gap")).toBeTruthy();
   expect(screen.getByText(/cut down the middle of the mark/)).toBeTruthy();
-  expect(screen.queryByRole("checkbox", { name: "Cameo Marks" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Change print format in settings" }));
-  const again = within(screen.getByRole("dialog", { name: "Settings" }));
-  await user.selectOptions(again.getByRole("combobox", { name: "Paper direction" }), "Landscape, 8 cards a page");
-  await user.selectOptions(again.getByRole("combobox", { name: "Space between cards" }), "Gap, two cuts between cards");
+  dialog = within(screen.getByRole("dialog", { name: "Settings" }));
+
+  // Each way of cutting comes back the way it was left.
+  await cut("Silhouette Cameo");
   expect(document.querySelectorAll(".mark").length).toBeGreaterThan(0);
   expect(document.querySelectorAll(".hand-mark")).toHaveLength(0);
   expect(bothViews().previews[0]).toHaveLength(8);
+  await cut("Hand cut");
+  expect(bothViews().previews[0]).toHaveLength(9);
+  expect(dialog.getByRole<HTMLSelectElement>("combobox", { name: "Cut mark color" }).value).toBe("magenta");
+
+  await pick("Where cut marks go", "No cut marks");
+  expect(document.querySelectorAll(".hand-mark")).toHaveLength(0);
+  expect(dialog.queryByRole("combobox", { name: "Cut mark color" })).toBeNull();
+  screen.getByRole("dialog", { name: "Settings" }).dispatchEvent(new Event("close"));
+  expect(await screen.findByText(/Nothing will show where to cut/)).toBeTruthy();
 });
 
 it("brings maybeboard cards and basic lands back from the notice", async () => {

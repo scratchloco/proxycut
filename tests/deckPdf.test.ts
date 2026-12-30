@@ -165,7 +165,7 @@ describe("deck PDF", () => {
   });
 
   it("puts nine cards on an upright page, with the label up the side", async () => {
-    const sheet = withLayout(LETTER_SHEET, { portrait: true, touching: true });
+    const sheet = withLayout({ ...LETTER_SHEET, cutting: "hand" }, { portrait: true, touching: true });
     const [pdf] = await make(testDeck([{ key: "a", quantity: 18 }]), null, sheet);
     expect(pdf?.getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())])).toEqual([[612, 792], [612, 792]]);
     const page = paginate(testDeck([{ key: "a", quantity: 1 }]), 9)[0];
@@ -199,7 +199,7 @@ describe("deck PDF", () => {
     if (!page) throw new Error("No page");
     for (const touching of [false, true]) {
       for (const distance of Object.keys(CUT_MARK_DISTANCES) as (keyof typeof CUT_MARK_DISTANCES)[]) {
-        const sheet = { ...withLayout(LETTER_SHEET, { portrait: false, touching }), cameoMarks: false, cutMarks: true };
+        const sheet = withLayout({ ...LETTER_SHEET, cutting: "hand" }, { portrait: false, touching });
         sheet.cutMarkLook = { ...sheet.cutMarkLook, distance };
         const layout = layOutSheet(sheet);
         const { at, size: length } = marginLines(layout, sheet).ends;
@@ -223,7 +223,7 @@ describe("deck PDF", () => {
     // The words sit below every card's bleed and between the marks.
     expect(label.y - label.size).toBeGreaterThan(Math.max(...bleeds.map((b) => b.y + b.height)));
     // Lines for cutting by hand take its usual place.
-    const raised = sheetLabel(deck, page, 3, "front", { ...LETTER_SHEET, cutMarks: true });
+    const raised = sheetLabel(deck, page, 3, "front", { ...LETTER_SHEET, cutting: "hand" });
     expect(raised.y - raised.size).toBeGreaterThan(Math.max(...bleeds.map((b) => b.y + b.height)));
     expect(raised.y + raised.size * 0.25).toBeLessThan(LETTER_SHEET.paper.height - 8);
     const reach = (label.value.length * label.size * 0.6) / 2;

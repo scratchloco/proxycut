@@ -2291,6 +2291,16 @@ button.upscale-status {
   font-weight: 600;
 }
 
+.cutting-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.cutting-choices input {
+  accent-color: var(--accent-core);
+}
+
 .sheet-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));

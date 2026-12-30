@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { customCard } from "../src/core/customCard";
 import { changeDeck, type Deck } from "../src/core/deck";
-import { activePaper, addPaper, mergePapers, removePaper, STARTING_PAPERS, withPaper } from "../src/core/papers";
+import { activePaper, addPaper, mergePapers, removePaper, STARTING_PAPERS, withCutting, withPaper } from "../src/core/papers";
 import { paginate } from "../src/core/pagination";
 import { addPrinted, notPrinted } from "../src/core/printed";
 import { ownFaces, readSavedDeck } from "../src/core/savedDeck";
@@ -145,9 +145,8 @@ describe("paper presets", () => {
     const older = structuredClone(await tables.get("settings", "papers")) as { list: { sheet: Partial<typeof LETTER_SHEET> }[] };
     for (const paper of older.list) {
       delete paper.sheet.labels;
-      // Papers from before these were choices still print what the Cameo needs.
-      delete paper.sheet.cameoMarks;
-      delete paper.sheet.cutMarks;
+      // Papers from before this was a choice still print what the Cameo needs.
+      delete paper.sheet.cutting;
       delete paper.sheet.cutMarkLook;
       delete paper.sheet.touching;
       delete paper.sheet.portraitBack;
@@ -156,6 +155,32 @@ describe("paper presets", () => {
     expect(await library.papers()).toEqual(papers);
     await library.savePapers(STARTING_PAPERS);
     expect(await tables.keys("settings")).toEqual([]);
+  });
+
+  it.each([
+    [{ cameoMarks: true, cutMarks: false }, "cameo", "both"],
+    [{ cameoMarks: true, cutMarks: true }, "cameo", "both"],
+    [{ cameoMarks: false, cutMarks: true }, "hand", "both"],
+    [{ cameoMarks: false, cutMarks: false }, "hand", "none"],
+  ])("turn the old switches for marks into a way of cutting (%o)", async (switches, cutting, style) => {
+    const library = createLibrary(tables);
+    await library.savePapers(withPaper(STARTING_PAPERS, { notes: "Mine" }));
+    const saved = structuredClone(await tables.get("settings", "papers")) as { list: { sheet: Partial<typeof LETTER_SHEET> }[] };
+    for (const paper of saved.list) {
+      delete paper.sheet.cutting;
+      delete paper.sheet.cutMarkLook;
+      Object.assign(paper.sheet, switches);
+    }
+    await tables.put("settings", "papers", saved);
+    const { sheet } = activePaper(await library.papers());
+    expect(sheet).toEqual({ ...LETTER_SHEET, cutting, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, style } });
+  });
+
+  it("keep the settings for the way of cutting that is not in use", async () => {
+    const library = createLibrary(tables);
+    const papers = withCutting(withPaper(STARTING_PAPERS, { sheet: { ...LETTER_SHEET, gap: 2 } }), "hand");
+    await library.savePapers(papers);
+    expect(await library.papers()).toEqual(papers);
   });
 
   it("do not accept a kind of cut mark that does not exist", async () => {

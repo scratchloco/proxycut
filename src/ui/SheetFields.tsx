@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { backOf, fitsCameo, isPortrait, LETTER_SHEET, type BackCorrection, type SheetSettings } from "../core/sheet";
+import { backOf, isPortrait, LETTER_SHEET, type BackCorrection, type SheetSettings } from "../core/sheet";
 
 interface Measurement {
   label: string;
@@ -30,20 +30,23 @@ const back = (label: string, key: keyof BackCorrection): Measurement => ({
   write: (sheet, value) => ({ ...sheet, [isPortrait(sheet) ? "portraitBack" : "back"]: { ...backOf(sheet), [key]: value } }),
 });
 
+type Groups = Readonly<Record<string, readonly Measurement[]>>;
+
+const CAMEO_MARKS: Groups = {
+  "Cameo Marks": [
+    mark("Distance from paper edge", "inset"),
+    mark("Square size", "squareSize"),
+    mark("Arm length", "armLength"),
+    mark("Line thickness", "lineThickness"),
+  ],
+};
+
 /** Only the measurements that change something on this sheet. */
-const groupsFor = (sheet: SheetSettings): Record<string, readonly Measurement[]> => ({
+const groupsFor = (sheet: SheetSettings): Groups => ({
   Cards: [
     ...(sheet.touching ? [] : [GAP]),
     { label: "Bleed around the outside", range: [0, 40], read: (s) => s.outerBleed, write: (s, outerBleed) => ({ ...s, outerBleed }) },
   ],
-  ...(fitsCameo(sheet) && {
-    "Cameo Marks": [
-      mark("Distance from paper edge", "inset"),
-      mark("Square size", "squareSize"),
-      mark("Arm length", "armLength"),
-      mark("Line thickness", "lineThickness"),
-    ],
-  }),
   Backs: [back("Move right", "right"), back("Move down", "down"), back("Turn clockwise, in degrees", "clockwiseDegrees")],
 });
 
@@ -52,11 +55,8 @@ interface SheetFieldsProps {
   onChange: (sheet: SheetSettings, announcement: string) => void;
 }
 
-/** Where everything sits on the sheet, and what prints in its margin. */
+/** Where the cards sit on the sheet, and what prints in its margin. */
 export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
-  const id = useId();
-  const groups = groupsFor(sheet);
-  const measurements = Object.values(groups).flat();
   return (
     <>
       <label className="field-inline">
@@ -70,6 +70,31 @@ export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
       <p className="hint">
         {sheet.paper.name}, in millimeters. These are starting values until a test sheet has been printed and cut.
       </p>
+      <Measurements sheet={sheet} groups={groupsFor(sheet)} resetLabel="Reset measurements" onChange={onChange} />
+    </>
+  );
+}
+
+/** The marks that the Cameo finds the cards by. */
+export function CameoFields({ sheet, onChange }: SheetFieldsProps) {
+  return (
+    <>
+      <Measurements sheet={sheet} groups={CAMEO_MARKS} resetLabel="Reset Cameo Marks" onChange={onChange} />
+      <p className="hint">In millimeters. They have to match the registration marks in Silhouette Studio.</p>
+    </>
+  );
+}
+
+interface MeasurementsProps extends SheetFieldsProps {
+  groups: Groups;
+  resetLabel: string;
+}
+
+function Measurements({ sheet, groups, resetLabel, onChange }: MeasurementsProps) {
+  const id = useId();
+  const measurements = Object.values(groups).flat();
+  return (
+    <>
       {Object.entries(groups).map(([group, inGroup]) => (
         <fieldset key={group} className="measurements">
           <legend>{group}</legend>
@@ -111,7 +136,7 @@ export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
           )
         }
       >
-        Reset measurements
+        {resetLabel}
       </button>
     </>
   );

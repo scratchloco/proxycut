@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addBleed, hasSolidEdge, type Pixels } from "../src/core/bleed";
 import { cutMarks, mostDistances } from "../src/core/cutMarks";
 import { cutFileDxf, cutFileSvg } from "../src/core/cutFile";
-import { backSlot, CUT_MARK_DISTANCES, CUT_MARK_STYLES, cutArea, layOutSheet, LETTER_SHEET, withLayout, type CutMarkLook, type Rect } from "../src/core/sheet";
+import { backSlot, CUT_MARK_DISTANCES, CUT_MARK_STYLES, cutArea, layOutSheet, LETTER_SHEET, printsCutMarks, withLayout, type CutMarkLook, type Rect, type SheetSettings } from "../src/core/sheet";
 import { drawTestSheet } from "../src/core/testSheet";
 import { testSheetPdf } from "../src/export/testSheetPdf";
 
@@ -15,6 +15,8 @@ function picture(alpha: (x: number, y: number) => number = () => 255): Pixels {
 }
 
 const at = ({ width, data }: Pixels, x: number, y: number): number[] => [...data.slice((y * width + x) * 4, (y * width + x) * 4 + 4)];
+
+const HAND_SHEET: SheetSettings = { ...LETTER_SHEET, cutting: "hand" };
 
 /** A one-pixel JPEG stands in for card art. */
 const PIXEL = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIgAf//Z";
@@ -69,8 +71,8 @@ describe("marks for cutting by hand", () => {
     Math.min(right(a), right(b)) - Math.max(a.x, b.x) > 1e-6 && Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y) > 1e-6;
   const inMargin = (r: Rect): boolean => !layout.bleeds.some((bleed) => overlap(r, bleed));
 
-  it.each([true, false])("stay off the finished cards and on the paper (Cameo Marks: %s)", (cameoMarks) => {
-    const { black, white } = cutMarks(layout, all, { ...LETTER_SHEET, cameoMarks });
+  it("stay off the finished cards and on the paper", () => {
+    const { black, white } = cutMarks(layout, all, HAND_SHEET);
     for (const mark of [...black, ...white]) {
       expect(layout.slots.some((slot) => overlap(mark, slot))).toBe(false);
       expect(Math.min(mark.x, mark.y, layout.paper.width - right(mark), layout.paper.height - bottom(mark))).toBeGreaterThanOrEqual(3);
@@ -78,7 +80,7 @@ describe("marks for cutting by hand", () => {
   });
 
   it("touch every edge of every card, in black and in white", () => {
-    const { black, white } = cutMarks(layout, all, LETTER_SHEET);
+    const { black, white } = cutMarks(layout, all, HAND_SHEET);
     for (const ink of [black, white]) {
       for (const slot of layout.slots) {
         const beside = ink.filter((m) => !inMargin(m) && m.x < right(slot) + 0.3 && right(m) > slot.x - 0.3 && m.y < bottom(slot) + 0.3 && bottom(m) > slot.y - 0.3);
@@ -94,23 +96,21 @@ describe("marks for cutting by hand", () => {
     }
   });
 
-  it("line up with all 12 cuts from both ends, but keep away from the Cameo's marks", () => {
-    const lines = (cameoMarks: boolean): Rect[] => cutMarks(layout, all, { ...LETTER_SHEET, cameoMarks }).black.filter(inMargin);
-    expect(lines(false)).toHaveLength(24);
-    // The outer cuts lose the end beside a mark. The bottom right corner has no mark.
-    expect(lines(true)).toHaveLength(18);
-    const frame = LETTER_SHEET.marks.inset;
-    for (const line of lines(true)) {
-      const { width, height } = layout.paper;
-      expect(right(line) <= frame - 2 || line.x >= width - frame + 2 || bottom(line) <= frame - 2 || line.y >= height - frame + 2).toBe(true);
-    }
+  it("line up with all 12 cuts from both ends", () => {
+    expect(cutMarks(layout, all, HAND_SHEET).black.filter(inMargin)).toHaveLength(24);
+  });
+
+  it("can be left out", () => {
+    const none = { ...HAND_SHEET, cutMarkLook: { ...HAND_SHEET.cutMarkLook, style: "none" as const } };
+    expect(cutMarks(layout, all, none)).toEqual({ black: [], white: [], colored: [] });
+    expect([LETTER_SHEET, HAND_SHEET, none].map(printsCutMarks)).toEqual([false, true, false]);
   });
 
   it("only mark the slots that hold a card", () => {
-    const { black, white } = cutMarks(layout, [0], LETTER_SHEET);
+    const { black, white } = cutMarks(layout, [0], HAND_SHEET);
     const slot = layout.slots[0];
     for (const mark of [...black, ...white].filter((m) => !inMargin(m))) expect(mark.x).toBeLessThan(right(slot ?? mark) + 0.3);
-    expect(cutMarks(layout, [], LETTER_SHEET)).toEqual({ black: [], white: [], colored: [] });
+    expect(cutMarks(layout, [], HAND_SHEET)).toEqual({ black: [], white: [], colored: [] });
   });
 
   describe.each([
@@ -118,10 +118,10 @@ describe("marks for cutting by hand", () => {
     ["portrait, touching", { portrait: true, touching: true }],
     ["landscape, touching", { portrait: false, touching: true }],
   ])("on %s", (_, choice) => {
-    const sheet = withLayout(LETTER_SHEET, choice);
+    const sheet = withLayout(HAND_SHEET, choice);
     const placed = layOutSheet(sheet);
     const every = placed.slots.map((__, i) => i);
-    const styles = Object.keys(CUT_MARK_STYLES) as CutMarkLook["style"][];
+    const styles = (Object.keys(CUT_MARK_STYLES) as CutMarkLook["style"][]).filter((style) => style !== "none");
 
     it.each(styles)("keep to the cuts and to the printable part of the paper (%s)", (style) => {
       for (const width of ["thin", "thick"] as const) {
@@ -167,7 +167,7 @@ describe("marks for cutting by hand", () => {
   });
 
   it("keep the lines on white paper black when the color is light green", () => {
-    const { black, white, colored } = cutMarks(layout, all, { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, color: "green" } });
+    const { black, white, colored } = cutMarks(layout, all, { ...HAND_SHEET, cutMarkLook: { ...HAND_SHEET.cutMarkLook, color: "green" } });
     expect(white).toEqual([]);
     expect(black.length).toBeGreaterThan(0);
     expect(black.every(inMargin)).toBe(true);
@@ -176,13 +176,8 @@ describe("marks for cutting by hand", () => {
     expect(colored.some(inMargin)).toBe(false);
   });
 
-  it("ignore the distance while the Cameo needs the space", () => {
-    const near = { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, distance: "0mm" as const } };
-    expect(cutMarks(layout, all, near)).toEqual(cutMarks(layout, all, LETTER_SHEET));
-  });
-
   it("print in one color when asked, in the same places", () => {
-    const marks = (color: CutMarkLook["color"]) => cutMarks(layout, all, { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, color } });
+    const marks = (color: CutMarkLook["color"]) => cutMarks(layout, all, { ...HAND_SHEET, cutMarkLook: { ...HAND_SHEET.cutMarkLook, color } });
     const contrast = marks("contrast");
     const magenta = marks("magenta");
     expect(magenta).toMatchObject({ black: [], white: [] });
@@ -240,7 +235,7 @@ describe("test sheet", () => {
   });
 
   it("has cut marks instead of the Cameo's marks when it is for cutting by hand", () => {
-    const portrait = withLayout(LETTER_SHEET, { portrait: true, touching: true });
+    const portrait = withLayout(HAND_SHEET, { portrait: true, touching: true });
     const { rects, whiteRects, texts } = drawTestSheet(portrait, "front");
     for (const mark of layOutSheet(portrait).marks) expect(rects).not.toContainEqual(mark);
     expect(whiteRects?.length).toBeGreaterThan(0);

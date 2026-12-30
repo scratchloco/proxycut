@@ -1,4 +1,4 @@
-import { LETTER_SHEET, type SheetSettings } from "./sheet";
+import { LETTER_SHEET, withLayout, type Cutting, type SheetSettings } from "./sheet";
 
 /** Everything that depends on the paper: how it prints, how it cuts and how its backs line up. */
 export interface Paper {
@@ -6,7 +6,10 @@ export interface Paper {
   name: string;
   /** The person's own reminder of their printer and blade settings. */
   notes: string;
+  /** For the way of cutting in use. */
   sheet: SheetSettings;
+  /** For the other way of cutting, once it has been used. */
+  resting?: SheetSettings;
 }
 
 export interface Papers {
@@ -34,6 +37,18 @@ export function withPaper(papers: Papers, change: Partial<Omit<Paper, "id">>): P
 }
 
 export const withSheet = (papers: Papers, sheet: SheetSettings): Papers => withPaper(papers, { sheet });
+
+/**
+ * Switches between the Cameo and cutting by hand. Each keeps its own settings, except for what depends
+ * on the printer alone: the alignment of the backs, and the label in the margin.
+ */
+export function withCutting(papers: Papers, cutting: Cutting): Papers {
+  const { sheet, resting } = activePaper(papers);
+  if (sheet.cutting === cutting) return papers;
+  const { labels, back, portraitBack } = sheet;
+  const next = resting ?? withLayout(sheet, { portrait: false, touching: false });
+  return withPaper(papers, { sheet: { ...next, cutting, labels, back, portraitBack }, resting: sheet });
+}
 
 /** Copies the paper in use under a new name, and switches to the copy. */
 export function addPaper(papers: Papers, id: string): Papers {

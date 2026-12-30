@@ -3,7 +3,7 @@ import type { Deck } from "../core/deck";
 import { isBlank } from "../core/cards";
 import { cutMarks, markColor } from "../core/cutMarks";
 import { artKey, placeCards, sheetLabel, type PrintFile, type Side } from "../core/printPlan";
-import { layOutSheet, printsCameoMarks, type SheetSettings } from "../core/sheet";
+import { layOutSheet, printsCutMarks, type SheetSettings } from "../core/sheet";
 import type { PrintArt } from "./cardArt";
 import { addSheet, drawCard, drawCorrected, drawInk, startPdf } from "./pdfPage";
 
@@ -37,9 +37,9 @@ export async function deckPdf({ deck, file, pageCount, settings, art }: DeckPdfO
           drawCard(sheet, layout, card.slot, image, prepared.bleed);
         }
         const isFront = side === "front";
-        const forHand = isFront && settings.cutMarks ? cutMarks(layout, cards.filter((c) => !isBlank(c.row.card)).map((c) => c.slot), settings) : null;
+        const forHand = isFront && printsCutMarks(settings) ? cutMarks(layout, cards.filter((c) => !isBlank(c.row.card)).map((c) => c.slot), settings) : null;
         drawInk(sheet, font, layout, {
-          rects: [...(isFront && printsCameoMarks(settings) ? layout.marks : []), ...(forHand?.black ?? [])],
+          rects: [...(isFront && settings.cutting === "cameo" ? layout.marks : []), ...(forHand?.black ?? [])],
           whiteRects: forHand?.white ?? [],
           ...(forHand && { colorRects: { rects: forHand.colored, color: markColor(settings) } }),
           texts: settings.labels ? [sheetLabel(deck, page, pageCount, side, settings)] : [],

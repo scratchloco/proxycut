@@ -3,7 +3,7 @@ import type { CardFace, CardRequest, CardTraits, CardVersion, DeckCard, Faces, P
 import type { Deck, DeckSource, Entry, PageLabel } from "./deck";
 import { mapPrinted, type Printed } from "./printed";
 import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
-import { CUT_MARK_COLORS, CUT_MARK_DISTANCES, CUT_MARK_STYLES, CUT_MARK_WIDTHS, type SheetSettings } from "./sheet";
+import { CUT_MARK_COLORS, CUT_MARK_DISTANCES, CUT_MARK_STYLES, CUT_MARK_WIDTHS, CUTTING, type SheetSettings } from "./sheet";
 
 /**
  * Decks as they are written down. Plain JSON with lasting ids and pictures kept apart under the hash
@@ -315,7 +315,8 @@ export function readMyCard(value: unknown): MyCard {
 
 /** Reads sheet measurements, using the starting value for any that did not exist when they were saved. */
 export function readSheet(value: unknown, starting: SheetSettings): SheetSettings {
-  const sheet = fillIn(value, starting) as SheetSettings;
+  const sheet = withSavedMarks(fields(value, "measurements"), fillIn(value, starting) as SheetSettings);
+  if (!Object.hasOwn(CUTTING, sheet.cutting)) damaged("cutting");
   const { style, color, width, distance } = sheet.cutMarkLook;
   const known =
     Object.hasOwn(CUT_MARK_STYLES, style) &&
@@ -323,6 +324,12 @@ export function readSheet(value: unknown, starting: SheetSettings): SheetSetting
     Object.hasOwn(CUT_MARK_WIDTHS, width) &&
     Object.hasOwn(CUT_MARK_DISTANCES, distance);
   return known ? sheet : damaged("cut marks");
+}
+
+/** The two kinds of marks used to be switched on and off by themselves. Sheets with Cameo Marks were for the Cameo. */
+function withSavedMarks({ cutting, cameoMarks, cutMarks }: Fields, sheet: SheetSettings): SheetSettings {
+  if (cutting !== undefined || cameoMarks !== false) return sheet;
+  return { ...sheet, cutting: "hand", cutMarkLook: { ...sheet.cutMarkLook, ...(cutMarks !== true && { style: "none" }) } };
 }
 
 function fillIn(value: unknown, starting: unknown): unknown {
@@ -345,6 +352,7 @@ export function readPapers(value: unknown, starting: SheetSettings): Papers {
       name: text(paper["name"], "paper"),
       notes: text(paper["notes"], "paper"),
       sheet: readSheet(paper["sheet"], starting),
+      ...(paper["resting"] !== undefined && { resting: readSheet(paper["resting"], starting) }),
     };
   });
   if (!first) return damaged("papers");

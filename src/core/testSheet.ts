@@ -1,7 +1,7 @@
 import { cutMarks } from "./cutMarks";
 import type { Drawing } from "./drawing";
 import { labelPlace } from "./printPlan";
-import { backSlot, fitsCameo, layOutSheet, LETTER_SHEET, type Rect, type SheetSettings } from "./sheet";
+import { backSlot, layOutSheet, LETTER_SHEET, printsCutMarks, type Rect, type SheetSettings } from "./sheet";
 
 /** Slots on the front that show real cards instead of rulers, to compare the two kinds of bleed. */
 export const ART_SLOTS = { solidBorder: 1, borderless: 2 } as const;
@@ -18,9 +18,9 @@ export function drawTestSheet(settings: SheetSettings, side: "front" | "back"): 
   const spaced = withGap(settings);
   const layout = layOutSheet(spaced);
   const drawing: Drawing = { rects: [], texts: [] };
-  const byHand = !fitsCameo(settings);
-  const marked = { ...spaced, cameoMarks: false, cutMarks: side === "front" && byHand, cutMarkLook: LETTER_SHEET.cutMarkLook };
-  if (marked.cutMarks) {
+  // The usual marks, whatever this sheet has, so that the rulers stay readable.
+  const marked: SheetSettings = { ...spaced, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, ...(side === "back" && { style: "none" }) } };
+  if (printsCutMarks(marked)) {
     const { black, white } = cutMarks(layout, layout.slots.map((_, i) => i), marked);
     drawing.rects.push(...black);
     drawing.whiteRects = white;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cutFileDxf, cutFileSvg } from "../core/cutFile";
-import { cutArea, fitsCameo, layOutSheet, type SheetSettings } from "../core/sheet";
+import { cutArea, layOutSheet, type SheetSettings } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { save } from "./save";
 
@@ -11,7 +11,7 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
   const [error, setError] = useState<string | null>(null);
   const layout = layOutSheet(sheet);
   const area = cutArea(layout);
-  const forCameo = fitsCameo(sheet);
+  const forCameo = sheet.cutting === "cameo";
 
   const downloadPdf = async (): Promise<void> => {
     if (busy) return;

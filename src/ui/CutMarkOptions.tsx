@@ -5,7 +5,6 @@ import {
   CUT_MARK_DISTANCES,
   CUT_MARK_STYLES,
   CUT_MARK_WIDTHS,
-  printsCameoMarks,
   type CutMarkLook,
   type SheetSettings,
 } from "../core/sheet";
@@ -18,23 +17,26 @@ interface CutMarkOptionsProps {
 /** Rounded down, so it never promises too much room. */
 const mm = (value: number): string => `${Math.floor(value * 10 + 1e-6) / 10} mm`;
 
-/** How the marks for cutting by hand look. They are turned on and off above the pages, or when printing. */
+/** Which marks print for cutting by hand, and how they look. */
 export function CutMarkOptions({ sheet, onChange }: CutMarkOptionsProps) {
-  const { cutMarks, cutMarkLook } = sheet;
+  const { cutMarkLook } = sheet;
   const most = mostDistances(sheet);
-  const hasCameoMarks = printsCameoMarks(sheet);
-  const hasEdgeLines = cutMarkLook.style !== "corners";
+  const hasMarks = cutMarkLook.style !== "none";
+  const hasEdgeLines = hasMarks && cutMarkLook.style !== "corners";
   const setLook = (change: Partial<CutMarkLook>): void =>
     onChange({ ...sheet, cutMarkLook: { ...cutMarkLook, ...change } }, "Cut marks changed");
   return (
     <fieldset className="mark-options">
-      <legend>Cut marks, for cutting by hand</legend>
-      {!cutMarks && <p className="hint">Cut marks are off. Turn them on above the pages, or when you print.</p>}
+      <legend>Cut marks</legend>
       <div className="sheet-choices">
         <Choice label="Where cut marks go" value={cutMarkLook.style} choices={CUT_MARK_STYLES} onPick={(style) => setLook({ style })} />
-        <Choice label="Cut mark color" value={cutMarkLook.color} choices={CUT_MARK_COLORS} onPick={(color) => setLook({ color })} />
-        <Choice label="Cut mark thickness" value={cutMarkLook.width} choices={CUT_MARK_WIDTHS} onPick={(width) => setLook({ width })} />
-        {hasEdgeLines && !hasCameoMarks && (
+        {hasMarks && (
+          <>
+            <Choice label="Cut mark color" value={cutMarkLook.color} choices={CUT_MARK_COLORS} onPick={(color) => setLook({ color })} />
+            <Choice label="Cut mark thickness" value={cutMarkLook.width} choices={CUT_MARK_WIDTHS} onPick={(width) => setLook({ width })} />
+          </>
+        )}
+        {hasEdgeLines && (
           <Choice
             label="Distance from bleed edge"
             value={cutMarkLook.distance}
@@ -45,9 +47,8 @@ export function CutMarkOptions({ sheet, onChange }: CutMarkOptionsProps) {
       </div>
       {hasEdgeLines && (
         <p className="hint">
-          {hasCameoMarks
-            ? "To set how far cut marks are from the bleed, turn Cameo Marks off. The Cameo needs that space empty."
-            : `Distance moves the marks at the paper's edges. This layout has room for up to ${mm(most.ends)} above and below the cards, and ${mm(most.sides)} at the sides. Marks set further away stop there.`}
+          Distance moves the marks at the paper&apos;s edges. This layout has room for up to {mm(most.ends)} above and below the cards, and{" "}
+          {mm(most.sides)} at the sides. Marks set further away stop there.
           {cutMarkLook.color === "green" && " The marks at the paper's edges stay black, because light green is hard to see on white paper."}
         </p>
       )}

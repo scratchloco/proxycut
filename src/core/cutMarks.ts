@@ -1,5 +1,5 @@
 import type { Rgb } from "./drawing";
-import { gapOf, layOutSheet, printsCameoMarks, type CutMarkLook, type Rect, type SheetLayout, type SheetSettings } from "./sheet";
+import { gapOf, layOutSheet, type CutMarkLook, type Rect, type SheetLayout, type SheetSettings } from "./sheet";
 
 /** Marks for cutting by hand. The white parts keep them visible on dark art. */
 export interface CutMarks {
@@ -23,10 +23,6 @@ const DASH = 1;
 const DASHES = 4;
 /** About how long the parts of a full line are. */
 const LONG_DASH = 4;
-/** Kept free of lines around each Cameo mark, so that the sensor cannot take a line for part of one. */
-const CLEAR = 15;
-/** Kept free between the lines and the path from one Cameo mark to the next. */
-const CLEAR_OF_PATH = 2;
 
 const COLORS: Record<CutMarkLook["color"], Rgb> = {
   contrast: [0, 0, 0],
@@ -51,14 +47,10 @@ const roomAround = ({ bleeds }: SheetLayout): { sides: number; ends: number } =>
 });
 
 /** Where a line in the margin starts, measured from the paper's edge, and how long it is. */
-function lineIn(room: number, settings: SheetSettings): Band {
-  const { distance } = settings.cutMarkLook;
-  const hasCameoMarks = printsCameoMarks(settings);
-  // The Cameo needs the paper around its marks empty, so there the lines keep to the paper's edge.
-  if (distance === "auto" || hasCameoMarks) {
+function lineIn(room: number, distance: CutMarkLook["distance"]): Band {
+  if (distance === "auto") {
     const at = room < MARGIN.to ? NARROW_FROM : MARGIN.from;
-    const reach = Math.min(MARGIN.to, room, hasCameoMarks ? settings.marks.inset - CLEAR_OF_PATH : Infinity);
-    return { at, size: reach - at };
+    return { at, size: Math.min(MARGIN.to, room) - at };
   }
   const end = room - Math.min(Number.parseFloat(distance), mostDistance(room));
   const at = Math.max(NARROW_FROM, end - LINE.longest);
@@ -69,9 +61,9 @@ function lineIn(room: number, settings: SheetSettings): Band {
 const mostDistance = (room: number): number => Math.max(0, room - NARROW_FROM - LINE.shortest);
 
 /** The lines at the sides of the paper, and those above and below the cards. */
-export function marginLines(layout: SheetLayout, settings: SheetSettings): { sides: Band; ends: Band } {
+export function marginLines(layout: SheetLayout, { cutMarkLook: { distance } }: SheetSettings): { sides: Band; ends: Band } {
   const room = roomAround(layout);
-  return { sides: lineIn(room.sides, settings), ends: lineIn(room.ends, settings) };
+  return { sides: lineIn(room.sides, distance), ends: lineIn(room.ends, distance) };
 }
 
 /** How far the lines can be from the bleed on this sheet. Lines that should be further away stay at this distance. */
@@ -84,10 +76,11 @@ export function mostDistances(settings: SheetSettings): { sides: number; ends: n
  * Marks both edges of every gap, because each gap needs two cuts. Those marks sit just outside a card
  * with their inner side on the cut, so a clean cut leaves nothing of them on the card. Cards that touch
  * share one cut, and its marks are centred on it. Lines in the margin show each cut from both ends of
- * the paper, except beside the Cameo's marks.
+ * the paper.
  */
 export function cutMarks(layout: SheetLayout, used: readonly number[], settings: SheetSettings): CutMarks {
   const { style, color, width } = settings.cutMarkLook;
+  if (style === "none") return { black: [], white: [], colored: [] };
   const thickness = THICKNESS[width];
   const { paper } = layout;
   const { columns, rows } = settings;
@@ -148,18 +141,10 @@ export function cutMarks(layout: SheetLayout, used: readonly number[], settings:
     }
   }
 
-  const cameoMarks = printsCameoMarks(settings) ? layout.marks : [];
   const besideCards = [...black.values()];
-  const inMargin = [...lines.values()].filter((line) => cameoMarks.every((mark) => distance(line, mark) >= CLEAR));
+  const inMargin = [...lines.values()];
   if (color === "contrast") return { black: [...besideCards, ...inMargin], white: [...white.values()], colored: [] };
   // Light green is hard to see on white paper, so its lines in the margin stay black.
   if (color === "green") return { black: inMargin, white: [], colored: besideCards };
   return { black: [], white: [], colored: [...besideCards, ...inMargin] };
-}
-
-/** The empty space between two shapes, or 0 when they touch. */
-function distance(a: Rect, b: Rect): number {
-  const across = Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0);
-  const down = Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0);
-  return Math.hypot(across, down);
 }
