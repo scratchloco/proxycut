@@ -2649,6 +2649,11 @@ button.upscale-status {
     overflow: visible;
   }
 
+  /* Cards that do not fit on the paper reach past its edge. They must not make the screen scroll sideways. */
+  .pages {
+    overflow-x: clip;
+  }
+
   /* Stays in reach while the pages scroll by. */
   .dock {
     position: sticky;
