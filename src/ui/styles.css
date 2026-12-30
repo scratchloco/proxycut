@@ -1,63 +1,55 @@
 :root {
   color-scheme: light dark;
-  /*
-   * One orange, with red only for errors, deleting and art that is not upscaled, and green only for
-   * art that is. Dark mode is orange on pure black, and its weaker shades are the same orange
-   * (#ff9f0a) at 75, 60, 35 and 16% strength over black. That orange is too faint to read on white
-   * (2.06:1), so light mode writes and draws in deeper ones.
-   */
-  --surface: light-dark(#ffffff, #000000);
-  --canvas: light-dark(#ffffff, #000000);
-  /* Behind the pages, so that white sheets stand out in light mode. */
-  --desk: light-dark(#fff7eb, #000000);
-  --dots: light-dark(#f0d9b5, #402803);
-  --text: light-dark(#6b3a00, #ff9f0a);
-  --muted: light-dark(#955000, #bf7708);
-  --line: light-dark(#f0d9b5, #593804);
-  /* Around menus and dialogs, which have nothing else to set them off from black. */
-  --popup-line: light-dark(#f0d9b5, #ff9f0a);
+  --surface: light-dark(#ffffff, #1e293b);
+  --canvas: light-dark(#f3f4f6, #0f172a);
+  --dots: light-dark(#d9dce1, #263349);
+  --text: light-dark(#111827, #f9fafb);
+  /* #6b7280 is just too light on the gray canvas (4.39:1), so this is the nearest shade that passes. */
+  --muted: light-dark(#666d7a, #a3b1c6);
+  --line: light-dark(#e5e7eb, #334155);
   /* Outlines that show where a control is need 3:1, which the hairline color does not reach. */
-  --control-line: light-dark(#c46a00, #995f06);
-  --accent: light-dark(#a35c00, #ff9f0a);
-  --accent-core: light-dark(#a35c00, #ff9f0a);
-  --accent-soft: light-dark(#fff0d9, #291902);
-  --primary: #ff9f0a;
-  --on-primary: #000000;
-  --saved: light-dark(#c46a00, #ff9f0a);
-  --logo-moxy: light-dark(#b45c00, #d98200);
-  --danger: light-dark(#c4261d, #ff453a);
+  --control-line: light-dark(#868b95, #7688a1);
+  --accent: light-dark(#0f766e, #2dd4bf);
+  --accent-core: light-dark(#0d9488, #14b8a6);
+  --accent-soft: light-dark(#e6f4f2, #24403f);
+  --primary: #0f766e;
+  --on-primary: #ffffff;
+  --saved: #10b981;
+  --logo-moxy: light-dark(#0f766e, #2dd4bf);
+  --danger: light-dark(#b42318, #fca5a5);
+  /* Art that is upscaled, and art that is not. */
   --good: light-dark(#15803d, #30d158);
-  --warning-soft: light-dark(#fff0d9, #291902);
-  --focus: light-dark(#a35c00, #ff9f0a);
+  --bad: light-dark(#c4261d, #ff453a);
+  --warning-soft: light-dark(#fdf1d7, #3f3a26);
+  --focus: light-dark(#0d9488, #2dd4bf);
   /* What lies over a whole window, and the progress on top of card art. Both are the same in either mode. */
-  --backdrop: rgb(0 0 0 / 55%);
-  --overlay: rgb(0 0 0 / 88%);
+  --backdrop: rgb(0 0 0 / 45%);
+  --overlay: rgb(15 23 42 / 88%);
   --on-overlay: #ffffff;
   --overlay-track: rgb(255 255 255 / 30%);
-  --overlay-progress: #ff9f0a;
+  --overlay-progress: #5eead4;
   /* The logo files in public/ use these too. Change them together. */
-  --logo-card: #000000;
-  --logo-outline: #ff9f0a;
-  --logo-left: #c46a00;
-  --logo-right: #ff9f0a;
+  --logo-card: #ffffff;
+  --logo-outline: #111827;
+  --logo-left: #0f766e;
+  --logo-right: #10b981;
   /* Paper is white in both modes, because it shows what prints. So is everything drawn on it. */
   --paper: #ffffff;
   --ink: #000000;
-  --paper-bleed: #fbe3c0;
-  --paper-slot: #f7f3ec;
-  --paper-text: #5c4a33;
+  --paper-bleed: #cfe5e2;
+  --paper-slot: #f1f3f2;
+  --paper-text: #4d5a57;
   --paper-cut: #d1137f;
-  --paper-accent: #a35c00;
-  /* At least 3:1 on both white paper and black card borders. */
-  --paper-select: #d17a00;
-  --paper-danger: #c4261d;
+  --paper-accent: #0f766e;
+  --paper-select: #0b57d0;
+  --paper-danger: #a3221b;
   --paper-good: #15803d;
+  --paper-bad: #c4261d;
   /* Rounded like the card in the logo. Menus and dialogs curve more, so what is inside them fits. */
   --radius-control: 12px;
   --radius-panel: 18px;
-  /* Floating things glow orange in dark mode, where a shadow could not be seen. */
-  --shadow: 0 4px 20px light-dark(rgb(0 0 0 / 8%), transparent);
-  --shadow-float: 0 6px 24px light-dark(rgb(0 0 0 / 18%), rgb(255 159 10 / 15%));
+  --shadow: 0 4px 20px rgb(0 0 0 / 6%);
+  --shadow-float: 0 6px 24px rgb(0 0 0 / 18%);
   font: 16px/1.5 "Inter Variable", Inter, system-ui, sans-serif;
   color: var(--text);
   background: var(--canvas);
@@ -337,7 +329,7 @@ a {
   width: max-content;
   max-width: min(320px, calc(100vw - 24px));
   padding: 10px 14px;
-  border: 1px solid var(--popup-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
@@ -491,7 +483,7 @@ a {
   max-height: calc(100dvh - 90px);
   padding: 12px;
   overflow-y: auto;
-  border: 1px solid var(--popup-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
@@ -1244,7 +1236,7 @@ select {
   display: grid;
   min-width: 140px;
   padding: 6px;
-  border: 1px solid var(--popup-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
@@ -1695,7 +1687,7 @@ button.quantity {
   position: relative;
   min-width: 0;
   min-height: 0;
-  background: var(--desk) radial-gradient(var(--dots) 1px, transparent 1.5px) 0 0 / 20px 20px;
+  background: var(--canvas) radial-gradient(var(--dots) 1px, transparent 1.5px) 0 0 / 20px 20px;
 }
 
 .pages {
@@ -2104,7 +2096,7 @@ button.quantity {
 .move-dialog {
   width: min(420px, calc(100vw - 32px));
   padding: 20px;
-  border: 1px solid var(--popup-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--surface);
   color: var(--text);
@@ -2267,7 +2259,7 @@ button.upscale-status {
 }
 
 .upscale-mark[data-status="none"] .verdict {
-  stroke: var(--danger);
+  stroke: var(--bad);
 }
 
 /* Only card art needs the white edge. */
@@ -2293,7 +2285,7 @@ button.upscale-status {
 }
 
 .sheet .upscale-mark[data-status="none"] .verdict {
-  stroke: var(--paper-danger);
+  stroke: var(--paper-bad);
 }
 
 .upscale-mark[data-status="working"] circle {
