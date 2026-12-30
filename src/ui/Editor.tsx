@@ -19,12 +19,12 @@ import {
 } from "../core/deck";
 import { applyChanges, findChanges, hasNewArt, onlyMoves, type DeckChange } from "../core/refresh";
 import { amend, record, redo, startHistory, undo, type History } from "../core/history";
-import { activePaper, mergePapers, type Papers } from "../core/papers";
+import { activePaper, mergePapers, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
 import { listOfCards, makePrintList, withPrinted, type Printed } from "../core/printed";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
 import { isSettled, picturesOf, picturesToUpscale, type DeckPicture } from "../core/upscale";
-import { cardsPerPage, layOutSheet, sheetProblems } from "../core/sheet";
+import { cardsPerPage, CUTTING, layOutSheet, sheetProblems } from "../core/sheet";
 import { ImportError } from "../import/errors";
 import { importDeck } from "../import/importDeck";
 import { plural } from "../import/request";
@@ -61,6 +61,9 @@ import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
 import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
+import { SettingsDialog, type SettingsTopic, type SettingsTopicId } from "./SettingsDialog";
+import { SheetFields, SheetProblems } from "./SheetFields";
+import { testSheetTitle, TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { makeThumb } from "./thumbnail";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
@@ -194,6 +197,8 @@ export function Editor({ library, account, start }: { library: Library; account:
   const isEditing = deck !== null && !atHome;
   const saving = useAutosave(library, history.present, start, atHome);
   const [dialog, setDialog] = useState<MenuDialog | null>(null);
+  /** The page that Settings opens on. Null is its list of topics. */
+  const [settingsStart, setSettingsStart] = useState<SettingsTopicId | null>(null);
   /** This dialog was opened from the print dialog, so closing it goes back there. */
   const [backToPrint, setBackToPrint] = useState(false);
   const lastDialog = useRef<MenuDialog | null>(null);
@@ -653,55 +658,86 @@ export function Editor({ library, account, start }: { library: Library; account:
     />
   );
 
-  const settings = (
-    <PanelDialog
-      key="settings"
-      title="Settings"
-      message={message}
-      onClose={closeDialog}
-    >
-      <SettingsSection title="Print format">
-        <PrintFormat papers={papers} problems={problems} onChange={changePapers} />
-      </SettingsSection>
-      {isEditing && (
-        <SettingsSection title={deck.isList ? "Card back for this print list" : "Card back for this deck"}>
-          <CardBackField
-            cardBack={deck.cardBack}
-            onChange={(face) =>
-              change({ type: "card-back", face }, face ? "Card back added to every sheet" : "Card back removed")
-            }
-          />
-        </SettingsSection>
-      )}
-      <SettingsSection title="Theme">
-        <label htmlFor="theme" className="visually-hidden">
-          Theme
-        </label>
-        <select
-          id="theme"
-          value={theme}
-          onChange={({ target }) => {
-            const next = target.value as Theme;
-            setTheme(next);
-            saveTheme(next);
-          }}
-        >
-          {Object.entries(THEMES).map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </SettingsSection>
-      <SettingsSection title="Backup">
+  const settingsTopics: SettingsTopic[] = [
+    {
+      id: "format",
+      title: "Print format",
+      value: CUTTING[sheet.cutting],
+      // The marks for the Cameo are measured on this page.
+      needsFixing: problems.length > 0 && sheet.cutting === "cameo",
+      content: <PrintFormat papers={papers} problems={problems} onChange={changePapers} />,
+    },
+    {
+      id: "measurements",
+      title: "Sheet measurements",
+      needsFixing: problems.length > 0,
+      content: (
+        <>
+          <SheetFields sheet={sheet} onChange={(next, announcement) => changePapers(withSheet(papers, next), announcement)} />
+          <SheetProblems problems={problems} />
+        </>
+      ),
+    },
+    { id: "test-sheet", title: testSheetTitle(sheet), content: <TestSheetPanel sheet={sheet} /> },
+    ...(isEditing
+      ? [
+          {
+            id: "card-back" as const,
+            title: deck.isList ? "Card back for this print list" : "Card back for this deck",
+            value: deck.cardBack ? "On" : "Off",
+            content: (
+              <CardBackField
+                cardBack={deck.cardBack}
+                onChange={(face) =>
+                  change({ type: "card-back", face }, face ? "Card back added to every sheet" : "Card back removed")
+                }
+              />
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "theme",
+      title: "Theme",
+      value: THEMES[theme],
+      content: (
+        <>
+          <label htmlFor="theme" className="visually-hidden">
+            Theme
+          </label>
+          <select
+            id="theme"
+            value={theme}
+            onChange={({ target }) => {
+              const next = target.value as Theme;
+              setTheme(next);
+              saveTheme(next);
+            }}
+          >
+            {Object.entries(THEMES).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </>
+      ),
+    },
+    {
+      id: "backup",
+      title: "Backup",
+      content: (
         <BackupPanel
           library={library}
           papers={papers}
           onPapers={(next) => dispatch({ type: "papers", papers: next })}
           onRestored={() => setRestores((n) => n + 1)}
         />
-      </SettingsSection>
-    </PanelDialog>
+      ),
+    },
+  ];
+  const settings = (
+    <SettingsDialog key="settings" topics={settingsTopics} startAt={settingsStart} message={message} onClose={closeDialog} />
   );
 
   const decksDialog = (
@@ -744,7 +780,10 @@ export function Editor({ library, account, start }: { library: Library; account:
           setPicks({ kind: "correction", entryIds: new Set(), fromPrint: true });
         }}
         findUpscaled={library.upscaled.get}
-        onSettings={() => openFromPrint("settings")}
+        onSettings={() => {
+          setSettingsStart("format");
+          openFromPrint("settings");
+        }}
         onUpscale={() => openFromPrint("upscale")}
       />
     </PanelDialog>
@@ -756,7 +795,11 @@ export function Editor({ library, account, start }: { library: Library; account:
   );
   const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
 
-  const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={() => setDialog("settings")} />;
+  const openSettings = (): void => {
+    setSettingsStart(null);
+    setDialog("settings");
+  };
+  const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={openSettings} />;
 
   if (!deck || atHome) {
     return (

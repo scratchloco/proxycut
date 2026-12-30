@@ -58,6 +58,14 @@ function existing<T>(value: T | undefined): T {
   return value;
 }
 
+/** Opens a topic in Settings, from the list or from another topic. */
+async function openTopic(user: ReturnType<typeof userEvent.setup>, topic: string): Promise<void> {
+  const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+  const back = settings.queryByRole("button", { name: "Back to Settings" });
+  if (back) await user.click(back);
+  await user.click(settings.getByRole("button", { name: new RegExp(`^${topic}`) }));
+}
+
 /** A card's name in the list, which selects it. */
 const inList = (name: string): HTMLElement =>
   within(screen.getByRole("region", { name: "Cards by page" })).getByRole("button", { name });
@@ -277,10 +285,15 @@ it("leaves a slot empty and says why when a version is missing", async () => {
 it("warns when a measurement does not work, and can reset it", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Settings" }));
-  await user.click(screen.getByText("Sheet measurements"));
+  await openTopic(user, "Sheet measurements");
   const gap = screen.getByLabelText("Gap between cards");
   await user.clear(gap);
   await user.type(gap, "30{Enter}");
+  expect(screen.getByText(/do not fit on the paper/)).toBeTruthy();
+  // The list says which topics to look at.
+  await user.click(screen.getByRole("button", { name: "Back to Settings" }));
+  expect(screen.getAllByRole("button", { name: /Needs fixing$/ }).map((b) => b.dataset["topic"])).toEqual(["format", "measurements"]);
+  await openTopic(user, "Sheet measurements");
   expect(screen.getByText(/do not fit on the paper/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Reset measurements" }));
   expect(screen.queryByText(/do not fit on the paper/)).toBeNull();
@@ -291,13 +304,16 @@ it("offers the printer setup before any deck is loaded", async () => {
   await screen.findByRole("heading", { level: 1 });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Settings" }));
-  await user.click(screen.getByText("Test sheet and cut files"));
+  expect(screen.queryByRole("button", { name: /^Card back/ })).toBeNull();
+  await openTopic(user, "Test sheet and cut files");
   expect(screen.getByText(/255.75 mm wide and 177.25 mm high/)).toBeTruthy();
   expect(screen.getAllByRole("button", { name: /^Cut file/ })).toHaveLength(2);
 
   // Only the Cameo uses a cut file.
+  await openTopic(user, "Print format");
   await user.click(screen.getByRole("radio", { name: "Hand cut" }));
-  expect(screen.getByText("Test sheet")).toBeTruthy();
+  await openTopic(user, "Test sheet");
+  expect(screen.getByRole("heading", { name: "Test sheet" })).toBeTruthy();
   expect(screen.queryAllByRole("button", { name: /^Cut file/ })).toHaveLength(0);
   expect(screen.queryByText(/Silhouette Studio/)).toBeNull();
 });
@@ -309,21 +325,76 @@ it("keeps only what has no other home in Settings, and deck actions on the main 
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
-  expect(names(settings.getAllByRole("heading"))).toEqual(["Settings", "Print format", "Card back for this deck", "Theme", "Backup"]);
+  const noProblems = async (): Promise<void> =>
+    expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  expect(settings.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "Print format Silhouette Cameo",
+    "Sheet measurements ",
+    "Test sheet and cut files ",
+    "Card back for this deck Off",
+    "Theme Same as this device",
+    "Backup ",
+  ]);
+  await noProblems();
   // The pages, the print window and the list already have the other switches.
-  const margin = settings.getByRole("checkbox", { name: "Print the deck name and page number in the margin", hidden: true });
-  expect(settings.getAllByRole("checkbox", { hidden: true })).toEqual([margin]);
-  for (const label of ["Card back image (optional)", "Gap between cards", "Restore a backup file"]) {
-    expect(settings.getByLabelText(label)).toBeTruthy();
+  const checkboxes: string[] = [];
+  for (const [topic, label] of [
+    ["Print format", "Square size"],
+    ["Sheet measurements", "Gap between cards"],
+    ["Test sheet and cut files", null],
+    ["Card back for this deck", "Card back image (optional)"],
+    ["Theme", "Theme"],
+    ["Backup", "Restore a backup file"],
+  ] as const) {
+    await openTopic(user, topic);
+    expect(names(settings.getAllByRole("heading"))).toEqual([topic]);
+    if (label) expect(settings.getByLabelText(label)).toBeTruthy();
+    checkboxes.push(...settings.queryAllByRole("checkbox").map((box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? ""));
+    await noProblems();
   }
-  expect(settings.getByText("Test sheet and cut files")).toBeTruthy();
-  await user.click(settings.getByText("Sheet measurements"));
-  await user.click(margin);
+  expect(checkboxes).toEqual(["Print the deck name and page number in the margin"]);
+  await openTopic(user, "Print format");
+  await user.click(settings.getByRole("checkbox"));
   // The page behind an open dialog is silent to screen readers.
   expect(settings.getByText(/^Sheet labels o/).getAttribute("role")).toBe("status");
-  expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   dialog.dispatchEvent(new Event("close"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("moves focus into a settings topic and back to where it was in the list", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+  const row = () => settings.getByRole("button", { name: /^Sheet measurements/ });
+  row().focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(settings.getByRole("heading", { name: "Sheet measurements" }));
+  expect(settings.queryByRole("button", { name: /^Theme/ })).toBeNull();
+
+  // A measurement that was typed but not confirmed is kept.
+  const gap = settings.getByLabelText("Gap between cards");
+  await user.clear(gap);
+  await user.type(gap, "2");
+  await user.click(settings.getByRole("button", { name: "Back to Settings" }));
+  expect(document.activeElement).toBe(row());
+  expect(settings.getByRole("heading", { name: "Settings" })).toBeTruthy();
+  await user.click(row());
+  expect(settings.getByLabelText<HTMLInputElement>("Gap between cards").value).toBe("2");
+});
+
+it("opens Print format directly from the print window, and the list from the Settings button", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
+  await user.click(screen.getByRole("button", { name: "Change print format in settings" }));
+  const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+  expect(document.activeElement).toBe(settings.getByRole("heading", { name: "Print format" }));
+  await user.click(settings.getByRole("button", { name: "Back to Settings" }));
+  expect(document.activeElement).toBe(settings.getByRole("button", { name: /^Print format/ }));
+  await user.click(settings.getByRole("button", { name: "Close Settings" }));
+  screen.getByRole("dialog", { name: "Print this deck" }).dispatchEvent(new Event("close"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
 });
 
 it("brings the hidden cards line back after it was dismissed", async () => {
@@ -533,6 +604,10 @@ it("keeps using the paper preset that was in use, now that presets are not in Se
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.queryByText(/preset/i)).toBeNull();
+  await openTopic(user, "Print format");
+  expect(screen.queryByText(/preset/i)).toBeNull();
+  await openTopic(user, "Sheet measurements");
+  expect(screen.queryByText(/preset/i)).toBeNull();
   const gap = screen.getByLabelText<HTMLInputElement>("Gap between cards");
   expect(gap.value).toBe("2");
   await user.type(gap, "{Control>}a{/Control}3{Enter}");
@@ -547,14 +622,20 @@ it("says whether the print settings in a backup are now in use", async () => {
   const other = await createLibrary(memoryTables()).backup(withSheet(addPaper(STARTING_PAPERS, "new"), { ...LETTER_SHEET, gap: 4 }));
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Settings" }));
-  const restore = (file: string) => user.upload(screen.getByLabelText("Restore a backup file"), new File([file], "backup.json", { type: "application/json" }));
-  const gap = () => screen.getByLabelText<HTMLInputElement>("Gap between cards").value;
+  const restore = async (file: string) => {
+    await openTopic(user, "Backup");
+    await user.upload(screen.getByLabelText("Restore a backup file"), new File([file], "backup.json", { type: "application/json" }));
+  };
+  const gap = async () => {
+    await openTopic(user, "Sheet measurements");
+    return screen.getByLabelText<HTMLInputElement>("Gap between cards").value;
+  };
   await restore(backup);
   expect(await screen.findByText(/, print settings restored$/)).toBeTruthy();
-  expect(gap()).toBe("2");
+  expect(await gap()).toBe("2");
   await restore(other);
   expect(await screen.findByText(/, your current print settings were kept$/)).toBeTruthy();
-  expect(gap()).toBe("2");
+  expect(await gap()).toBe("2");
 });
 
 it("explains every print setting behind a help button", async () => {
@@ -562,17 +643,20 @@ it("explains every print setting behind a help button", async () => {
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
-  await user.click(settings.getByText("Sheet measurements"));
-  const section = settings.getByRole("heading", { name: "Print format" }).parentElement;
-  if (!section) throw new Error("Print format has no section");
   const helpFor = (): string[] =>
-    within(section).getAllByRole("button", { name: /^Help: / }).map((b) => b.getAttribute("aria-label")?.slice(6) ?? "");
+    settings.getAllByRole("button", { name: /^Help: / }).map((b) => b.getAttribute("aria-label")?.slice(6) ?? "");
   const settingLabels = (): string[] =>
-    [...section.querySelectorAll<HTMLElement>("select, input[type=number]")].map((field) => names([(field as HTMLInputElement).labels?.[0] as HTMLElement])[0] ?? "");
+    [...dialog.querySelectorAll<HTMLElement>("select, input[type=number]")].map((field) => names([(field as HTMLInputElement).labels?.[0] as HTMLElement])[0] ?? "");
   for (const method of ["Silhouette Cameo", "Hand cut"]) {
+    await openTopic(user, "Print format");
     await user.click(settings.getByRole("radio", { name: method }));
+    expect(settingLabels().length).toBeGreaterThan(0);
     expect(helpFor().sort()).toEqual([...settingLabels(), "Cutting method", "Deck name and page number"].sort());
+    await openTopic(user, "Sheet measurements");
+    expect(settingLabels()).toContain("Gap between cards");
+    expect(helpFor().sort()).toEqual(settingLabels().sort());
   }
+  await openTopic(user, "Print format");
 
   const help = settings.getByRole("button", { name: "Help: Paper direction" });
   const text = () => settings.queryByText(/^Portrait fits one more card/);
@@ -591,7 +675,7 @@ it("explains every print setting behind a help button", async () => {
   expect([text(), escape.defaultPrevented]).toEqual([null, true]);
 
   await user.click(help);
-  await user.click(settings.getByText("Theme", { selector: "h3" }));
+  await user.click(settings.getByRole("heading", { name: "Print format" }));
   expect(text()).toBeNull();
   await user.click(help);
   await user.tab();
@@ -602,6 +686,7 @@ it("remembers the theme on this device", async () => {
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
   await user.click(await screen.findByRole("button", { name: "Settings" }));
+  await openTopic(user, "Theme");
   await user.selectOptions(screen.getByRole("combobox", { name: "Theme" }), "Dark");
   expect(document.documentElement.dataset["theme"]).toBe("dark");
   expect(savedTheme()).toBe("dark");

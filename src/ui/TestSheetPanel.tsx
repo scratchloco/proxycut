@@ -6,6 +6,10 @@ import { save } from "./save";
 
 const mm = (value: number): string => `${Number(value.toFixed(2))} mm`;
 
+/** A Cameo also needs cut files. */
+export const testSheetTitle = (sheet: SheetSettings): string =>
+  sheet.cutting === "cameo" ? "Test sheet and cut files" : "Test sheet";
+
 export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,8 +34,7 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
   };
 
   return (
-    <details className="panel">
-      <summary>{forCameo ? "Test sheet and cut files" : "Test sheet"}</summary>
+    <>
       <p className="hint">Print and cut this once to check your printer{forCameo && " and cutter"} before making a deck.</p>
       {forCameo && (
         <p className="hint">
@@ -100,6 +103,6 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
           Move right and Move down, then print again.
         </li>
       </ol>
-    </details>
+    </>
   );
 }
