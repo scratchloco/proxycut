@@ -774,9 +774,12 @@ export function Editor({ library, account, start }: { library: Library; account:
   if (!deck || atHome) {
     return (
       <main className="welcome">
-        {accountMenu}
+        <div className="welcome-corner">
+          {settingsButton}
+          {accountMenu}
+        </div>
         <Logo large />
-        <ImportForm linkOnly beside={settingsButton} onLoad={load} />
+        <ImportForm linkOnly large onLoad={load} />
         <button type="button" className="link" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
           Paste a decklist instead
         </button>

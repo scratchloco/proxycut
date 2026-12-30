@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
 import { ImportError } from "../import/errors";
 import type { Deck } from "../core/deck";
 import { archidektDeckId } from "../import/archidekt";
@@ -7,14 +7,14 @@ import { explainLink, importDeck } from "../import/importDeck";
 interface ImportFormProps {
   /** One line for a link, in place of a box that also takes a decklist. */
   linkOnly?: boolean;
-  /** Goes beside the button on the opening page, which has a layout of its own. */
-  beside?: ReactNode;
+  /** The opening page has a layout of its own. */
+  large?: boolean;
   onLoad: (deck: Deck) => void;
 }
 
 const isList = (text: string): boolean => text.trim().includes("\n");
 
-export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps) {
+export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFormProps) {
   const id = useId();
   const [text, setText] = useState("");
   const [progress, setProgress] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps
   };
   const loadButton = (
     <button type="submit" className="primary" aria-disabled={progress !== null}>
-      {beside ? "Get Deck" : linkOnly ? "Open" : "Load deck"}
+      {large ? "Get Deck" : linkOnly ? "Open" : "Load deck"}
     </button>
   );
   const problem = (
@@ -93,19 +93,18 @@ export function ImportForm({ linkOnly = false, beside, onLoad }: ImportFormProps
     />
   );
 
-  if (beside) {
+  if (large) {
     return (
       <form className="import get-deck" aria-busy={progress !== null} onSubmit={onSubmit}>
         <label htmlFor={field.id}>Archidekt deck link</label>
-        {link}
-        {/* Always takes up a line, so the buttons stay where they are. */}
+        <div className="import-line">
+          {link}
+          {loadButton}
+        </div>
+        {/* Always takes up a line, so what is below stays where it is. */}
         <div className="get-deck-note">
           {problem}
           <p role="status">{progress}</p>
-        </div>
-        <div className="get-deck-buttons">
-          {loadButton}
-          {beside}
         </div>
       </form>
     );

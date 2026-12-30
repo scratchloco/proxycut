@@ -51,6 +51,18 @@ it("offers a login, and works without one", async () => {
   expect(violations).toEqual([]);
 });
 
+it("puts Settings right before the login or the account menu on the opening page", async () => {
+  const next = (): Element | null | undefined => screen.getByRole("button", { name: "Settings" }).nextElementSibling?.querySelector("a, button");
+  const { view } = await openApp();
+  const account = await screen.findByRole("button", { name: "Account" });
+  expect(next()).toBe(account);
+  view.unmount();
+  who = null;
+  await openApp();
+  const logIn = await screen.findByRole("link", { name: "Log in" });
+  expect(next()).toBe(logIn);
+});
+
 it("says nothing about accounts where they are not set up", async () => {
   render(<App library={createLibrary(memoryTables())} />);
   await screen.findByRole("button", { name: "Get Deck" });
