@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { isPortrait, withLayout, type SheetSettings } from "../core/sheet";
+import { HelpTip } from "./HelpTip";
 
 const DIRECTIONS = { landscape: "Landscape, 8 cards a page", portrait: "Portrait, 9 cards a page" } as const;
 
@@ -24,7 +25,13 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
       <legend>Page layout</legend>
       <div className="sheet-choices">
         <div className="field">
-          <label htmlFor={`${id}-paper`}>Paper direction</label>
+          <span className="help-area with-help">
+            <label htmlFor={`${id}-paper`}>Paper direction</label>
+            <HelpTip topic="Paper direction">
+              Portrait fits one more card on each page. Landscape leaves more empty paper at the top and bottom, for printers that cannot
+              print close to the edge.
+            </HelpTip>
+          </span>
           <select
             id={`${id}-paper`}
             value={portrait ? "portrait" : "landscape"}
@@ -37,7 +44,13 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
           </select>
         </div>
         <div className="field">
-          <label htmlFor={`${id}-spacing`}>Space between cards</label>
+          <span className="help-area with-help">
+            <label htmlFor={`${id}-spacing`}>Space between cards</label>
+            <HelpTip topic="Space between cards">
+              With a gap, a cut that is slightly off still shows art, but you cut twice between cards. With no gap you cut once, but a
+              cut that is slightly off shows a sliver of the card beside it.
+            </HelpTip>
+          </span>
           <select
             id={`${id}-spacing`}
             value={touching ? "touching" : "gap"}

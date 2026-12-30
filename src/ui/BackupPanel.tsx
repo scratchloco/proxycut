@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { mergePapers, STARTING_PAPERS, type Papers } from "../core/papers";
+import { activePaper, mergePapers, STARTING_PAPERS, type Papers } from "../core/papers";
 import { SavedDataError } from "../core/savedDeck";
 import { plural } from "../import/request";
 import type { Library } from "../storage/library";
@@ -42,8 +42,12 @@ export function BackupPanel({ library, papers, onPapers, onRestored }: BackupPan
     const merged = restored.papers ? mergePapers(papers, restored.papers) : papers;
     if (merged !== papers) {
       onPapers(merged);
-      parts.push("paper presets restored");
-    } else if (restored.papers) parts.push("your current paper presets were kept");
+    }
+    if (restored.papers) {
+      // Settings from the backup are only used when there were none here.
+      const inUse = activePaper(merged) !== activePaper(papers);
+      parts.push(inUse ? "print settings restored" : "your current print settings were kept");
+    }
     return parts.join(", ");
   };
 
@@ -51,8 +55,8 @@ export function BackupPanel({ library, papers, onPapers, onRestored }: BackupPan
     <>
       <p className="hint">
         {library.online
-          ? "Decks, paper presets and My cards are saved to your account. Other images you add are only in this browser. A backup file holds your decks and presets, with their images. It leaves out cards in My cards that no deck uses."
-          : "Decks are saved in this browser only. Clearing its data deletes them, and so can Safari after 7 days of use without a visit here. A backup file holds your decks, images and paper presets."}
+          ? "Decks, print settings and My cards are saved to your account. Other images you add are only in this browser. A backup file holds your decks and print settings, with their images. It leaves out cards in My cards that no deck uses."
+          : "Decks are saved in this browser only. Clearing its data deletes them, and so can Safari after 7 days of use without a visit here. A backup file holds your decks, images and print settings."}
       </p>
       <div>
         <button type="button" onClick={() => void attempt(backUp)}>

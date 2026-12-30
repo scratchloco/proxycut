@@ -695,21 +695,12 @@ input[type="checkbox"] {
   margin-bottom: -12px;
 }
 
-.paper {
-  display: grid;
-  gap: 10px;
-}
-
 /* Always there so that screen readers announce it, so it gives back its gap when empty. */
-.paper > [role="alert"]:empty {
+.sheet-problems:empty {
   margin-top: -10px;
 }
 
-.paper details > .field-inline {
-  display: flex;
-}
-
-.paper .measurements + .measurements {
+.panel .measurements + .measurements {
   margin-top: 16px;
 }
 
@@ -723,23 +714,6 @@ input[type="checkbox"] {
   margin-top: 6px;
 }
 
-.paper-notes {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.paper .field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-}
-
-.paper .field > label {
-  font-weight: 600;
-}
-
-.paper textarea,
-.paper input:not([type="checkbox"]),
 .picker input:is([type="text"], [type="search"], [type="number"]) {
   min-height: 36px;
   padding: 4px 10px;
@@ -1608,6 +1582,71 @@ button.quantity {
   right: 0;
 }
 
+/* What the text of a help button is placed under, and as wide as. */
+.help-area {
+  position: relative;
+}
+
+.with-help {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* A legend is only as wide as its words otherwise. */
+legend.help-area {
+  width: 100%;
+}
+
+.help button {
+  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.help button:hover {
+  background: none;
+}
+
+.help button > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--control-line);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.help button:is(:hover, [aria-expanded="true"]) > span {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.help-text {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: min(340px, 100%);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .dock .tooltip {
   top: auto;
   bottom: calc(100% + 10px);
@@ -2121,7 +2160,7 @@ button.quantity {
 .panel-dialog-title {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2609,6 +2648,11 @@ button.upscale-status {
 
 /* Tapping a card selects it, which shows its actions. They are larger here, for a finger. */
 @media (hover: none) {
+  .help button {
+    width: 44px;
+    min-height: 44px;
+  }
+
   .row-cluster {
     --size: 38px;
   }

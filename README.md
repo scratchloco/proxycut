@@ -29,18 +29,18 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Keep up with your deck.** Re-sync a deck from Archidekt, then choose which changes to accept.
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
 - **Choose how you cut.** Under "Print format" in Settings, pick Silhouette Cameo or Hand cut. Each has its own settings, and switching keeps both. Hand cut sheets can be landscape (8 cards) or portrait (9 cards), with a gap between cards or none.
-- **Save settings for each paper.** Each preset keeps its own measurements, back alignment and notes.
+- **Learn what each print setting does.** Tap the "?" beside it in Settings.
 
 ## Cut the cards
 
-**With a Silhouette Cameo:** this is how ProxyMoxy starts. Sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet and cut files" in Settings, under "Print format": DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the preset's measurements.
+**With a Silhouette Cameo:** this is how ProxyMoxy starts. Sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet and cut files" in Settings, under "Print format": DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the gap between cards.
 
 **By hand:** choose Hand cut under "Print format" in Settings. Then choose the page layout, where the cut marks go, their color, their thickness and their distance from the bleed. With no gap, neighboring cards share one cut, so cut down the middle of the mark between them.
 
 ## Good to know
 
 - **Without a login, decks are saved only in the browser you made them in.** They do not sync between devices, and clearing the browser's data deletes them. Safari can also delete them after 7 days of use without a visit. To move or protect them, download a backup in Settings and restore it in the other browser.
-- **People who were invited can log in** at the top right to save decks, paper presets and My cards online and open them on any device. If two devices change the same deck, both versions are kept. The images in My cards are saved online too. Other pictures you add, such as card backs, and upscaled art stay on the device where you added or made them.
+- **People who were invited can log in** at the top right to save decks, print settings and My cards online and open them on any device. If two devices change the same deck, both versions are kept. The images in My cards are saved online too. Other pictures you add, such as card backs, and upscaled art stay on the device where you added or made them.
 - **Upscaling needs a browser with WebGPU.** Start with Chrome on a Mac. A computer is faster than a phone.
 - **Not tested yet:** printing and cutting on real paper, Safari, real phones, and lists copied from the real Moxfield and MTGGoldfish sites. Testing so far has been in Chrome, at desktop and phone sizes. The sheet measurements are starting values, so rely on your own test sheet.
 

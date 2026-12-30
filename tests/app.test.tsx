@@ -1,7 +1,9 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { addPaper, STARTING_PAPERS, withSheet } from "../src/core/papers";
+import { LETTER_SHEET } from "../src/core/sheet";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
@@ -275,7 +277,7 @@ it("leaves a slot empty and says why when a version is missing", async () => {
 it("warns when a measurement does not work, and can reset it", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Settings" }));
-  await user.click(screen.getByText("Edit this preset"));
+  await user.click(screen.getByText("Sheet measurements"));
   const gap = screen.getByLabelText("Gap between cards");
   await user.clear(gap);
   await user.type(gap, "30{Enter}");
@@ -302,20 +304,20 @@ it("offers the printer setup before any deck is loaded", async () => {
 
 it("keeps only what has no other home in Settings, and deck actions on the main screen", async () => {
   const user = await loadDeck();
-  expect(screen.queryByText("Edit this preset")).toBeNull();
+  expect(screen.queryByText("Sheet measurements")).toBeNull();
   expect(screen.getByText("1 basic land hidden")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
-  expect(names(settings.getAllByRole("heading"))).toEqual(["Settings", "Paper preset", "Print format", "Card back for this deck", "Theme", "Backup"]);
+  expect(names(settings.getAllByRole("heading"))).toEqual(["Settings", "Print format", "Card back for this deck", "Theme", "Backup"]);
   // The pages, the print window and the list already have the other switches.
   const margin = settings.getByRole("checkbox", { name: "Print the deck name and page number in the margin", hidden: true });
   expect(settings.getAllByRole("checkbox", { hidden: true })).toEqual([margin]);
-  for (const label of ["Card back image (optional)", "Paper preset", "Gap between cards", "Restore a backup file"]) {
+  for (const label of ["Card back image (optional)", "Gap between cards", "Restore a backup file"]) {
     expect(settings.getByLabelText(label)).toBeTruthy();
   }
   expect(settings.getByText("Test sheet and cut files")).toBeTruthy();
-  await user.click(settings.getByText("Edit this preset"));
+  await user.click(settings.getByText("Sheet measurements"));
   await user.click(margin);
   // The page behind an open dialog is silent to screen readers.
   expect(settings.getByText(/^Sheet labels o/).getAttribute("role")).toBe("status");
@@ -388,7 +390,7 @@ it("opens decks, printing and settings from the menu, and names the icons", asyn
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   await user.click(menu.getByRole("button", { name: "Print / Export PDF" }));
-  await user.click(screen.getByRole("button", { name: "Change paper in settings" }));
+  await user.click(screen.getByRole("button", { name: "Change print format in settings" }));
   screen.getByRole("dialog", { name: "Settings" }).dispatchEvent(new Event("close"));
   await screen.findByRole("dialog", { name: "Print this deck" });
 });
@@ -525,20 +527,75 @@ it("warns about blurry scans and swaps in a version the person picks", async () 
   expect(screen.queryByText(/blurry scan/)).toBeNull();
 });
 
-it("keeps separate measurements and notes for each paper", async () => {
+it("keeps using the paper preset that was in use, now that presets are not in Settings", async () => {
+  const papers = withSheet({ ...STARTING_PAPERS, activeId: "matte" }, { ...LETTER_SHEET, gap: 2 });
+  await createLibrary(tables).savePapers(papers);
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Settings" }));
-  const paper = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Paper preset" });
+  expect(screen.queryByText(/preset/i)).toBeNull();
+  const gap = screen.getByLabelText<HTMLInputElement>("Gap between cards");
+  expect(gap.value).toBe("2");
+  await user.type(gap, "{Control>}a{/Control}3{Enter}");
+  // The other preset stays saved, unchanged.
+  await waitFor(async () =>
+    expect((await createLibrary(tables).papers()).list.map(({ id, sheet }) => [id, sheet.gap])).toEqual([["gloss", 1.25], ["matte", 3]]),
+  );
+});
+
+it("says whether the print settings in a backup are now in use", async () => {
+  const backup = await createLibrary(memoryTables()).backup(withSheet(STARTING_PAPERS, { ...LETTER_SHEET, gap: 2 }));
+  const other = await createLibrary(memoryTables()).backup(withSheet(addPaper(STARTING_PAPERS, "new"), { ...LETTER_SHEET, gap: 4 }));
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const restore = (file: string) => user.upload(screen.getByLabelText("Restore a backup file"), new File([file], "backup.json", { type: "application/json" }));
   const gap = () => screen.getByLabelText<HTMLInputElement>("Gap between cards").value;
-  await user.type(screen.getByLabelText("Gap between cards"), "{Control>}a{/Control}2{Enter}");
-  await user.type(screen.getByLabelText("Printer and blade settings"), "Four passes");
-  await user.tab();
-  await user.selectOptions(paper(), "Matte paper, laminated");
-  expect(gap()).toBe("1.25");
-  expect(screen.queryByText("Four passes")).toBeNull();
-  await user.selectOptions(paper(), "Gloss photo paper");
+  await restore(backup);
+  expect(await screen.findByText(/, print settings restored$/)).toBeTruthy();
   expect(gap()).toBe("2");
-  expect(screen.getAllByText("Four passes").length).toBeGreaterThan(0);
+  await restore(other);
+  expect(await screen.findByText(/, your current print settings were kept$/)).toBeTruthy();
+  expect(gap()).toBe("2");
+});
+
+it("explains every print setting behind a help button", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const dialog = screen.getByRole("dialog", { name: "Settings" });
+  const settings = within(dialog);
+  await user.click(settings.getByText("Sheet measurements"));
+  const section = settings.getByRole("heading", { name: "Print format" }).parentElement;
+  if (!section) throw new Error("Print format has no section");
+  const helpFor = (): string[] =>
+    within(section).getAllByRole("button", { name: /^Help: / }).map((b) => b.getAttribute("aria-label")?.slice(6) ?? "");
+  const settingLabels = (): string[] =>
+    [...section.querySelectorAll<HTMLElement>("select, input[type=number]")].map((field) => names([(field as HTMLInputElement).labels?.[0] as HTMLElement])[0] ?? "");
+  for (const method of ["Silhouette Cameo", "Hand cut"]) {
+    await user.click(settings.getByRole("radio", { name: method }));
+    expect(helpFor().sort()).toEqual([...settingLabels(), "Cutting method", "Deck name and page number"].sort());
+  }
+
+  const help = settings.getByRole("button", { name: "Help: Paper direction" });
+  const text = () => settings.queryByText(/^Portrait fits one more card/);
+  await user.click(help);
+  expect(text()?.closest("[role=status]")).toBeTruthy();
+  expect(help.getAttribute("aria-expanded")).toBe("true");
+  expect((await axe.run(dialog, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  await user.click(help);
+  expect(text()).toBeNull();
+
+  // Escape closes the text and not the dialog around it.
+  await user.keyboard("{Enter}");
+  expect(text()).toBeTruthy();
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  act(() => void help.dispatchEvent(escape));
+  expect([text(), escape.defaultPrevented]).toEqual([null, true]);
+
+  await user.click(help);
+  await user.click(settings.getByText("Theme", { selector: "h3" }));
+  expect(text()).toBeNull();
+  await user.click(help);
+  await user.tab();
+  expect(text()).toBeNull();
 });
 
 it("remembers the theme on this device", async () => {

@@ -1,13 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cardByKey, countCards } from "../core/deck";
-import { cardsPerPage, CUTTING } from "../core/sheet";
+import { cardsPerPage, CUTTING, type SheetSettings } from "../core/sheet";
 import { cardName } from "../core/cards";
 import type { Deck } from "../core/deck";
 import { paginate, type Page } from "../core/pagination";
 import { addPrinted, notPrinted, type Printed } from "../core/printed";
 import { printFiles, type PrintFile } from "../core/printPlan";
 import type { FindUpscaled } from "../export/cardArt";
-import type { Paper } from "../core/papers";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { blurryCards } from "./BlurryNotice";
@@ -18,7 +17,7 @@ import { fileName, save } from "./save";
 interface DeckPrintPanelProps {
   deck: Deck;
   pages: readonly Page[];
-  paper: Paper;
+  sheet: SheetSettings;
   /** The sheet measurements do not work, so nothing can print. */
   hasProblems: boolean;
   /** Pictures on these pages that would print sharper once upscaled. */
@@ -48,7 +47,7 @@ function namesIn(deck: Deck): string {
 export function DeckPrintPanel({
   deck: wholeDeck,
   pages: allPages,
-  paper,
+  sheet,
   hasProblems,
   notUpscaledOn,
   findUpscaled,
@@ -57,7 +56,6 @@ export function DeckPrintPanel({
   onPrinted,
   onCorrect,
 }: DeckPrintPanelProps) {
-  const { sheet } = paper;
   const id = useId();
   /** As it was when this opened, so a PDF can be downloaded again right after it was made. */
   const [before] = useState(wholeDeck.printed);
@@ -233,13 +231,6 @@ export function DeckPrintPanel({
         </button>
       </p>
       <CuttingAdvice sheet={sheet} />
-      <p>
-        Paper: <strong>{paper.name}</strong>{" "}
-        <button type="button" className="link" aria-label="Change paper in settings" onClick={onSettings}>
-          Change
-        </button>
-      </p>
-      {paper.notes && <p className="paper-notes">{paper.notes}</p>}
       <p className="hint">
         Print at 100% with borderless off.
         {files.some((f) => f.sides === "two-sided") &&
