@@ -3,7 +3,7 @@ import type { CardFace, CardRequest, CardTraits, CardVersion, DeckCard, Faces, P
 import type { Deck, DeckSource, Entry, PageLabel } from "./deck";
 import { mapPrinted, type Printed } from "./printed";
 import { STARTING_PAPERS, withSheet, type Papers } from "./papers";
-import { CUT_MARK_COLORS, CUT_MARK_STYLES, CUT_MARK_WIDTHS, type SheetSettings } from "./sheet";
+import { CUT_MARK_COLORS, CUT_MARK_DISTANCES, CUT_MARK_STYLES, CUT_MARK_WIDTHS, type SheetSettings } from "./sheet";
 
 /**
  * Decks as they are written down. Plain JSON with lasting ids and pictures kept apart under the hash
@@ -316,8 +316,12 @@ export function readMyCard(value: unknown): MyCard {
 /** Reads sheet measurements, using the starting value for any that did not exist when they were saved. */
 export function readSheet(value: unknown, starting: SheetSettings): SheetSettings {
   const sheet = fillIn(value, starting) as SheetSettings;
-  const { style, color, width } = sheet.cutMarkLook;
-  const known = Object.hasOwn(CUT_MARK_STYLES, style) && Object.hasOwn(CUT_MARK_COLORS, color) && Object.hasOwn(CUT_MARK_WIDTHS, width);
+  const { style, color, width, distance } = sheet.cutMarkLook;
+  const known =
+    Object.hasOwn(CUT_MARK_STYLES, style) &&
+    Object.hasOwn(CUT_MARK_COLORS, color) &&
+    Object.hasOwn(CUT_MARK_WIDTHS, width) &&
+    Object.hasOwn(CUT_MARK_DISTANCES, distance);
   return known ? sheet : damaged("cut marks");
 }
 

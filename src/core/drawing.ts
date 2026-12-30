@@ -10,6 +10,6 @@ export interface Drawing {
   whiteRects?: Rect[];
   /** Shapes in another colour. */
   colorRects?: { rects: Rect[]; color: Rgb };
-  /** Turned words read upward. They are centred on y, and x is their baseline. */
-  texts: { x: number; y: number; size: number; value: string; turned?: boolean }[];
+  /** Turned words read upward. They are centred on y, and x is their baseline. Words longer than `longest` are printed smaller. */
+  texts: { x: number; y: number; size: number; value: string; turned?: boolean; longest?: number }[];
 }

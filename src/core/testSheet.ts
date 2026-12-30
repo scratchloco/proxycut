@@ -19,9 +19,9 @@ export function drawTestSheet(settings: SheetSettings, side: "front" | "back"): 
   const layout = layOutSheet(spaced);
   const drawing: Drawing = { rects: [], texts: [] };
   const byHand = !fitsCameo(settings);
-  if (side === "front" && byHand) {
-    const { cutMarkLook } = LETTER_SHEET;
-    const { black, white } = cutMarks(layout, layout.slots.map((_, i) => i), { ...spaced, cameoMarks: false, cutMarkLook });
+  const marked = { ...spaced, cameoMarks: false, cutMarks: side === "front" && byHand, cutMarkLook: LETTER_SHEET.cutMarkLook };
+  if (marked.cutMarks) {
+    const { black, white } = cutMarks(layout, layout.slots.map((_, i) => i), marked);
     drawing.rects.push(...black);
     drawing.whiteRects = white;
   } else if (side === "front") drawing.rects.push(...layout.marks);
@@ -34,7 +34,7 @@ export function drawTestSheet(settings: SheetSettings, side: "front" | "back"): 
   });
 
   drawing.texts.push({
-    ...labelPlace({ paper: settings.paper, cutMarks: byHand }),
+    ...labelPlace(marked),
     value:
       side === "front"
         ? "ProxyMoxy test sheet, front. Print at 100%."

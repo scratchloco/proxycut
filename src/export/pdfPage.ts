@@ -92,10 +92,10 @@ export function drawInk(page: PDFPage, font: PDFFont, { paper }: SheetLayout, { 
     draw(colorRects.rects, rgb(red / 255, green / 255, blue / 255));
   }
   const known = new Set(font.getCharacterSet());
-  for (const { x, y, size, value, turned = false } of texts) {
+  for (const { x, y, size, value, turned = false, longest = Infinity } of texts) {
     // The built-in font only has Western letters. Others, such as emoji, would stop the export.
     const text = [...value].filter((letter) => known.has(letter.codePointAt(0) ?? -1)).join("");
-    const points = pt(size);
+    const points = pt(size) * Math.min(1, pt(longest) / Math.max(1, font.widthOfTextAtSize(text, pt(size))));
     const half = font.widthOfTextAtSize(text, points) / 2;
     page.drawText(text, {
       x: pt(x) - (turned ? 0 : half),

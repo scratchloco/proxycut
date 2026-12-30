@@ -1,5 +1,5 @@
 import type { Rgb } from "./drawing";
-import { gapOf, printsCameoMarks, type CutMarkLook, type Rect, type SheetLayout, type SheetSettings } from "./sheet";
+import { gapOf, layOutSheet, printsCameoMarks, type CutMarkLook, type Rect, type SheetLayout, type SheetSettings } from "./sheet";
 
 /** Marks for cutting by hand. The white parts keep them visible on dark art. */
 export interface CutMarks {
@@ -16,6 +16,8 @@ const THICKNESS: Record<CutMarkLook["width"], number> = { thin: 0.2, medium: 0.3
 const MARGIN = { from: 4, to: 8 };
 /** Where they start when the cards come closer to the edge than that. Many printers can still reach here. */
 const NARROW_FROM = 3;
+/** The longest and shortest line in the margin when the person chose its distance from the bleed. */
+const LINE = { longest: 4, shortest: 1.5 };
 /** Beside each corner of a card, in parts that take turns being black and white. */
 const DASH = 1;
 const DASHES = 4;
@@ -29,12 +31,9 @@ const CLEAR_OF_PATH = 2;
 const COLORS: Record<CutMarkLook["color"], Rgb> = {
   contrast: [0, 0, 0],
   green: [130, 235, 90],
-  yellow: [255, 225, 0],
   magenta: [230, 0, 126],
   gray: [140, 140, 140],
 };
-/** Too light to see on white paper, so their lines in the margin stay black. */
-const LIGHT: ReadonlySet<CutMarkLook["color"]> = new Set(["green", "yellow"]);
 
 /** The colour of the marks that are not black and white. */
 export const markColor = ({ cutMarkLook }: SheetSettings): Rgb => COLORS[cutMarkLook.color];
@@ -43,6 +42,42 @@ export const markColor = ({ cutMarkLook }: SheetSettings): Rgb => COLORS[cutMark
 interface Band {
   at: number;
   size: number;
+}
+
+/** Empty paper between its edge and the bleed: at the left and right, and above and below the cards. */
+const roomAround = ({ bleeds }: SheetLayout): { sides: number; ends: number } => ({
+  sides: Math.min(...bleeds.map((b) => b.x)),
+  ends: Math.min(...bleeds.map((b) => b.y)),
+});
+
+/** Where a line in the margin starts, measured from the paper's edge, and how long it is. */
+function lineIn(room: number, settings: SheetSettings): Band {
+  const { distance } = settings.cutMarkLook;
+  const hasCameoMarks = printsCameoMarks(settings);
+  // The Cameo needs the paper around its marks empty, so there the lines keep to the paper's edge.
+  if (distance === "auto" || hasCameoMarks) {
+    const at = room < MARGIN.to ? NARROW_FROM : MARGIN.from;
+    const reach = Math.min(MARGIN.to, room, hasCameoMarks ? settings.marks.inset - CLEAR_OF_PATH : Infinity);
+    return { at, size: reach - at };
+  }
+  const end = room - Math.min(Number.parseFloat(distance), mostDistance(room));
+  const at = Math.max(NARROW_FROM, end - LINE.longest);
+  return { at, size: end - at };
+}
+
+/** The furthest a line can be from the bleed and still print. */
+const mostDistance = (room: number): number => Math.max(0, room - NARROW_FROM - LINE.shortest);
+
+/** The lines at the sides of the paper, and those above and below the cards. */
+export function marginLines(layout: SheetLayout, settings: SheetSettings): { sides: Band; ends: Band } {
+  const room = roomAround(layout);
+  return { sides: lineIn(room.sides, settings), ends: lineIn(room.ends, settings) };
+}
+
+/** How far the lines can be from the bleed on this sheet. Lines that should be further away stay at this distance. */
+export function mostDistances(settings: SheetSettings): { sides: number; ends: number } {
+  const room = roomAround(layOutSheet(settings));
+  return { sides: mostDistance(room.sides), ends: mostDistance(room.ends) };
 }
 
 /**
@@ -84,15 +119,7 @@ export function cutMarks(layout: SheetLayout, used: readonly number[], settings:
     }
   };
 
-  const nearest = Math.min(...layout.bleeds.map((b) => b.x));
-  const highest = Math.min(...layout.bleeds.map((b) => b.y));
-  const span = (room: number): Band => {
-    const at = room < MARGIN.to ? NARROW_FROM : MARGIN.from;
-    const reach = Math.min(MARGIN.to, room, printsCameoMarks(settings) ? settings.marks.inset - CLEAR_OF_PATH : Infinity);
-    return { at, size: reach - at };
-  };
-  const sides = span(nearest);
-  const ends = span(highest);
+  const { sides, ends } = marginLines(layout, settings);
 
   for (const index of new Set(used)) {
     const slot = layout.slots[index];
@@ -125,7 +152,8 @@ export function cutMarks(layout: SheetLayout, used: readonly number[], settings:
   const besideCards = [...black.values()];
   const inMargin = [...lines.values()].filter((line) => cameoMarks.every((mark) => distance(line, mark) >= CLEAR));
   if (color === "contrast") return { black: [...besideCards, ...inMargin], white: [...white.values()], colored: [] };
-  if (LIGHT.has(color)) return { black: inMargin, white: [], colored: besideCards };
+  // Light green is hard to see on white paper, so its lines in the margin stay black.
+  if (color === "green") return { black: inMargin, white: [], colored: besideCards };
   return { black: [], white: [], colored: [...besideCards, ...inMargin] };
 }
 

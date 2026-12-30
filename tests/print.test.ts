@@ -1,9 +1,9 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { addBleed, hasSolidEdge, type Pixels } from "../src/core/bleed";
-import { cutMarks } from "../src/core/cutMarks";
+import { cutMarks, mostDistances } from "../src/core/cutMarks";
 import { cutFileDxf, cutFileSvg } from "../src/core/cutFile";
-import { backSlot, CUT_MARK_STYLES, cutArea, layOutSheet, LETTER_SHEET, withLayout, type CutMarkLook, type Rect } from "../src/core/sheet";
+import { backSlot, CUT_MARK_DISTANCES, CUT_MARK_STYLES, cutArea, layOutSheet, LETTER_SHEET, withLayout, type CutMarkLook, type Rect } from "../src/core/sheet";
 import { drawTestSheet } from "../src/core/testSheet";
 import { testSheetPdf } from "../src/export/testSheetPdf";
 
@@ -125,7 +125,7 @@ describe("marks for cutting by hand", () => {
 
     it.each(styles)("keep to the cuts and to the printable part of the paper (%s)", (style) => {
       for (const width of ["thin", "thick"] as const) {
-        const { black, white } = cutMarks(placed, every, { ...sheet, cutMarkLook: { style, width, color: "contrast" } });
+        const { black, white } = cutMarks(placed, every, { ...sheet, cutMarkLook: { style, width, color: "contrast", distance: "auto" } });
         expect(black.length).toBeGreaterThan(0);
         for (const mark of [...black, ...white]) {
           expect(Math.min(mark.x, mark.y, placed.paper.width - right(mark), placed.paper.height - bottom(mark))).toBeGreaterThanOrEqual(3 - 1e-6);
@@ -140,6 +140,23 @@ describe("marks for cutting by hand", () => {
       }
     });
 
+    it.each(Object.keys(CUT_MARK_DISTANCES).slice(1) as CutMarkLook["distance"][])("keep the chosen distance from the bleed, or as much as fits (%s)", (distance) => {
+      const marked = { ...sheet, cutMarkLook: { ...sheet.cutMarkLook, style: "margins" as const, distance } };
+      const { black } = cutMarks(placed, every, marked);
+      const most = mostDistances(marked);
+      const [edgeX, edgeY] = [Math.min(...placed.bleeds.map((b) => b.x)), Math.min(...placed.bleeds.map((b) => b.y))];
+      const chosen = Number.parseFloat(distance);
+      const above = black.filter((m) => m.height > m.width && m.y < edgeY);
+      const left = black.filter((m) => m.width > m.height && m.x < edgeX);
+      expect(above.length * left.length).toBeGreaterThan(0);
+      for (const mark of above) expect(edgeY - bottom(mark)).toBeCloseTo(Math.min(chosen, most.ends));
+      for (const mark of left) expect(edgeX - right(mark)).toBeCloseTo(Math.min(chosen, most.sides));
+      for (const mark of black) {
+        expect(Math.max(mark.width, mark.height)).toBeGreaterThanOrEqual(1.5 - 1e-6);
+        expect(Math.min(mark.x, mark.y, placed.paper.width - right(mark), placed.paper.height - bottom(mark))).toBeGreaterThanOrEqual(3 - 1e-6);
+      }
+    });
+
     it("show each cut once, from both ends of the paper", () => {
       const { black } = cutMarks(placed, every, { ...sheet, cutMarkLook: { ...sheet.cutMarkLook, style: "margins" } });
       const { columns, rows } = sheet;
@@ -149,14 +166,19 @@ describe("marks for cutting by hand", () => {
     });
   });
 
-  it.each(["green", "yellow"] as const)("keep the lines on white paper black when the color is light (%s)", (color) => {
-    const { black, white, colored } = cutMarks(layout, all, { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, color } });
+  it("keep the lines on white paper black when the color is light green", () => {
+    const { black, white, colored } = cutMarks(layout, all, { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, color: "green" } });
     expect(white).toEqual([]);
     expect(black.length).toBeGreaterThan(0);
     expect(black.every(inMargin)).toBe(true);
     // Every light mark is on the printed bleed of a card.
     expect(colored.length).toBeGreaterThan(0);
     expect(colored.some(inMargin)).toBe(false);
+  });
+
+  it("ignore the distance while the Cameo needs the space", () => {
+    const near = { ...LETTER_SHEET, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, distance: "0mm" as const } };
+    expect(cutMarks(layout, all, near)).toEqual(cutMarks(layout, all, LETTER_SHEET));
   });
 
   it("print in one color when asked, in the same places", () => {

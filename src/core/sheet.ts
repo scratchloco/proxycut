@@ -14,17 +14,31 @@ export const CUT_MARK_STYLES = {
 export const CUT_MARK_COLORS = {
   contrast: "Black and white",
   green: "Light green",
-  yellow: "Yellow",
   magenta: "Magenta",
   gray: "Gray",
 } as const;
 
 export const CUT_MARK_WIDTHS = { thin: "Thin (0.2 mm)", medium: "Medium (0.35 mm)", thick: "Thick (0.5 mm)" } as const;
 
+/** From the bleed of the outer cards to the lines at the edges of the paper. */
+export const CUT_MARK_DISTANCES = {
+  auto: "Near the paper's edge",
+  "0mm": "0 mm, touching the bleed",
+  "1mm": "1 mm",
+  "2mm": "2 mm",
+  "3mm": "3 mm",
+  "4mm": "4 mm",
+  "5mm": "5 mm",
+  "6mm": "6 mm",
+  "8mm": "8 mm",
+  "10mm": "10 mm",
+} as const;
+
 export interface CutMarkLook {
   style: keyof typeof CUT_MARK_STYLES;
   color: keyof typeof CUT_MARK_COLORS;
   width: keyof typeof CUT_MARK_WIDTHS;
+  distance: keyof typeof CUT_MARK_DISTANCES;
 }
 
 export interface BackCorrection {
@@ -82,7 +96,7 @@ export const LETTER_SHEET: SheetSettings = {
   labels: true,
   cameoMarks: true,
   cutMarks: false,
-  cutMarkLook: { style: "both", color: "contrast", width: "thin" },
+  cutMarkLook: { style: "both", color: "contrast", width: "thin", distance: "auto" },
 };
 
 export const isPortrait = ({ paper }: Pick<SheetSettings, "paper">): boolean => paper.height > paper.width;

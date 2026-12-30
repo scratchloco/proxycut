@@ -48,6 +48,8 @@ import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
 import { RecentDecks } from "./RecentDecks";
 import { ImportForm } from "./ImportForm";
+import { CutMarkOptions } from "./CutMarkOptions";
+import { LayoutOptions } from "./LayoutOptions";
 import type { MarkChange } from "./MarkOptions";
 import { MoveDialog } from "./MoveDialog";
 import { MyCardsPanel } from "./MyCardsPanel";
@@ -678,6 +680,11 @@ export function Editor({ library, account, start }: { library: Library; account:
         />
         <TestSheetPanel sheet={sheet} />
       </SettingsSection>
+      <SettingsSection title="Print format">
+        <p className="hint">Saved with {paper.name}. Each paper preset has its own.</p>
+        <LayoutOptions sheet={sheet} onChange={changeSheet} />
+        <CutMarkOptions sheet={sheet} onChange={changeSheet} />
+      </SettingsSection>
       {isEditing && (
         <SettingsSection title={deck.isList ? "Card back for this print list" : "Card back for this deck"}>
           <CardBackField
@@ -760,7 +767,6 @@ export function Editor({ library, account, start }: { library: Library; account:
         }}
         findUpscaled={library.upscaled.get}
         onMarks={setMarks}
-        onSheet={changeSheet}
         onSettings={() => openFromPrint("settings")}
         onUpscale={() => openFromPrint("upscale")}
       />

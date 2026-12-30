@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cardByKey, countCards } from "../core/deck";
-import { cardsPerPage, type SheetSettings } from "../core/sheet";
+import { cardsPerPage } from "../core/sheet";
 import { cardName } from "../core/cards";
 import type { Deck } from "../core/deck";
 import { paginate, type Page } from "../core/pagination";
@@ -11,7 +11,7 @@ import type { Paper } from "../core/papers";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { blurryCards } from "./BlurryNotice";
-import { LayoutOptions } from "./LayoutOptions";
+import { layoutName } from "./LayoutOptions";
 import { MarkOptions, type MarkChange } from "./MarkOptions";
 import { fileName, save } from "./save";
 
@@ -25,7 +25,6 @@ interface DeckPrintPanelProps {
   notUpscaledOn: (pages: readonly Page[]) => number;
   findUpscaled: FindUpscaled;
   onMarks: (marks: MarkChange) => void;
-  onSheet: (sheet: SheetSettings, announcement: string) => void;
   onSettings: () => void;
   onUpscale: () => void;
   /** Null forgets that anything was printed. */
@@ -55,7 +54,6 @@ export function DeckPrintPanel({
   notUpscaledOn,
   findUpscaled,
   onMarks,
-  onSheet,
   onSettings,
   onUpscale,
   onPrinted,
@@ -230,8 +228,13 @@ export function DeckPrintPanel({
         </p>
       )}
       {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
-      <LayoutOptions sheet={sheet} onChange={onSheet} />
-      <MarkOptions sheet={sheet} onChange={onMarks} onLook={onSheet} />
+      <MarkOptions sheet={sheet} onChange={onMarks} />
+      <p>
+        Print format: <strong>{layoutName(sheet)}</strong>{" "}
+        <button type="button" className="link" aria-label="Change print format in settings" onClick={onSettings}>
+          Change
+        </button>
+      </p>
       <p>
         Paper: <strong>{paper.name}</strong>{" "}
         <button type="button" className="link" aria-label="Change paper in settings" onClick={onSettings}>

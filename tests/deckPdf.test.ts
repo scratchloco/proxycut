@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { facesOf } from "../src/core/cards";
 import { changeDeck, type Deck, type DeckAction } from "../src/core/deck";
 import { paginate, type Page } from "../src/core/pagination";
+import { marginLines } from "../src/core/cutMarks";
 import { artKey, checkCardPlaces, placeCards, printFiles, sheetLabel } from "../src/core/printPlan";
 import { applyChanges, findChanges } from "../src/core/refresh";
-import { cardsPerPage, layOutSheet, LETTER_SHEET, withLayout } from "../src/core/sheet";
+import { cardsPerPage, CUT_MARK_DISTANCES, layOutSheet, LETTER_SHEET, withLayout } from "../src/core/sheet";
 import { deckPdf } from "../src/export/deckPdf";
 import { fromArchidekt, testDeck } from "./helpers";
 
@@ -190,6 +191,25 @@ describe("deck PDF", () => {
     expect(card && facesOf(card)).toBeNull();
     const [pdf] = await make({ ...deck, name: "Dragons 🐉 龍" });
     expect(pdf?.getPageCount()).toBe(1);
+  });
+
+  it("keeps the label clear of the cards and the lines for cutting, at every distance", () => {
+    const deck = mixedDeck();
+    const page = paginate(deck, CAPACITY)[0];
+    if (!page) throw new Error("No page");
+    for (const touching of [false, true]) {
+      for (const distance of Object.keys(CUT_MARK_DISTANCES) as (keyof typeof CUT_MARK_DISTANCES)[]) {
+        const sheet = { ...withLayout(LETTER_SHEET, { portrait: false, touching }), cameoMarks: false, cutMarks: true };
+        sheet.cutMarkLook = { ...sheet.cutMarkLook, distance };
+        const layout = layOutSheet(sheet);
+        const { at, size: length } = marginLines(layout, sheet).ends;
+        const { y, size } = sheetLabel(deck, page, 1, "front", sheet);
+        const [low, high] = [sheet.paper.height - y - size * 0.25, sheet.paper.height - y + size * 0.75];
+        expect(low >= at + length || high <= at).toBe(true);
+        expect(low).toBeGreaterThan(3);
+        expect(high).toBeLessThan(sheet.paper.height - Math.max(...layout.bleeds.map((b) => b.y + b.height)));
+      }
+    }
   });
 
   it("labels each side with the deck name and page number, shortening long names", () => {

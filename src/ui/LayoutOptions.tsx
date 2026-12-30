@@ -1,6 +1,12 @@
 import { useId } from "react";
 import { fitsCameo, isPortrait, withLayout, type SheetSettings } from "../core/sheet";
 
+const DIRECTIONS = { landscape: "Landscape, 8 cards a page", portrait: "Portrait, 9 cards a page" } as const;
+
+/** Such as "Portrait, 9 cards a page, no gap". */
+export const layoutName = (sheet: SheetSettings): string =>
+  `${DIRECTIONS[isPortrait(sheet) ? "portrait" : "landscape"]}, ${sheet.touching ? "no gap" : "with a gap"}`;
+
 interface LayoutOptionsProps {
   sheet: SheetSettings;
   onChange: (sheet: SheetSettings, announcement: string) => void;
@@ -25,11 +31,11 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
             id={`${id}-paper`}
             value={portrait ? "portrait" : "landscape"}
             onChange={({ target: { value } }) =>
-              change({ portrait: value === "portrait", touching }, value === "portrait" ? "Portrait, 9 cards a page" : "Landscape, 8 cards a page")
+              change({ portrait: value === "portrait", touching }, DIRECTIONS[value === "portrait" ? "portrait" : "landscape"])
             }
           >
-            <option value="landscape">Landscape, 8 cards a page</option>
-            <option value="portrait">Portrait, 9 cards a page</option>
+            <option value="landscape">{DIRECTIONS.landscape}</option>
+            <option value="portrait">{DIRECTIONS.portrait}</option>
           </select>
         </div>
         <div className="field">

@@ -2,8 +2,9 @@ import type { BleedStyle } from "./bleed";
 import { facesOf, printingOf, sidesOf, type CardFace, type DeckCard } from "./cards";
 import type { Deck } from "./deck";
 import type { Drawing } from "./drawing";
+import { marginLines } from "./cutMarks";
 import type { Page, PageRow } from "./pagination";
-import { backSlot, isPortrait, type Rect, type SheetSettings } from "./sheet";
+import { backSlot, isPortrait, layOutSheet, type Rect, type SheetSettings } from "./sheet";
 
 /**
  * What goes in one slot. The preview and the print files both draw from this. `original` prints the
@@ -99,17 +100,23 @@ export const pageName = (page: Page, side: Side, cardBack: CardFace | null): str
   `${page.number}${hasBack(page, cardBack) ? SIDE_LETTERS[side] : ""}`;
 
 /**
- * Where words go in the margin: at the bottom, between the marks, and above the lines for cutting by
- * hand. Portrait sheets only have room up the left side, between those lines and the cards.
+ * Where words go in the margin: at the bottom, between the marks, on whichever side of the lines for
+ * cutting by hand has room. Portrait sheets only have room up the left side, where the words fit
+ * between the lines for two rows.
  */
-export function labelPlace(sheet: Pick<SheetSettings, "paper" | "cutMarks">): Omit<Drawing["texts"][number], "value"> {
+export function labelPlace(sheet: SheetSettings): Omit<Drawing["texts"][number], "value"> {
   const { width, height } = sheet.paper;
-  if (isPortrait(sheet)) return { x: 10.6, y: height / 2, size: 3, turned: true };
-  return { x: width / 2, y: height - (sheet.cutMarks ? 12 : 7), size: 3 };
+  if (isPortrait(sheet)) {
+    return { x: 10.6, y: height / 2, size: 3, turned: true, ...(sheet.cutMarks && { longest: sheet.card.height - 4 }) };
+  }
+  const place = { x: width / 2, size: 3 };
+  if (!sheet.cutMarks) return { ...place, y: height - 7 };
+  const { at, size } = marginLines(layOutSheet(sheet), sheet).ends;
+  return { ...place, y: height - (at >= 8 ? 5 : Math.max(12, at + size + 1)) };
 }
 
 /** The deck name and page number. */
-export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side, sheet: Pick<SheetSettings, "paper" | "cutMarks">): Drawing["texts"][number] {
+export function sheetLabel(deck: Deck, page: Page, pageCount: number, side: Side, sheet: SheetSettings): Drawing["texts"][number] {
   const name = deck.name.length > LONGEST_NAME ? `${deck.name.slice(0, LONGEST_NAME).trimEnd()}...` : deck.name;
   return {
     ...labelPlace(sheet),

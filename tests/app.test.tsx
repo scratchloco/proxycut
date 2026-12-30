@@ -300,7 +300,7 @@ it("keeps only what has no other home in Settings, and deck actions on the main 
   await user.click(screen.getByRole("button", { name: "Settings" }));
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   const settings = within(dialog);
-  expect(names(settings.getAllByRole("heading"))).toEqual(["Settings", "Paper preset", "Card back for this deck", "Theme", "Backup"]);
+  expect(names(settings.getAllByRole("heading"))).toEqual(["Settings", "Paper preset", "Print format", "Card back for this deck", "Theme", "Backup"]);
   // The pages, the print window and the list already have the other switches.
   const margin = settings.getByRole("checkbox", { name: "Print the deck name and page number in the margin", hidden: true });
   expect(settings.getAllByRole("checkbox", { hidden: true })).toEqual([margin]);
@@ -575,20 +575,25 @@ it("turns on marks for cutting by hand, and warns when the Cameo has nothing to 
   expect(document.querySelectorAll(".mark")).toHaveLength(0);
 });
 
-it("changes the layout and the cut marks from the print dialog", async () => {
+it("changes the layout and the cut marks in Settings, and says which layout will print", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
-  const dialog = within(screen.getByRole("dialog"));
+  const print = within(screen.getByRole("dialog", { name: "Print this deck" }));
+  expect(print.getByText("Landscape, 8 cards a page, with a gap")).toBeTruthy();
+  expect(print.queryByRole("combobox")).toBeNull();
+  await user.click(print.getByRole("button", { name: "Change print format in settings" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Settings" }));
+  expect(dialog.getByRole("heading", { name: "Print format" })).toBeTruthy();
   const pick = (label: string, choice: string) => user.selectOptions(dialog.getByRole("combobox", { name: label }), choice);
   await pick("Paper direction", "Portrait, 9 cards a page");
   expect(bothViews().previews[0]).toHaveLength(9);
-  expect(dialog.queryByRole("checkbox", { name: "Cameo Marks" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Cameo Marks" })).toBeNull();
   expect(document.querySelectorAll(".mark, .cut-line")).toHaveLength(0);
-  expect(dialog.getByRole<HTMLInputElement>("checkbox", { name: "Cut marks, for cutting by hand" }).checked).toBe(true);
+  expect(screen.getByRole("button", { name: "Cut marks" }).getAttribute("aria-pressed")).toBe("true");
+  expect(dialog.getByText(/up to 1\.3 mm above and below the cards, and 7 mm at the sides/)).toBeTruthy();
 
   await pick("Space between cards", "None, one shared cut");
-  expect(dialog.getByText(/cut down the middle of the mark/)).toBeTruthy();
+  await pick("Distance from bleed edge", "2 mm");
   await pick("Cut mark color", "Magenta");
   expect(document.querySelector<SVGElement>(".hand-mark")?.style.fill).toMatch(/230.*126/);
   const corners = document.querySelectorAll(".hand-mark").length;
@@ -597,8 +602,14 @@ it("changes the layout and the cut marks from the print dialog", async () => {
   const { violations } = await axe.run(screen.getByRole("dialog"), { rules: { "color-contrast": { enabled: false } } });
   expect(violations.map((v) => v.id)).toEqual([]);
 
-  await pick("Paper direction", "Landscape, 8 cards a page");
-  await pick("Space between cards", "Gap, two cuts between cards");
+  screen.getByRole("dialog", { name: "Settings" }).dispatchEvent(new Event("close"));
+  expect(await screen.findByText("Portrait, 9 cards a page, no gap")).toBeTruthy();
+  expect(screen.getByText(/cut down the middle of the mark/)).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Cameo Marks" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Change print format in settings" }));
+  const again = within(screen.getByRole("dialog", { name: "Settings" }));
+  await user.selectOptions(again.getByRole("combobox", { name: "Paper direction" }), "Landscape, 8 cards a page");
+  await user.selectOptions(again.getByRole("combobox", { name: "Space between cards" }), "Gap, two cuts between cards");
   expect(document.querySelectorAll(".mark").length).toBeGreaterThan(0);
   expect(document.querySelectorAll(".hand-mark")).toHaveLength(0);
   expect(bothViews().previews[0]).toHaveLength(8);
