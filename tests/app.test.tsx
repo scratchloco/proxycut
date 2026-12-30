@@ -797,7 +797,8 @@ it("opens on one field for a deck link, and explains anything else", async () =>
   const user = userEvent.setup();
   render(<App library={createLibrary(tables)} />);
   const field = await screen.findByLabelText(LINK_FIELD);
-  expect(document.activeElement).toBe(field);
+  await waitFor(() => expect(document.activeElement).toBe(field));
+  expect(field.nextElementSibling).toBe(screen.getByRole("button", { name: "Get Deck" }));
   expect(screen.queryByText("Recent decks")).toBeNull();
   expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   await user.type(field, "not a link{Enter}");

@@ -210,36 +210,14 @@ a {
   width: 100%;
 }
 
-.get-deck input {
+.get-deck .import-line input {
   width: 100%;
   min-height: 48px;
-  padding: 8px 16px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  text-align: center;
-}
-
-.get-deck input::placeholder {
-  color: var(--muted);
-  opacity: 1;
+  padding: 4px 10px;
 }
 
 .get-deck-note {
   min-height: 1.5em;
-}
-
-.get-deck-buttons {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-}
-
-/* As much room on the left as the settings button takes on the right, so Get Deck is in the middle. */
-.get-deck-buttons::before {
-  width: 44px;
-  content: "";
 }
 
 .recent-decks {
@@ -343,10 +321,13 @@ a {
 }
 
 /* The top right corner of the screen, as in the toolbar. */
-.welcome .account {
+.welcome-corner {
   position: absolute;
   top: 8px;
   right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .import {
@@ -1623,7 +1604,7 @@ button.quantity {
 }
 
 /* These are at the edge of the screen, so their labels grow inward. */
-.toolbar-actions .tooltip {
+:is(.toolbar-actions, .welcome-corner) .tooltip {
   right: 0;
 }
 
