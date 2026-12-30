@@ -1,11 +1,10 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { activePaper, withCutting, withSheet, type Papers } from "../core/papers";
 import { CUTTING, type Cutting, type SheetSettings } from "../core/sheet";
 import { CutMarkOptions } from "./CutMarkOptions";
 import { HelpTip } from "./HelpTip";
 import { LayoutOptions } from "./LayoutOptions";
-import { CameoFields, MarginLabelField, SheetFields } from "./SheetFields";
-import { TestSheetPanel } from "./TestSheetPanel";
+import { CameoFields, MarginLabelField, SheetProblems } from "./SheetFields";
 
 interface PrintFormatProps {
   papers: Papers;
@@ -18,8 +17,6 @@ interface PrintFormatProps {
 export function PrintFormat({ papers, problems, onChange }: PrintFormatProps) {
   const id = useId();
   const { sheet } = activePaper(papers);
-  /** Measurements that do not work are shown right away, and stay in view while they are fixed. */
-  const [startsOpen] = useState(problems.length > 0);
   const changeSheet = (next: SheetSettings, announcement: string): void => onChange(withSheet(papers, next), announcement);
   return (
     <>
@@ -57,18 +54,7 @@ export function PrintFormat({ papers, problems, onChange }: PrintFormatProps) {
         </>
       )}
       <MarginLabelField sheet={sheet} onChange={changeSheet} />
-      <details className="panel" open={startsOpen}>
-        <summary>Sheet measurements</summary>
-        <SheetFields sheet={sheet} onChange={changeSheet} />
-      </details>
-      <div role="alert" className="sheet-problems">
-        {problems.map((problem) => (
-          <p key={problem} className="error">
-            {problem}
-          </p>
-        ))}
-      </div>
-      <TestSheetPanel sheet={sheet} />
+      <SheetProblems problems={problems} />
     </>
   );
 }

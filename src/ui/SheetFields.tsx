@@ -118,6 +118,19 @@ export function MarginLabelField({ sheet, onChange }: SheetFieldsProps) {
   );
 }
 
+/** Why the measurements do not work. */
+export function SheetProblems({ problems }: { problems: readonly string[] }) {
+  return (
+    <div role="alert" className="sheet-problems">
+      {problems.map((problem) => (
+        <p key={problem} className="error">
+          {problem}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /** Where the cards and their backs sit on the sheet. */
 export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
   return (
