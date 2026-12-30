@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import type { Page } from "../core/pagination";
+import { Modal } from "./Modal";
 
 const LONGEST = 40;
 
@@ -13,13 +14,13 @@ interface RenamePageDialogProps {
 export function RenamePageDialog({ page, onRename, onClose }: RenamePageDialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  const [edited, setEdited] = useState(false);
   return (
-    <dialog ref={dialog} className="move-dialog picker" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog picker" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Rename page {page.number}</h2>
       <form
+        data-keep-open={edited ? "the new name is not saved yet" : undefined}
+        onChange={() => setEdited(true)}
         onSubmit={(event) => {
           event.preventDefault();
           onRename(String(new FormData(event.currentTarget).get("name")).trim());
@@ -51,6 +52,6 @@ export function RenamePageDialog({ page, onRename, onClose }: RenamePageDialogPr
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

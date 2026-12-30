@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { cardName, facesOf, isBlank } from "../core/cards";
 import { labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
+import { Modal } from "./Modal";
 
 interface PickCopiesDialogProps {
   title: string;
@@ -25,16 +26,15 @@ const spotKey = (page: Page, slot: number): string => `${page.number}:${slot}`;
 export function PickCopiesDialog({ title, action, deckName, name, pages, columns, picked, onPick, onClose }: PickCopiesDialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [edited, setEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [spots, setSpots] = useState<ReadonlySet<string>>(
     () => new Set(pages.flatMap((page) => page.slots.flatMap((row, i) => (picked.has(row.entry.id) && !isBlank(row.card) ? [spotKey(page, i)] : [])))),
   );
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   const toggle = (keys: readonly string[], on: boolean): void => {
     setError(null);
+    setEdited(true);
     const next = new Set(spots);
     for (const key of keys) {
       if (on) next.add(key);
@@ -44,13 +44,15 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
   };
 
   return (
-    <dialog ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>{title}</h2>
       <p>
         Pick each copy you want. They open together as a print list of their own, and {deckName} stays as it is.
       </p>
       <form
         noValidate
+        data-keep-open={edited ? "the cards you picked are not saved yet" : undefined}
+        onChange={() => setEdited(true)}
         onSubmit={(event) => {
           event.preventDefault();
           const wanted = String(new FormData(event.currentTarget).get("name")).trim();
@@ -130,6 +132,6 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

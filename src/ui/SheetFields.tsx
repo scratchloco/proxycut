@@ -20,13 +20,13 @@ const mark = (label: string, key: keyof SheetSettings["marks"], help: string): M
   write: (sheet, value) => ({ ...sheet, marks: { ...sheet.marks, [key]: value } }),
 });
 
-const GAP: Measurement = {
+const gapFor = ({ printBleed }: SheetSettings): Measurement => ({
   label: "Gap between cards",
-  help: "The space between neighboring cards. Their art runs into it, so a cut that is slightly off does not leave a white edge. If you cut with a Cameo, download the cut file again after changing this.",
+  help: `The space between neighboring cards. ${printBleed ? "Their art runs into it, so a cut that is slightly off does not leave a white edge. " : ""}If you cut with a Cameo, download the cut file again after changing this.`,
   range: [0, 40],
   read: (sheet) => sheet.gap,
   write: (sheet, gap) => ({ ...sheet, gap }),
-};
+});
 
 const back = (label: string, key: keyof BackCorrection, help: string): Measurement => ({
   label,
@@ -35,6 +35,32 @@ const back = (label: string, key: keyof BackCorrection, help: string): Measureme
   read: (sheet) => backOf(sheet)[key],
   write: (sheet, value) => ({ ...sheet, [isPortrait(sheet) ? "portraitBack" : "back"]: { ...backOf(sheet), [key]: value } }),
 });
+
+const OUTER_BLEED: Measurement = {
+  label: "Bleed around the outside",
+  help: "How far the art prints past the outer edges of the whole block of cards. It keeps a cut that is slightly off from leaving a white edge. Between cards, the gap does this.",
+  range: [0, 40],
+  read: (s) => s.outerBleed,
+  write: (s, outerBleed) => ({ ...s, outerBleed }),
+};
+
+const BACKS: readonly Measurement[] = [
+  back(
+    "Move right",
+    "right",
+    "Shifts every printed back to the right, for when backs do not line up with their fronts. Use a minus number to shift left. The test sheet shows how much you need.",
+  ),
+  back(
+    "Move down",
+    "down",
+    "Shifts every printed back down, for when backs do not line up with their fronts. Use a minus number to shift up. The test sheet shows how much you need.",
+  ),
+  back(
+    "Turn clockwise, in degrees",
+    "clockwiseDegrees",
+    "Turns every printed back a little, for when backs come out tilted compared to their fronts. Use a minus number to turn the other way.",
+  ),
+];
 
 type Groups = Readonly<Record<string, readonly Measurement[]>>;
 
@@ -64,39 +90,34 @@ const CAMEO_MARKS: Groups = {
 };
 
 /** Only the measurements that change something on this sheet. */
-const groupsFor = (sheet: SheetSettings): Groups => ({
-  Cards: [
-    ...(sheet.touching ? [] : [GAP]),
-    {
-      label: "Bleed around the outside",
-      help: "How far the art prints past the outer edges of the whole block of cards. It keeps a cut that is slightly off from leaving a white edge. Between cards, the gap does this.",
-      range: [0, 40],
-      read: (s) => s.outerBleed,
-      write: (s, outerBleed) => ({ ...s, outerBleed }),
-    },
-  ],
-  Backs: [
-    back(
-      "Move right",
-      "right",
-      "Shifts every printed back to the right, for when backs do not line up with their fronts. Use a minus number to shift left. The test sheet shows how much you need.",
-    ),
-    back(
-      "Move down",
-      "down",
-      "Shifts every printed back down, for when backs do not line up with their fronts. Use a minus number to shift up. The test sheet shows how much you need.",
-    ),
-    back(
-      "Turn clockwise, in degrees",
-      "clockwiseDegrees",
-      "Turns every printed back a little, for when backs come out tilted compared to their fronts. Use a minus number to turn the other way.",
-    ),
-  ],
-});
+const groupsFor = (sheet: SheetSettings): Groups => {
+  const cards = [...(sheet.touching ? [] : [gapFor(sheet)]), ...(sheet.printBleed ? [OUTER_BLEED] : [])];
+  return { ...(cards.length > 0 && { Cards: cards }), Backs: BACKS };
+};
 
 interface SheetFieldsProps {
   sheet: SheetSettings;
   onChange: (sheet: SheetSettings, announcement: string) => void;
+}
+
+/** Whether art prints past the edges of the cards. */
+export function BleedField({ sheet, onChange }: SheetFieldsProps) {
+  return (
+    <div className="help-area with-help">
+      <label className="field-inline">
+        <input
+          type="checkbox"
+          checked={sheet.printBleed}
+          onChange={({ target: { checked: printBleed } }) => onChange({ ...sheet, printBleed }, printBleed ? "Bleed on" : "Bleed off")}
+        />
+        Print bleed around the cards
+      </label>
+      <HelpTip topic="Bleed">
+        Bleed is extra art past the edges of each card. With it, a cut that is slightly off does not leave a white edge. Without it, the
+        paper between the cards stays white. The cuts stay in the same place either way, so a Cameo cut file still fits.
+      </HelpTip>
+    </div>
+  );
 }
 
 /** What prints in the margin of each sheet, besides marks. */

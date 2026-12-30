@@ -108,7 +108,7 @@ export function MyCardsPanel({ cards, sheet, deckName, onAdd, onPrint }: MyCards
   };
 
   return (
-    <div className="my-cards">
+    <div className="my-cards" data-keep-open={total > 0 ? "the copies you set are not used yet" : undefined}>
       <p ref={summary} tabIndex={-1} className="hint">
         {saved === null
           ? error === null && "Opening your cards"

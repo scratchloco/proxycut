@@ -4,7 +4,7 @@ import { CUTTING, type Cutting, type SheetSettings } from "../core/sheet";
 import { CutMarkOptions } from "./CutMarkOptions";
 import { HelpTip } from "./HelpTip";
 import { LayoutOptions } from "./LayoutOptions";
-import { CameoFields, MarginLabelField, SheetProblems } from "./SheetFields";
+import { BleedField, CameoFields, MarginLabelField, SheetProblems } from "./SheetFields";
 
 interface PrintFormatProps {
   papers: Papers;
@@ -53,6 +53,7 @@ export function PrintFormat({ papers, problems, onChange }: PrintFormatProps) {
           <CutMarkOptions sheet={sheet} onChange={changeSheet} />
         </>
       )}
+      <BleedField sheet={sheet} onChange={changeSheet} />
       <MarginLabelField sheet={sheet} onChange={changeSheet} />
       <SheetProblems problems={problems} />
     </>

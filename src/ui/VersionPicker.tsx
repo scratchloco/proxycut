@@ -3,6 +3,7 @@ import { cardName, printingOf, type DeckCard, type Printing } from "../core/card
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { findChoices, moreChoices, type Choice } from "../import/scryfall";
+import { Modal } from "./Modal";
 
 interface VersionPickerProps {
   card: DeckCard;
@@ -32,10 +33,7 @@ export function VersionPicker({ card, sharpOnly: startsSharp, onPick, onClose }:
     setBusy(false);
   };
 
-  useEffect(() => {
-    dialog.current?.showModal();
-    return () => more.current?.abort();
-  }, []);
+  useEffect(() => () => more.current?.abort(), []);
   useEffect(() => {
     const controller = new AbortController();
     findChoices(card, controller.signal).then(
@@ -77,7 +75,7 @@ export function VersionPicker({ card, sharpOnly: startsSharp, onPick, onClose }:
   const isNew = pick !== undefined && (pick.scryfallId !== current?.scryfallId || card.version.status !== "exact");
 
   return (
-    <dialog ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Choose a version of {cardName(card)}</h2>
       <p>Every copy of this card changes. A re-sync keeps your choice.</p>
       <form
@@ -165,6 +163,6 @@ export function VersionPicker({ card, sharpOnly: startsSharp, onPick, onClose }:
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

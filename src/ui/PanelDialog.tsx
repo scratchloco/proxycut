@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Modal } from "./Modal";
 
 interface PanelDialogProps {
   title: string;
@@ -17,16 +18,13 @@ export function PanelDialog({ title, page, message, onClose, children }: PanelDi
   const heading = useRef<HTMLHeadingElement>(null);
   const pageTitle = page?.title;
   useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  useEffect(() => {
     if (pageTitle === undefined) return;
     // The button that opened the page is gone. From its title, screen readers say where this is.
     if (dialog.current) dialog.current.scrollTop = 0;
     heading.current?.focus({ preventScroll: true });
   }, [pageTitle]);
   return (
-    <dialog ref={dialog} className="move-dialog panel-dialog" {...(page ? { "aria-label": title } : { "aria-labelledby": id })} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog panel-dialog" {...(page ? { "aria-label": title } : { "aria-labelledby": id })} onClose={onClose}>
       <div className="panel-dialog-title">
         {page && (
           <button type="button" className="panel-dialog-back" aria-label={`Back to ${title}`} onClick={page.onBack}>
@@ -47,7 +45,7 @@ export function PanelDialog({ title, page, message, onClose, children }: PanelDi
       <p role="status" className="visually-hidden">
         {message}
       </p>
-    </dialog>
+    </Modal>
   );
 }
 

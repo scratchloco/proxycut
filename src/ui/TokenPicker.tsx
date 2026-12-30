@@ -3,6 +3,7 @@ import { cardName, facesOf, type DeckCard } from "../core/cards";
 import { countCopies, MAX_COPIES, type Deck } from "../core/deck";
 import { ImportError } from "../import/errors";
 import { findTokens, type FoundToken } from "../import/scryfall";
+import { Modal } from "./Modal";
 
 interface TokenPickerProps {
   deck: Deck;
@@ -15,12 +16,10 @@ export function TokenPicker({ deck, onApply, onClose }: TokenPickerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [tokens, setTokens] = useState<readonly FoundToken[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [edited, setEdited] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const here = (key: string): number => countCopies(deck.entries.filter((e) => e.cardKey === key));
 
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   useEffect(() => {
     const controller = new AbortController();
     const inUse = new Set(deck.entries.map((e) => e.cardKey));
@@ -34,7 +33,7 @@ export function TokenPicker({ deck, onApply, onClose }: TokenPickerProps) {
   }, [deck, attempt]);
 
   return (
-    <dialog ref={dialog} className="move-dialog picker" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog picker" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Tokens this deck makes</h2>
       <p>Set how many of each to print. Once a token is in your list, you can change its art like any other card.</p>
       <p role="status" className="hint">
@@ -56,6 +55,8 @@ export function TokenPicker({ deck, onApply, onClose }: TokenPickerProps) {
         </button>
       )}
       <form
+        data-keep-open={edited ? "these copies are not added yet" : undefined}
+        onChange={() => setEdited(true)}
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -100,6 +101,6 @@ export function TokenPicker({ deck, onApply, onClose }: TokenPickerProps) {
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

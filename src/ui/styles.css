@@ -338,6 +338,15 @@ a {
   font-weight: 600;
 }
 
+.import > input {
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
 .import textarea {
   width: 100%;
   padding: 10px 12px;
@@ -993,6 +1002,7 @@ input[type="checkbox"] {
 
 .saved-decks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
 }
@@ -1030,6 +1040,20 @@ input[type="checkbox"] {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.saved-deck-icons {
+  display: flex;
+}
+
+.saved-decks li > .saved-deck-rename {
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 100%;
+  gap: 4px;
+}
+
+.saved-deck-rename label {
+  font-weight: 600;
 }
 
 .saved-deck-open {
@@ -2133,6 +2157,18 @@ legend.help-area {
   width: 100%;
   min-height: 40px;
   text-align: left;
+}
+
+/* Stays in view, because the click that shows it can come from anywhere in a long dialog. */
+.keep-open-note {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--warning-soft);
 }
 
 /* Room for the title, which stays in view and must not cover what has keyboard focus. */

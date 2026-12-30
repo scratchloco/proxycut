@@ -3,10 +3,11 @@ import { useId } from "react";
 interface DeckNameFieldProps {
   name: string;
   onRename: (name: string) => void;
-  onDuplicate: () => void;
+  /** Only for decks that did not come from a link. */
+  onDuplicate?: () => void;
 }
 
-/** For decks that did not come from a link, whose names a refresh would bring back. */
+/** Names the open deck. */
 export function DeckNameField({ name, onRename, onDuplicate }: DeckNameFieldProps) {
   const id = useId();
   const commit = (input: HTMLInputElement): void => {
@@ -26,9 +27,11 @@ export function DeckNameField({ name, onRename, onDuplicate }: DeckNameFieldProp
       <label htmlFor={id}>Deck name</label>
       <div className="name-field">
         <input id={id} type="text" defaultValue={name} autoComplete="off" onBlur={({ target }) => commit(target)} />
-        <button type="button" onClick={onDuplicate}>
-          Duplicate
-        </button>
+        {onDuplicate && (
+          <button type="button" onClick={onDuplicate}>
+            Duplicate
+          </button>
+        )}
       </div>
     </form>
   );

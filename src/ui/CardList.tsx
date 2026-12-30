@@ -16,6 +16,8 @@ interface CardListProps {
   selected: ReadonlySet<string>;
   /** Several cards can be selected at once. */
   selecting: boolean;
+  /** Without bleed, how a card fills it does not matter. */
+  printBleed: boolean;
   onSelecting: (on: boolean) => void;
   /** Offers to put all cards of one kind on their own pages. */
   onGroup: () => void;
@@ -204,7 +206,7 @@ type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "onRenamePage
   free: number;
 };
 
-function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, onCompare }: CardRowProps) {
+function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, onCompare, printBleed }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
@@ -273,7 +275,7 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
           {isBlurry(card) && <span className="tag blurry">Blurry scan</span>}
           {entry.pinnedPage !== null && !page.ownSheet && !staysPut(card) && <span className="tag">Placed by hand</span>}
           {card.asCheckCard && <span className="tag">Check card</span>}
-          {card.bleedStyle && (
+          {printBleed && card.bleedStyle && (
             <span className="tag">{card.bleedStyle === "extend" ? "Border extended" : "Art mirrored"}</span>
           )}
           {quantity < entry.quantity && (

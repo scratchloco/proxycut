@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Sides } from "../core/cards";
 import { labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
+import { Modal } from "./Modal";
 
 interface MoveDialogProps {
   /** What moves, such as a card's name. */
@@ -26,9 +27,6 @@ interface MoveDialogProps {
 
 export function MoveDialog({ subject, count, sides, from, pages, roomOn, onMove, onPlace, capacity, onUnpin, onClose }: MoveDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   const [slot, setSlot] = useState<number | null>(null);
   const matching = pages.filter((page) => page.sides === sides);
@@ -36,7 +34,7 @@ export function MoveDialog({ subject, count, sides, from, pages, roomOn, onMove,
   const offered = slot === null ? others : matching;
   const alone = from !== null && from.slots.length === count && from === matching.at(-1);
   return (
-    <dialog ref={dialog} className="move-dialog" aria-labelledby="move-title" onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog" aria-labelledby="move-title" onClose={onClose}>
       <h2 id="move-title">Move {subject}</h2>
       <p>
         {sides
@@ -95,6 +93,6 @@ export function MoveDialog({ subject, count, sides, from, pages, roomOn, onMove,
       <button type="button" onClick={() => dialog.current?.close()}>
         Cancel
       </button>
-    </dialog>
+    </Modal>
   );
 }

@@ -1,8 +1,8 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { addPaper, STARTING_PAPERS, withSheet } from "../src/core/papers";
+import { activePaper, addPaper, STARTING_PAPERS, withSheet } from "../src/core/papers";
 import { LETTER_SHEET } from "../src/core/sheet";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
@@ -352,9 +352,9 @@ it("keeps only what has no other home in Settings, and deck actions on the main 
     checkboxes.push(...settings.queryAllByRole("checkbox").map((box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? ""));
     await noProblems();
   }
-  expect(checkboxes).toEqual(["Print the deck name and page number in the margin"]);
+  expect(checkboxes).toEqual(["Print bleed around the cards", "Print the deck name and page number in the margin"]);
   await openTopic(user, "Print format");
-  await user.click(settings.getByRole("checkbox"));
+  await user.click(settings.getByRole("checkbox", { name: /^Print the deck name/ }));
   // The page behind an open dialog is silent to screen readers.
   expect(settings.getByText(/^Sheet labels o/).getAttribute("role")).toBe("status");
   dialog.dispatchEvent(new Event("close"));
@@ -651,7 +651,7 @@ it("explains every print setting behind a help button", async () => {
     await openTopic(user, "Print format");
     await user.click(settings.getByRole("radio", { name: method }));
     expect(settingLabels().length).toBeGreaterThan(0);
-    expect(helpFor().sort()).toEqual([...settingLabels(), "Cutting method", "Deck name and page number"].sort());
+    expect(helpFor().sort()).toEqual([...settingLabels(), "Bleed", "Cutting method", "Deck name and page number"].sort());
     await openTopic(user, "Sheet measurements");
     expect(settingLabels()).toContain("Gap between cards");
     expect(helpFor().sort()).toEqual(settingLabels().sort());
@@ -698,14 +698,105 @@ it("changes how the pages look from the dock, without changing the deck", async 
   const user = await loadDeck();
   const before = bothViews();
   const dock = within(screen.getByRole("group", { name: "Page view" }));
-  expect(document.querySelectorAll(".bleed").length).toBeGreaterThan(0);
-  await user.click(dock.getByRole("button", { name: "Bleed" }));
-  expect(document.querySelectorAll(".bleed")).toHaveLength(0);
-  // How the cards get cut is only chosen in Settings.
-  expect(dock.queryByRole("button", { name: /marks/i })).toBeNull();
+  // How the cards get cut, and whether there is bleed, is only chosen in Settings.
+  expect(dock.queryByRole("button", { name: /marks|bleed/i })).toBeNull();
   await user.click(dock.getByRole("button", { name: "Zoom in" }));
   expect(dock.getByLabelText("Zoom").textContent).toBe("125%");
   expect(bothViews()).toEqual(before);
+});
+
+it("turns bleed off in Settings, for the pages and what prints", async () => {
+  const user = await loadDeck();
+  const widths = (kind: string) => [...document.querySelectorAll(`.pages .${kind}`)].map((rect) => Number(rect.getAttribute("width")));
+  expect(Math.max(...widths("bleed"))).toBeGreaterThan(63);
+  const cuts = widths("cut-line");
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
+  await user.click(screen.getByRole("button", { name: "Change print format in settings" }));
+  await user.click(screen.getByRole("checkbox", { name: "Print bleed around the cards" }));
+  expect(new Set(widths("bleed"))).toEqual(new Set([63]));
+  expect(widths("cut-line")).toEqual(cuts);
+  await openTopic(user, "Sheet measurements");
+  expect(screen.queryByLabelText("Bleed around the outside")).toBeNull();
+  expect(screen.getByLabelText("Gap between cards")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Close Settings" }));
+  expect(await screen.findByText("Silhouette Cameo. Landscape, 8 cards a page, with a gap, no bleed")).toBeTruthy();
+  screen.getByRole("dialog").dispatchEvent(new Event("close"));
+
+  // It is saved, and there is no other choice about bleed left that would do nothing.
+  await waitFor(async () => expect(activePaper(await createLibrary(tables).papers()).sheet.printBleed).toBe(false));
+  await user.click(inList("Card 1"));
+  await user.click(screen.getByRole("button", { name: "More" }));
+  expect(screen.queryByRole("combobox", { name: "Bleed" })).toBeNull();
+});
+
+/** A press and a release, at places on the screen. jsdom puts every dialog at 0, 0 with no size. */
+function press(from: Element, to: Element, at: { from: number; to: number }): void {
+  fireEvent.pointerDown(from, { clientX: at.from, clientY: at.from });
+  fireEvent.click(to, { clientX: at.to, clientY: at.to });
+}
+const OUTSIDE = { from: 50, to: 50 };
+
+it("closes a dialog on a click outside it, but not on a drag that starts or ends inside", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const settings = screen.getByRole("dialog", { name: "Settings" });
+  press(settings, settings, { from: 0, to: 50 });
+  press(settings, settings, { from: 50, to: 0 });
+  press(within(settings).getByRole("heading"), settings, OUTSIDE);
+  press(settings, within(settings).getByRole("heading"), OUTSIDE);
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBe(settings);
+  press(settings, settings, OUTSIDE);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await user.click(screen.getByRole("button", { name: "Group cards" }));
+  press(screen.getByRole("dialog"), screen.getByRole("dialog"), OUTSIDE);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("keeps a pasted decklist when someone clicks outside, and says why", async () => {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
+  const dialog = screen.getByRole("dialog", { name: "Decks" });
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Archidekt link or decklist");
+  await user.click(box);
+  await user.paste(LIST);
+  press(dialog, dialog, OUTSIDE);
+  expect(within(dialog).getByText(/your decklist is not loaded yet/).getAttribute("role")).toBe("alert");
+  expect(box.value).toBe(LIST);
+  expect((await axe.run(dialog, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  await user.click(box);
+  expect(within(dialog).queryByText(/not loaded yet/)).toBeNull();
+  await user.clear(box);
+  press(dialog, dialog, OUTSIDE);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("names a decklist when it is pasted, and renames it later from the list of decks", async () => {
+  const user = userEvent.setup();
+  render(<App library={createLibrary(tables)} />);
+  await user.click(await screen.findByRole("button", { name: "Paste a decklist instead" }));
+  await user.click(screen.getByLabelText("Archidekt link or decklist"));
+  await user.paste(LIST);
+  await user.type(screen.getByLabelText("Deck name (optional)"), "  Dragons ");
+  await user.click(screen.getByRole("button", { name: "Load deck" }));
+  await user.click(await screen.findByRole("button", { name: "Dragons, switch decks" }));
+  await user.click(screen.getByRole("button", { name: "Duplicate" }));
+  await user.click(await screen.findByRole("button", { name: "Dragons copy, switch decks" }));
+
+  await user.click(await screen.findByRole("button", { name: "Rename Dragons" }));
+  const field = screen.getByLabelText<HTMLInputElement>("New name for Dragons");
+  expect(document.activeElement).toBe(field);
+  expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  await user.clear(field);
+  await user.type(field, "Dragons for Friday{Enter}");
+  expect(await screen.findByRole("button", { name: /^Open Dragons for Friday 11 cards/ })).toBeTruthy();
+  expect((await createLibrary(tables).recent()).map((d) => d.name).sort()).toEqual(["Dragons copy", "Dragons for Friday"]);
+  // An empty name changes nothing.
+  await user.click(screen.getByRole("button", { name: "Rename Dragons for Friday" }));
+  await user.clear(screen.getByLabelText("New name for Dragons for Friday"));
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: /^Open Dragons for Friday/ })).toBeTruthy();
 });
 
 it("switches between the Cameo and cutting by hand in Settings, and only shows the settings for that", async () => {

@@ -6,6 +6,7 @@ import { paginate } from "../core/pagination";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { findTraits } from "../import/scryfall";
+import { Modal } from "./Modal";
 
 interface GroupDialogProps {
   deck: Deck;
@@ -33,9 +34,6 @@ export function GroupDialog({ deck, capacity, onFound, onGroup, onPack, onClose 
     found.current = onFound;
   }, [onFound]);
 
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   useEffect(() => {
     if (!missing || error) return;
     const controller = new AbortController();
@@ -81,7 +79,7 @@ export function GroupDialog({ deck, capacity, onFound, onGroup, onPack, onClose 
     );
 
   return (
-    <dialog ref={dialog} className="move-dialog group-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog group-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Group cards</h2>
       <p>Pick a kind of card. All of them move to their own pages, and nothing else fills the spare slots.</p>
       <p role="status" className="hint">
@@ -126,6 +124,6 @@ export function GroupDialog({ deck, capacity, onFound, onGroup, onPack, onClose 
       <button type="button" onClick={() => dialog.current?.close()}>
         Cancel
       </button>
-    </dialog>
+    </Modal>
   );
 }

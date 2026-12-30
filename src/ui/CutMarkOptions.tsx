@@ -57,10 +57,10 @@ export function CutMarkOptions({ sheet, onChange }: CutMarkOptionsProps) {
         )}
         {hasEdgeLines && (
           <Choice
-            label="Distance from bleed edge"
+            label={sheet.printBleed ? "Distance from bleed edge" : "Distance from card edge"}
             help="How far the marks at the paper's edges sit from the printed art. Closer marks are easier to line up with the cards. Marks further away are easier to tell apart from the art."
             value={cutMarkLook.distance}
-            choices={CUT_MARK_DISTANCES}
+            choices={sheet.printBleed ? CUT_MARK_DISTANCES : { ...CUT_MARK_DISTANCES, "0mm": "0 mm, touching the cards" }}
             onPick={(distance) => setLook({ distance })}
           />
         )}
@@ -69,7 +69,8 @@ export function CutMarkOptions({ sheet, onChange }: CutMarkOptionsProps) {
         <p className="hint">
           Distance moves the marks at the paper&apos;s edges. This layout has room for up to {mm(most.ends)} above and below the cards, and{" "}
           {mm(most.sides)} at the sides. Marks set further away stop there.
-          {cutMarkLook.color === "green" && " The marks at the paper's edges stay black, because light green is hard to see on white paper."}
+          {cutMarkLook.color === "green" &&
+            ` ${sheet.printBleed ? "The marks at the paper's edges stay" : "Without bleed, every mark prints"} black, because light green is hard to see on white paper.`}
         </p>
       )}
     </fieldset>
