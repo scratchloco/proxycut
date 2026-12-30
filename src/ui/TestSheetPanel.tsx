@@ -11,6 +11,7 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
   const [error, setError] = useState<string | null>(null);
   const layout = layOutSheet(sheet);
   const area = cutArea(layout);
+  const forCameo = sheet.cutting === "cameo";
 
   const downloadPdf = async (): Promise<void> => {
     if (busy) return;
@@ -30,21 +31,30 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
 
   return (
     <details className="panel">
-      <summary>Test sheet</summary>
-      <p className="hint">Print and cut this once to check your printer and cutter before making a deck.</p>
+      <summary>{forCameo ? "Test sheet and cut files" : "Test sheet"}</summary>
+      <p className="hint">Print and cut this once to check your printer{forCameo && " and cutter"} before making a deck.</p>
+      {forCameo && (
+        <p className="hint">
+          The cut file tells the Cameo where to cut. The same one fits every deck, until you change the gap between cards in this preset.
+        </p>
+      )}
       <div className="downloads">
         <button type="button" aria-disabled={busy} onClick={() => void downloadPdf()}>
           Test sheet (PDF)
         </button>
-        <button
-          type="button"
-          onClick={() => save("proxymoxy-cut-lines.dxf", "application/dxf", cutFileDxf(layout))}
-        >
-          Cut file (DXF)
-        </button>
-        <button type="button" onClick={() => save("proxymoxy-cut-lines.svg", "image/svg+xml", cutFileSvg(layout))}>
-          Cut file (SVG, paid Studio)
-        </button>
+        {forCameo && (
+          <>
+            <button
+              type="button"
+              onClick={() => save("proxymoxy-cut-lines.dxf", "application/dxf", cutFileDxf(layout))}
+            >
+              Cut file (DXF)
+            </button>
+            <button type="button" onClick={() => save("proxymoxy-cut-lines.svg", "image/svg+xml", cutFileSvg(layout))}>
+              Cut file (SVG, paid Studio)
+            </button>
+          </>
+        )}
       </div>
       <p role="status">{busy ? "Making the test sheet" : ""}</p>
       <p role="alert" className="error">
@@ -59,18 +69,27 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
           <strong>Measure</strong> the two lines on any card. They should be 40 mm and 60 mm. If not, the printer
           resized the page.
         </li>
-        <li>
-          <strong>Set up Silhouette Studio:</strong> machine Cameo 5, page {sheet.paper.name} on its side, and three
-          registration marks with length {mm(sheet.marks.armLength)}, thickness {mm(sheet.marks.lineThickness)} and inset{" "}
-          {mm(sheet.marks.inset)}. Check that the marks on screen match the printed ones.
-        </li>
-        <li>
-          <strong>Open the cut file.</strong> Studio may change its size, so select and group everything, set it to{" "}
-          {mm(area.width)} wide and {mm(area.height)} high, and center it on the page. Save this as your Studio file.
-        </li>
-        <li>
-          <strong>Cut</strong> with the square mark at the top left of the mat.
-        </li>
+        {forCameo ? (
+          <>
+            <li>
+              <strong>Set up Silhouette Studio:</strong> machine Cameo 5, page {sheet.paper.name} on its side, and three
+              registration marks with length {mm(sheet.marks.armLength)}, thickness {mm(sheet.marks.lineThickness)} and inset{" "}
+              {mm(sheet.marks.inset)}. Check that the marks on screen match the printed ones.
+            </li>
+            <li>
+              <strong>Open the cut file.</strong> Studio may change its size, so select and group everything, set it to{" "}
+              {mm(area.width)} wide and {mm(area.height)} high, and center it on the page. Save this as your Studio file.
+            </li>
+            <li>
+              <strong>Cut</strong> with the square mark at the top left of the mat.
+            </li>
+          </>
+        ) : (
+          <li>
+            <strong>Cut</strong> by hand, along the side of each mark that is closest to the card.
+            {sheet.touching && " The test sheet has a gap between cards, so that the rulers fit."}
+          </li>
+        )}
         <li>
           <strong>Read the rulers</strong> on each edge. A cut passes when there is white paper outside the -0.75 bar and
           none outside the 0.5 bar.

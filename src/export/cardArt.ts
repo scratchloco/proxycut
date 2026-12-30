@@ -1,7 +1,7 @@
 import { addBleed, hasSolidEdge, type Pixels } from "../core/bleed";
 import type { CardFace } from "../core/cards";
 import { checkCardPlaces, type SlotArt } from "../core/printPlan";
-import type { SheetSettings } from "../core/sheet";
+import { gapOf, type SheetSettings } from "../core/sheet";
 import { ImportError } from "../import/errors";
 
 /** A card picture that is ready to print. */
@@ -32,7 +32,7 @@ export async function preparePrintArt(art: SlotArt, { sheet, findUpscaled, signa
     const upscaled = art.original ? null : await findUpscaled?.(face);
     return upscaled ? createImageBitmap(upscaled) : loadOriginal(face, signal);
   };
-  const needed = Math.max(sheet.gap / 2, sheet.outerBleed);
+  const needed = Math.max(gapOf(sheet) / 2, sheet.outerBleed);
   if (art.kind === "check") {
     const pictures = await Promise.all(art.faces.map((face) => loadPicture(face)));
     return checkCard(art.faces, pictures, needed, sheet.card);

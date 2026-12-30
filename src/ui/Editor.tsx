@@ -19,7 +19,7 @@ import {
 } from "../core/deck";
 import { applyChanges, findChanges, hasNewArt, onlyMoves, type DeckChange } from "../core/refresh";
 import { amend, record, redo, startHistory, undo, type History } from "../core/history";
-import { activePaper, mergePapers, withSheet, type Papers } from "../core/papers";
+import { activePaper, mergePapers, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
 import { listOfCards, makePrintList, withPrinted, type Printed } from "../core/printed";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
@@ -48,7 +48,7 @@ import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
 import { RecentDecks } from "./RecentDecks";
 import { ImportForm } from "./ImportForm";
-import type { MarkChange } from "./MarkOptions";
+import { PrintFormat } from "./PrintFormat";
 import { MoveDialog } from "./MoveDialog";
 import { MyCardsPanel } from "./MyCardsPanel";
 import { PaperPanel } from "./PaperPanel";
@@ -62,7 +62,6 @@ import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
 import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
-import { TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { makeThumb } from "./thumbnail";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
@@ -626,10 +625,9 @@ export function Editor({ library, account, start }: { library: Library; account:
   const basics = deck ? countBasicLands(deck) : 0;
   const showBasics = (include: boolean): void =>
     change({ type: "include-basic-lands", include }, `${plural(basics, "basic land")} ${include ? "added" : "left out"}`);
-  const setMarks = (marks: MarkChange): void => {
-    dispatch({ type: "papers", papers: withSheet(papers, { ...sheet, ...marks }) });
-    const [name, on] = marks.cutMarks === undefined ? ["Cameo Marks", marks.cameoMarks] : ["Cut marks", marks.cutMarks];
-    setMessage(`${name} ${on ? "on" : "off"}`);
+  const changePapers = (next: Papers, announcement: string): void => {
+    dispatch({ type: "papers", papers: next });
+    setMessage(announcement);
   };
   const closeDialog = (): void => {
     setDialog(backToPrint ? "print" : null);
@@ -668,12 +666,11 @@ export function Editor({ library, account, start }: { library: Library; account:
         <PaperPanel
           papers={papers}
           problems={problems}
-          onChange={(next, announcement) => {
-            dispatch({ type: "papers", papers: next });
-            setMessage(announcement);
-          }}
+          onChange={changePapers}
         />
-        <TestSheetPanel sheet={sheet} />
+      </SettingsSection>
+      <SettingsSection title="Print format">
+        <PrintFormat papers={papers} onChange={changePapers} />
       </SettingsSection>
       {isEditing && (
         <SettingsSection title={deck.isList ? "Card back for this print list" : "Card back for this deck"}>
@@ -756,7 +753,6 @@ export function Editor({ library, account, start }: { library: Library; account:
           setPicks({ kind: "correction", entryIds: new Set(), fromPrint: true });
         }}
         findUpscaled={library.upscaled.get}
-        onMarks={setMarks}
         onSettings={() => openFromPrint("settings")}
         onUpscale={() => openFromPrint("upscale")}
       />
@@ -1052,10 +1048,6 @@ export function Editor({ library, account, start }: { library: Library; account:
             <CanvasDock
               zoom={zoom}
               onZoom={setZoom}
-              cameoMarks={sheet.cameoMarks}
-              onCameoMarks={(cameoMarks) => setMarks({ cameoMarks })}
-              cutMarks={sheet.cutMarks}
-              onCutMarks={(cutMarks) => setMarks({ cutMarks })}
               showBleed={showBleed}
               onShowBleed={setShowBleed}
               showStatus={showStatus}

@@ -1,5 +1,7 @@
+import { cutMarks } from "./cutMarks";
 import type { Drawing } from "./drawing";
-import { backSlot, layOutSheet, type Rect, type SheetSettings } from "./sheet";
+import { labelPlace } from "./printPlan";
+import { backSlot, layOutSheet, LETTER_SHEET, printsCutMarks, type Rect, type SheetSettings } from "./sheet";
 
 /** Slots on the front that show real cards instead of rulers, to compare the two kinds of bleed. */
 export const ART_SLOTS = { solidBorder: 1, borderless: 2 } as const;
@@ -9,10 +11,20 @@ export const RULER_STEPS = [-0.75, -0.5, -0.25, 0, 0.25, 0.5] as const;
 
 const BAR = { width: 3, depth: 3, spacing: 7 };
 
+/** The rulers reach past each card, so the test sheet always has a gap. */
+export const withGap = (settings: SheetSettings): SheetSettings => ({ ...settings, touching: false });
+
 export function drawTestSheet(settings: SheetSettings, side: "front" | "back"): Drawing {
-  const layout = layOutSheet(settings);
+  const spaced = withGap(settings);
+  const layout = layOutSheet(spaced);
   const drawing: Drawing = { rects: [], texts: [] };
-  if (side === "front") drawing.rects.push(...layout.marks);
+  // The usual marks, whatever this sheet has, so that the rulers stay readable.
+  const marked: SheetSettings = { ...spaced, cutMarkLook: { ...LETTER_SHEET.cutMarkLook, ...(side === "back" && { style: "none" }) } };
+  if (printsCutMarks(marked)) {
+    const { black, white } = cutMarks(layout, layout.slots.map((_, i) => i), marked);
+    drawing.rects.push(...black);
+    drawing.whiteRects = white;
+  } else if (side === "front") drawing.rects.push(...layout.marks);
 
   const artSlots: readonly number[] = Object.values(ART_SLOTS);
   layout.slots.forEach((_, card) => {
@@ -21,11 +33,8 @@ export function drawTestSheet(settings: SheetSettings, side: "front" | "back"): 
     if (slot) drawRulerCard(drawing, slot, card + 1, side);
   });
 
-  const { paper } = layout;
   drawing.texts.push({
-    x: paper.width / 2,
-    y: paper.height - 7,
-    size: 3,
+    ...labelPlace(marked),
     value:
       side === "front"
         ? "ProxyMoxy test sheet, front. Print at 100%."

@@ -10,12 +10,12 @@ It runs in your browser. There is nothing to install, and you do not need an acc
 
 1. **Paste an Archidekt deck link** and choose Get Deck. Private decks do not load.
    - **For a deck from Moxfield, MTGGoldfish or anywhere else,** copy the decklist there and choose "Paste a decklist instead". Lists with set codes and collector numbers get the exact versions. Some MTGGoldfish cards may ask you to confirm the version.
-2. **Check the pages.** Each US Letter sheet holds 8 cards. Change quantities, remove cards, or drag them to another spot, from the list or on the pages, and undo anything.
+2. **Check the pages.** Each US Letter sheet holds 8 cards, or 9 in portrait. Change quantities, remove cards, or drag them to another spot, from the list or on the pages, and undo anything.
 3. **Upscale the art** if you want sharper prints. This step is optional.
 4. **Choose Print / Export PDF.** You get one file for one-sided sheets and one for two-sided sheets, depending on what the deck needs.
 5. **Print at 100% with borderless off,** then cut with a Silhouette Cameo or by hand.
 
-Before your first deck, print and cut the test sheet. It is in Settings, under "Test sheet", with step-by-step instructions.
+Before your first deck, print and cut the test sheet. It is in Settings, under "Print format", with step-by-step instructions.
 
 ## What it can do
 
@@ -28,13 +28,14 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
 - **Keep up with your deck.** Re-sync a deck from Archidekt, then choose which changes to accept.
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
+- **Choose how you cut.** Under "Print format" in Settings, pick Silhouette Cameo or Hand cut. Each has its own settings, and switching keeps both. Hand cut sheets can be landscape (8 cards) or portrait (9 cards), with a gap between cards or none.
 - **Save settings for each paper.** Each preset keeps its own measurements, back alignment and notes.
 
 ## Cut the cards
 
-**With a Silhouette Cameo:** sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet" in Settings: DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the preset's measurements.
+**With a Silhouette Cameo:** this is how ProxyMoxy starts. Sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet and cut files" in Settings, under "Print format": DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the preset's measurements.
 
-**By hand:** turn on "Cut marks, for cutting by hand" when you print, and turn Cameo Marks off.
+**By hand:** choose Hand cut under "Print format" in Settings. Then choose the page layout, where the cut marks go, their color, their thickness and their distance from the bleed. With no gap, neighboring cards share one cut, so cut down the middle of the mark between them.
 
 ## Good to know
 

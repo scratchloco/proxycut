@@ -7,6 +7,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 ### Features
 
 - **Teal colors are back.** Light mode, dark mode and the logos return to the original teal, replacing the orange from December 29. ([#37](https://github.com/scratchloco/proxymoxy/pull/37))
+- **Choose Cameo or Hand cut.** This is in Settings, under "Print format", and replaces the separate switches for marks. Each keeps its own settings. Hand cut can fit 9 cards on a portrait page, or print cards with no gap so that neighbors share one cut. You can also choose where cut marks go, their color, their thickness and their distance from the bleed. ([#44](https://github.com/scratchloco/proxymoxy/pull/44))
 
 ### Small changes and fixes
 

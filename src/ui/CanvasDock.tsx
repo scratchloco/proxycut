@@ -12,10 +12,6 @@ export const pageWidth = (zoom: Zoom): string => (zoom === "fit" ? "100%" : `${(
 interface CanvasDockProps {
   zoom: Zoom;
   onZoom: (zoom: Zoom) => void;
-  cameoMarks: boolean;
-  onCameoMarks: (on: boolean) => void;
-  cutMarks: boolean;
-  onCutMarks: (on: boolean) => void;
   showBleed: boolean;
   onShowBleed: (on: boolean) => void;
   /** Each card on the pages has an icon that says whether it is upscaled. */
@@ -23,14 +19,10 @@ interface CanvasDockProps {
   onShowStatus: (on: boolean) => void;
 }
 
-/** Controls that float over the pages. The two kinds of marks also decide what prints. */
+/** Controls that float over the pages. They only change what the screen shows, never what prints. */
 export function CanvasDock({
   zoom,
   onZoom,
-  cameoMarks,
-  onCameoMarks,
-  cutMarks,
-  onCutMarks,
   showBleed,
   onShowBleed,
   showStatus,
@@ -56,12 +48,6 @@ export function CanvasDock({
       {/* Next to the zoom, where a phone has room for it without another line. */}
       <button type="button" aria-pressed={showStatus} title="Shows on each card if it is upscaled. Does not print." onClick={() => onShowStatus(!showStatus)}>
         Upscale icons
-      </button>
-      <button type="button" aria-pressed={cameoMarks} title="Marks the Silhouette Cameo needs. They print." onClick={() => onCameoMarks(!cameoMarks)}>
-        Cameo Marks
-      </button>
-      <button type="button" aria-pressed={cutMarks} title="Marks for cutting by hand. They print." onClick={() => onCutMarks(!cutMarks)}>
-        Cut marks
       </button>
       <button type="button" aria-pressed={showBleed} onClick={() => onShowBleed(!showBleed)}>
         Bleed

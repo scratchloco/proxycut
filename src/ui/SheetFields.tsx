@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { LETTER_SHEET, type SheetSettings } from "../core/sheet";
+import { backOf, isPortrait, LETTER_SHEET, type BackCorrection, type SheetSettings } from "../core/sheet";
 
 interface Measurement {
   label: string;
@@ -16,35 +16,47 @@ const mark = (label: string, key: keyof SheetSettings["marks"]): Measurement => 
   write: (sheet, value) => ({ ...sheet, marks: { ...sheet.marks, [key]: value } }),
 });
 
-const back = (label: string, key: keyof SheetSettings["back"]): Measurement => ({
+const GAP: Measurement = {
+  label: "Gap between cards",
+  range: [0, 40],
+  read: (sheet) => sheet.gap,
+  write: (sheet, gap) => ({ ...sheet, gap }),
+};
+
+const back = (label: string, key: keyof BackCorrection): Measurement => ({
   label,
   range: [-5, 5],
-  read: (sheet) => sheet.back[key],
-  write: (sheet, value) => ({ ...sheet, back: { ...sheet.back, [key]: value } }),
+  read: (sheet) => backOf(sheet)[key],
+  write: (sheet, value) => ({ ...sheet, [isPortrait(sheet) ? "portraitBack" : "back"]: { ...backOf(sheet), [key]: value } }),
 });
 
-const GROUPS: Readonly<Record<string, readonly Measurement[]>> = {
-  Cards: [
-    { label: "Gap between cards", range: [0, 40], read: (s) => s.gap, write: (s, gap) => ({ ...s, gap }) },
-    { label: "Bleed around the outside", range: [0, 40], read: (s) => s.outerBleed, write: (s, outerBleed) => ({ ...s, outerBleed }) },
-  ],
+type Groups = Readonly<Record<string, readonly Measurement[]>>;
+
+const CAMEO_MARKS: Groups = {
   "Cameo Marks": [
     mark("Distance from paper edge", "inset"),
     mark("Square size", "squareSize"),
     mark("Arm length", "armLength"),
     mark("Line thickness", "lineThickness"),
   ],
-  Backs: [back("Move right", "right"), back("Move down", "down"), back("Turn clockwise, in degrees", "clockwiseDegrees")],
 };
+
+/** Only the measurements that change something on this sheet. */
+const groupsFor = (sheet: SheetSettings): Groups => ({
+  Cards: [
+    ...(sheet.touching ? [] : [GAP]),
+    { label: "Bleed around the outside", range: [0, 40], read: (s) => s.outerBleed, write: (s, outerBleed) => ({ ...s, outerBleed }) },
+  ],
+  Backs: [back("Move right", "right"), back("Move down", "down"), back("Turn clockwise, in degrees", "clockwiseDegrees")],
+});
 
 interface SheetFieldsProps {
   sheet: SheetSettings;
   onChange: (sheet: SheetSettings, announcement: string) => void;
 }
 
-/** Where everything sits on the sheet, and what prints in its margin. */
+/** Where the cards sit on the sheet, and what prints in its margin. */
 export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
-  const id = useId();
   return (
     <>
       <label className="field-inline">
@@ -58,10 +70,35 @@ export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
       <p className="hint">
         {sheet.paper.name}, in millimeters. These are starting values until a test sheet has been printed and cut.
       </p>
-      {Object.entries(GROUPS).map(([group, measurements]) => (
+      <Measurements sheet={sheet} groups={groupsFor(sheet)} resetLabel="Reset measurements" onChange={onChange} />
+    </>
+  );
+}
+
+/** The marks that the Cameo finds the cards by. */
+export function CameoFields({ sheet, onChange }: SheetFieldsProps) {
+  return (
+    <>
+      <Measurements sheet={sheet} groups={CAMEO_MARKS} resetLabel="Reset Cameo Marks" onChange={onChange} />
+      <p className="hint">In millimeters. They have to match the registration marks in Silhouette Studio.</p>
+    </>
+  );
+}
+
+interface MeasurementsProps extends SheetFieldsProps {
+  groups: Groups;
+  resetLabel: string;
+}
+
+function Measurements({ sheet, groups, resetLabel, onChange }: MeasurementsProps) {
+  const id = useId();
+  const measurements = Object.values(groups).flat();
+  return (
+    <>
+      {Object.entries(groups).map(([group, inGroup]) => (
         <fieldset key={group} className="measurements">
           <legend>{group}</legend>
-          {measurements.map(({ label, range: [min, max], read, write }) => {
+          {inGroup.map(({ label, range: [min, max], read, write }) => {
             const value = read(sheet);
             const field = `${id}-${group}-${label}`.replaceAll(" ", "-");
             const commit = (input: HTMLInputElement): void => {
@@ -91,13 +128,15 @@ export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
       ))}
       <button
         type="button"
-        disabled={Object.values(GROUPS).flat().every(({ read }) => read(sheet) === read(LETTER_SHEET))}
-        onClick={() => {
-          const { labels, cameoMarks, cutMarks } = sheet;
-          onChange({ ...LETTER_SHEET, labels, cameoMarks, cutMarks }, "Sheet measurements reset");
-        }}
+        disabled={measurements.every(({ read }) => read(sheet) === read(LETTER_SHEET))}
+        onClick={() =>
+          onChange(
+            measurements.reduce((reset, { read, write }) => write(reset, read(LETTER_SHEET)), sheet),
+            "Sheet measurements reset",
+          )
+        }
       >
-        Reset measurements
+        {resetLabel}
       </button>
     </>
   );

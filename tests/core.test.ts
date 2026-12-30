@@ -5,7 +5,8 @@ import { sidesOf } from "../src/core/cards";
 import { record, redo, startHistory, undo } from "../src/core/history";
 import { paginate } from "../src/core/pagination";
 import { placeCopies, type Spot } from "../src/core/place";
-import { backSlot, layOutSheet, LETTER_SHEET, sheetProblems } from "../src/core/sheet";
+import { activePaper, STARTING_PAPERS, withCutting, withPaper, withSheet } from "../src/core/papers";
+import { backSlot, cardsPerPage, layOutSheet, LETTER_SHEET, sheetProblems, withLayout } from "../src/core/sheet";
 import { testDeck } from "./helpers";
 
 const show = (deck: Deck, capacity = 8): string[] =>
@@ -306,6 +307,33 @@ describe("sheet", () => {
     expect(sheetProblems({ ...LETTER_SHEET, gap: 40 })[0]).toMatch(/do not fit/);
     const marks = { ...LETTER_SHEET.marks, inset: 20 };
     expect(sheetProblems({ ...LETTER_SHEET, marks })[0]).toMatch(/runs into a registration mark/);
+  });
+
+  it("fits nine true-size cards on portrait paper, with or without a gap", () => {
+    for (const touching of [false, true]) {
+      const sheet = withLayout({ ...LETTER_SHEET, cutting: "hand" }, { portrait: true, touching });
+      const { slots, bleeds, paper } = layOutSheet(sheet);
+      expect([paper.width, paper.height, cardsPerPage(sheet)]).toEqual([215.9, 279.4, 9]);
+      expect(slots.every((s) => s.width === 63 && s.height === 88)).toBe(true);
+      expect(sheetProblems(sheet)).toEqual([]);
+      // Printers leave about 3 mm at the edge of the paper empty.
+      expect(Math.min(...bleeds.flatMap((b) => [b.x, b.y, paper.height - b.y - b.height]))).toBeGreaterThan(3);
+      expect((slots[1]?.x ?? 0) - (slots[0]?.x ?? 0) - 63).toBeCloseTo(touching ? 0 : 1.25);
+      expect((slots[3]?.y ?? 0) - (slots[0]?.y ?? 0) - 88).toBeCloseTo(touching ? 0 : 1.25);
+    }
+  });
+
+  it("keeps the settings of each way of cutting apart", () => {
+    const measured = withPaper(STARTING_PAPERS, { sheet: { ...LETTER_SHEET, gap: 2, back: { right: 1, down: 0, clockwiseDegrees: 0 } } });
+    const byHand = withCutting(measured, "hand");
+    expect(activePaper(byHand).sheet).toEqual({ ...activePaper(measured).sheet, cutting: "hand" });
+
+    const portrait = withSheet(byHand, { ...withLayout(activePaper(byHand).sheet, { portrait: true, touching: true }), outerBleed: 1, labels: false });
+    const cameo = withCutting(portrait, "cameo");
+    // The label in the margin is the same for both, and the Cameo's sheet is as it was.
+    expect(activePaper(cameo).sheet).toEqual({ ...activePaper(measured).sheet, labels: false });
+    expect(activePaper(withCutting(cameo, "hand")).sheet).toEqual(activePaper(portrait).sheet);
+    expect(withCutting(cameo, "cameo")).toBe(cameo);
   });
 
   it("mirrors each row for the back of the sheet", () => {
