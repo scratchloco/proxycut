@@ -6,7 +6,8 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 ### Features
 
-- **ProxyMoxy is now DummyDeck.** The app has a new name, a new logo, Jade Emerald as its color and Quicksand as its font. The web address is the same, and your saved decks, settings and backup files still work. ([#51](https://github.com/scratchloco/proxymoxy/pull/51))
+- **DummyDeck is now ProxyCut.** The app has a new name and a new logo, which also has its own dark mode version. The colors, the font and the web address are the same, and your saved decks, settings and backup files still work. ([#52](https://github.com/scratchloco/proxymoxy/pull/52))
+- **ProxyMoxy is now DummyDeck.** The app has a new name, a new logo, Jade Emerald as its color and Quicksand as its font. The web address is the same, and your saved decks, settings and backup files still work. ([#52](https://github.com/scratchloco/proxymoxy/pull/52) later changed the name to ProxyCut and replaced the logo.) ([#51](https://github.com/scratchloco/proxymoxy/pull/51))
 - **Teal colors are back.** Light mode, dark mode and the logos return to the original teal, replacing the orange from December 29. ([#51](https://github.com/scratchloco/proxymoxy/pull/51) later replaced teal with Jade Emerald.) ([#37](https://github.com/scratchloco/proxymoxy/pull/37))
 - **Choose Cameo or Hand cut.** This is in Settings, under "Print format", and replaces the separate switches for marks. Each keeps its own settings. Hand cut can fit 9 cards on a portrait page, or print cards with no gap so that neighbors share one cut. You can also choose where cut marks go, their color, their thickness and their distance from the bleed. ([#44](https://github.com/scratchloco/proxymoxy/pull/44))
 - **Help for every print setting.** Tap the "?" beside a setting to see what it is for. ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
