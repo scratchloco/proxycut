@@ -2453,6 +2453,25 @@ button.upscale-status {
   accent-color: var(--accent-core);
 }
 
+.upscaler-choices {
+  gap: 10px;
+}
+
+.upscaler-choices input {
+  accent-color: var(--accent-core);
+}
+
+/* Lines up with the name above it. */
+.upscaler-choices .hint {
+  padding-left: 30px;
+}
+
+.start-over {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
 .sheet-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));

@@ -12,6 +12,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 - **Settings opens one topic at a time.** Choose a topic, such as Print format or Theme, and its page slides in. Back returns to the list. Sheet measurements and the test sheet are now topics of their own. ([#46](https://github.com/scratchloco/proxymoxy/pull/46))
 - **Name your decks.** Give a list a name when you paste it, or rename any saved deck. A re-sync from Archidekt keeps a name you chose. ([#47](https://github.com/scratchloco/proxymoxy/pull/47))
 - **Print with or without bleed.** The choice is in Settings, under "Print format". It replaces the Bleed button by the zoom controls, which only changed the screen. Cuts stay in the same place, so Cameo cut files still fit. ([#47](https://github.com/scratchloco/proxymoxy/pull/47))
+- **Choose between two upscalers.** This is in Settings, under "Upscaler". Smooth art is the one you had. Crisp text is new: letters are cleaner, but the printed dots in the art stay visible. Cards you already upscaled keep their pictures when you switch. You can redo one card, or start the whole deck over and undo that. ([#49](https://github.com/scratchloco/proxymoxy/pull/49))
 
 ### Small changes and fixes
 

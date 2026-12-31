@@ -9,15 +9,19 @@ import { pictureCode } from "../storage/upscaled";
 import { canUpscale } from "../upscale/engine";
 import { loadOriginal } from "../upscale/pictures";
 import { fileName, save } from "./save";
+import type { UPSCALERS } from "./upscalers";
 import { timeLeft, type Upscaler } from "./useUpscaler";
 
 interface UpscalePanelProps {
   deck: Deck;
   pages: readonly Page[];
   upscaler: Upscaler;
+  /** The chosen upscaler, in words. */
+  info: (typeof UPSCALERS)["general"];
+  onChangeUpscaler: () => void;
 }
 
-export function UpscalePanel({ deck, pages, upscaler }: UpscalePanelProps) {
+export function UpscalePanel({ deck, pages, upscaler, info, onChangeUpscaler }: UpscalePanelProps) {
   const { stateOf, progress, problem, start, stop } = upscaler;
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +79,12 @@ export function UpscalePanel({ deck, pages, upscaler }: UpscalePanelProps) {
           {left.length === 0
             ? "Every picture in this deck is ready."
             : `${left.length} of ${plural(pictures.length, "picture")} can print sharper. Upscaling doubles the detail, to about 600 dots per inch.`}
+        </p>
+        <p>
+          Upscaler: <strong>{info.name}</strong>.{" "}
+          <button type="button" className="link" onClick={onChangeUpscaler}>
+            Change upscaler
+          </button>
         </p>
         {!canUpscale() && (
           <p className="needs-version">
@@ -160,7 +170,7 @@ export function UpscalePanel({ deck, pages, upscaler }: UpscalePanelProps) {
         </p>
       </section>
       <p className="hint">
-        Upscaling uses the Real-ESRGAN model. <a href="/upscaling-model-license.txt">License</a>
+        Upscaling uses the {info.model} model. <a href={info.licenseUrl}>License</a>
       </p>
     </>
   );

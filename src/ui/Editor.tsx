@@ -70,6 +70,8 @@ import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
 import { lostPicturesNotice, saveProblem as problemText, useAutosave } from "./useAutosave";
 import { useLinkedHover } from "./useLinkedHover";
 import { UpscalePanel } from "./UpscalePanel";
+import { UpscalerField } from "./UpscalerField";
+import { madeByOther, savedUpscaler, saveUpscaler, UPSCALERS } from "./upscalers";
 import { useUpscaler } from "./useUpscaler";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
@@ -206,7 +208,8 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [restores, setRestores] = useState(0);
   const [zoom, setZoom] = useState<Zoom>(100);
   const [theme, setTheme] = useState<Theme>(savedTheme);
-  const upscaler = useUpscaler(library.upscaled, sheet.card);
+  const [upscalerId, setUpscalerId] = useState(savedUpscaler);
+  const upscaler = useUpscaler(upscalerId, library.upscaled, sheet.card);
   const [comparing, setComparing] = useState<string | null>(null);
   /** Off at first, because the icons cover part of the art. */
   const [showStatus, setShowStatus] = useState(false);
@@ -696,6 +699,23 @@ export function Editor({ library, account, start }: { library: Library; account:
         ]
       : []),
     {
+      id: "upscaler",
+      title: "Upscaler",
+      value: UPSCALERS[upscalerId].name,
+      content: (
+        <UpscalerField
+          upscaler={upscaler}
+          deck={isEditing ? { id: deck.id, pictures: picturesToUpscale(pages, deck.cardBack) } : null}
+          onMessage={setMessage}
+          onChange={(next) => {
+            setUpscalerId(next);
+            saveUpscaler(next);
+            setMessage(`Upscaler: ${UPSCALERS[next].name}`);
+          }}
+        />
+      ),
+    },
+    {
       id: "theme",
       title: "Theme",
       value: THEMES[theme],
@@ -789,7 +809,16 @@ export function Editor({ library, account, start }: { library: Library; account:
   );
   const upscaleDialog = deck && (
     <PanelDialog key="upscale" title="Upscale art" message={message} onClose={closeDialog}>
-      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} />
+      <UpscalePanel
+        deck={deck}
+        pages={pages}
+        upscaler={upscaler}
+        info={UPSCALERS[upscalerId]}
+        onChangeUpscaler={() => {
+          setSettingsStart("upscaler");
+          setDialog("settings");
+        }}
+      />
     </PanelDialog>
   );
   const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
@@ -987,6 +1016,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             }
             onPickVersion={(row) => setPicking({ cardKey: row.card.key, sharpOnly: false })}
             stateOf={upscaler.stateOf}
+            madeByOther={(card) => madeByOther(card, upscaler)}
             onCompare={(row) => setComparing(row.card.key)}
             onMove={(row, page) => setMoving({ row, page, count: row.quantity, from: "list" })}
             onSelectPage={(page) => {

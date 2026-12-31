@@ -333,6 +333,7 @@ it("keeps only what has no other home in Settings, and deck actions on the main 
     "Sheet measurements ",
     "Test sheet and cut files ",
     "Card back for this deck Off",
+    "Upscaler Smooth art",
     "Theme Same as this device",
     "Backup ",
   ]);
