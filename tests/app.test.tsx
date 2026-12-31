@@ -422,15 +422,39 @@ it("brings the hidden cards line back after it was dismissed", async () => {
   expect(bothViews().list.flat()).toContain("Forest");
 });
 
+it("renames the open deck with Save, and changes nothing with Cancel", async () => {
+  const user = await loadDeck();
+  await user.click(screen.getByRole("button", { name: "Pasted decklist, switch decks" }));
+  await user.click(screen.getByRole("button", { name: "Rename Pasted decklist" }));
+  expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  await user.type(screen.getByLabelText("Deck name"), "Wrong");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rename Pasted decklist" }));
+  expect(screen.getByRole("button", { name: "Pasted decklist, switch decks" })).toBeTruthy();
+
+  await user.keyboard("{Enter}");
+  await user.clear(screen.getByLabelText("Deck name"));
+  await user.type(screen.getByLabelText("Deck name"), "Dragons");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(screen.getByRole("button", { name: "Dragons, switch decks" })).toBeTruthy();
+  // One rename is one step to undo.
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getByRole("button", { name: "Pasted decklist, switch decks" })).toBeTruthy();
+});
+
 it("keeps a new deck name however the deck menu closes", async () => {
   const user = await loadDeck();
   const rename = async (from: string, to: string): Promise<void> => {
     await user.click(screen.getByRole("button", { name: `${from}, switch decks` }));
+    expect(screen.queryByLabelText("Deck name")).toBeNull();
+    await user.click(screen.getByRole("button", { name: `Rename ${from}` }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Deck name"));
     await user.clear(screen.getByLabelText("Deck name"));
     await user.type(screen.getByLabelText("Deck name"), to);
   };
   await rename("Pasted decklist", "One{Enter}");
-  expect(document.activeElement).toBe(screen.getByLabelText("Deck name"));
+  expect(screen.queryByLabelText("Deck name")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rename One" }));
   await user.keyboard("{Escape}");
   await rename("One", "Two");
   await user.click(screen.getByRole("main"));
@@ -1107,6 +1131,7 @@ it("saves selected cards as a print list, which can be renamed, copied and fille
   expect(bothViews().previews[0]).toHaveLength(8);
 
   await user.click(screen.getByRole("button", { name: /switch decks$/ }));
+  await user.click(screen.getByRole("button", { name: "Rename Staples" }));
   await user.clear(screen.getByLabelText("Deck name"));
   await user.type(screen.getByLabelText("Deck name"), "Sol Rings{Enter}");
   expect(screen.getByRole("button", { name: "Sol Rings, switch decks" })).toBeTruthy();

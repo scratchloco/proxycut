@@ -541,14 +541,28 @@ a {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.deck-panel form.field {
+.deck-panel > .saved-deck-rename {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 
-.deck-panel form.field > label {
-  font-weight: 600;
+.open-deck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.open-deck strong {
+  flex: 1;
+  min-width: 0;
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+
+/* At the edge of the panel, where a centered one would be cut off. */
+.open-deck .tooltip {
+  right: 0;
 }
 
 .deck-panel li:last-child {
@@ -1066,6 +1080,14 @@ input[type="checkbox"] {
 
 .saved-decks h3:focus {
   outline: none;
+}
+
+.saved-decks-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .saved-decks h3 {
