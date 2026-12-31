@@ -52,7 +52,6 @@ import { ImportForm } from "./ImportForm";
 import { PrintFormat } from "./PrintFormat";
 import { MixSidesField } from "./MixSidesField";
 import { MoveDialog } from "./MoveDialog";
-import { MovingNotice } from "./MovingDecks";
 import { MyCardsPanel } from "./MyCardsPanel";
 import { PagePreview } from "./PagePreview";
 import { PickCopiesDialog } from "./PickCopiesDialog";
@@ -175,15 +174,7 @@ type RefreshState =
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.matches("input:not([type=checkbox], [type=range]), textarea");
 
-interface EditorProps {
-  library: Library;
-  account: Account;
-  start: Startup;
-  /** This browser's own decks, on the old address only. */
-  oldDecks: Library | undefined;
-}
-
-export function Editor({ library, account, start, oldDecks }: EditorProps) {
+export function Editor({ library, account, start }: { library: Library; account: Account; start: Startup }) {
   const [history, dispatch] = useReducer(changeJob, start.job, startHistory<PrintJob>);
   const { deck, papers } = history.present;
   const { sheet } = activePaper(papers);
@@ -880,7 +871,6 @@ export function Editor({ library, account, start, oldDecks }: EditorProps) {
           {accountMenu}
         </div>
         <Logo large />
-        {oldDecks && <MovingNotice library={oldDecks} />}
         <ImportForm linkOnly large onLoad={load} />
         <button type="button" className="link" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
           Paste a decklist instead
