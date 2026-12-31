@@ -2600,6 +2600,12 @@ button.upscale-status {
   accent-color: var(--accent-core);
 }
 
+.cutting-question li button {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+}
+
 .upscaler-choices {
   gap: 10px;
 }

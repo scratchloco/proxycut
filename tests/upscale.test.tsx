@@ -11,6 +11,7 @@ import { crc32, makeZip } from "../src/core/zip";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
+import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
 import { UpscaleMark } from "../src/ui/UpscaleMark";
 import { readFileSync } from "node:fs";
 import { winky } from "../src/upscale/winky";
@@ -38,6 +39,8 @@ let tables: Tables;
 beforeEach(() => {
   tables = memoryTables();
   localStorage.clear();
+  // The question for new people has its own tests, in cuttingQuestion.test.tsx.
+  saveCuttingAnswer("answered");
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: CARDS })));
   vi.spyOn(console, "error").mockImplementation(() => undefined);

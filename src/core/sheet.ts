@@ -4,7 +4,7 @@
  */
 
 /** How the cards get cut. Each has its own marks and settings. */
-export const CUTTING = { cameo: "Silhouette Cameo", hand: "Hand cut" } as const;
+export const CUTTING = { hand: "Hand cut", cameo: "Silhouette Cameo" } as const;
 
 export type Cutting = keyof typeof CUTTING;
 

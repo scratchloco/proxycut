@@ -4,11 +4,13 @@ import axe from "axe-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLibrary } from "../src/storage/library";
 import { App } from "../src/ui/App";
+import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
 import { DECK_STEPS, hasSeenTour, placeText } from "../src/ui/tourSteps";
 import { memoryTables, scryfallCard } from "./helpers";
 
 beforeEach(() => {
   localStorage.clear();
+  saveCuttingAnswer("answered");
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: [scryfallCard("Card 1", "tst", "1")] })));
   // jsdom has no scrolling or modal dialogs. Real browsers are checked separately.
@@ -87,6 +89,7 @@ it("offers the tour with the first deck, until it is dismissed or skipped", asyn
 
   cleanup();
   localStorage.clear();
+  saveCuttingAnswer("answered");
   history.replaceState(null, "", "/");
   const again = await openApp();
   await pasteDeck(again);
