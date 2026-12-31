@@ -193,6 +193,23 @@ describe("paper presets", () => {
     expect(await library.papers()).toEqual(papers);
   });
 
+  it("move the old starting distance of the cut marks to the new one, and keep it when it is picked again", async () => {
+    const library = createLibrary(tables);
+    const look = LETTER_SHEET.cutMarkLook;
+    const withDistance = (distance: typeof look.distance) =>
+      withPaper(STARTING_PAPERS, { sheet: { ...LETTER_SHEET, cutMarkLook: { ...look, color: "gray", distance } } });
+    const savedAs = async (distance: string) => {
+      await library.savePapers(withCutting(withDistance("5mm"), "hand"));
+      const saved = JSON.stringify(await tables.get("settings", "papers")).replaceAll('"5mm"', JSON.stringify(distance));
+      await tables.put("settings", "papers", JSON.parse(saved));
+      return library.papers();
+    };
+    // The way of cutting that is not in use moves too.
+    expect(await savedAs("auto")).toEqual(withCutting(withDistance("3mm"), "hand"));
+    expect(await savedAs("edge")).toEqual(withCutting(withDistance("edge"), "hand"));
+    expect(await savedAs("1mm")).toEqual(withCutting(withDistance("1mm"), "hand"));
+  });
+
   it("do not accept a kind of cut mark that does not exist", async () => {
     const library = createLibrary(tables);
     await library.savePapers(withPaper(STARTING_PAPERS, { notes: "Mine" }));

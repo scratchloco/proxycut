@@ -232,8 +232,9 @@ describe("deck PDF", () => {
     expect(sheetLabel({ ...deck, cardBack: null }, page, 3, "front", LETTER_SHEET).value).toMatch(/, page 2 of 3$/);
     // The words sit below every card's bleed and between the marks.
     expect(label.y - label.size).toBeGreaterThan(Math.max(...bleeds.map((b) => b.y + b.height)));
-    // Lines for cutting by hand take its usual place.
-    const raised = sheetLabel(deck, page, 3, "front", { ...LETTER_SHEET, cutting: "hand" });
+    // Lines for cutting by hand near the paper's edge take its usual place.
+    const nearEdge = { ...LETTER_SHEET.cutMarkLook, distance: "edge" as const };
+    const raised = sheetLabel(deck, page, 3, "front", { ...LETTER_SHEET, cutting: "hand", cutMarkLook: nearEdge });
     expect(raised.y - raised.size).toBeGreaterThan(Math.max(...bleeds.map((b) => b.y + b.height)));
     expect(raised.y + raised.size * 0.25).toBeLessThan(LETTER_SHEET.paper.height - 8);
     const reach = (label.value.length * label.size * 0.6) / 2;
