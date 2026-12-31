@@ -6,6 +6,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 ### Features
 
+- **Simple and Advanced views.** Simple shows only the basics: quantities, art, removing cards, upscaling and printing. Advanced also has the tools to add, filter, group, move and select several cards. New people start in Simple. If you already have a saved deck or changed your print settings, you start in Advanced. Switch in Settings, under "View". ([#64](https://github.com/scratchloco/proxycut/pull/64))
 - **ProxyCut asks how you cut.** With your first deck, choose Hand cut or Silhouette Cameo. Your choice applies to every deck, and you can change it in Settings, under "Print format". You are not asked if you already have a saved deck or changed your print settings. ([#62](https://github.com/scratchloco/proxycut/pull/62))
 - **Help and a tour.** The "?" beside Settings has steps for printing and cutting, and fixes for common problems. A short tour points out the main parts of the app. It is offered on the opening page and with your first deck, and you can play it again from Help. ([#60](https://github.com/scratchloco/proxycut/pull/60))
 - **ProxyCut is now at proxycut.com.** The old address still works. It has a button that copies the decks, images and print settings saved in your browser to the new address. If you log in, your account's decks are at both. ([#58](https://github.com/scratchloco/proxycut/pull/58) later turned off the old address and removed the button.) ([#57](https://github.com/scratchloco/proxycut/pull/57))
