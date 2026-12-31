@@ -37,8 +37,8 @@ export function drawTestSheet(settings: SheetSettings, side: "front" | "back"): 
     ...labelPlace(marked),
     value:
       side === "front"
-        ? "DummyDeck test sheet, front. Print at 100%."
-        : "DummyDeck test sheet, back. Each number should sit behind the same number on the front, the same way up.",
+        ? "ProxyCut test sheet, front. Print at 100%."
+        : "ProxyCut test sheet, back. Each number should sit behind the same number on the front, the same way up.",
   });
   return drawing;
 }

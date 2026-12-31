@@ -1,6 +1,6 @@
-# <img src="public/dummydeck-logo-full.svg" alt="DummyDeck" height="64">
+# <picture><source media="(prefers-color-scheme: dark)" srcset="public/proxycut-logo-full-dark.svg"><img src="public/proxycut-logo-full.svg" alt="ProxyCut" height="64"></picture>
 
-DummyDeck turns a Magic: The Gathering decklist into sheets you can print and cut, for personal playtesting.
+ProxyCut turns a Magic: The Gathering decklist into sheets you can print and cut, for personal playtesting.
 
 **Open it here: [proxymoxy.recasper.workers.dev](https://proxymoxy.recasper.workers.dev)** (the address still has the old name, ProxyMoxy)
 
@@ -36,7 +36,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 
 ## Cut the cards
 
-**With a Silhouette Cameo:** this is how DummyDeck starts. Sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet and cut files" in Settings: DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the gap between cards.
+**With a Silhouette Cameo:** this is how ProxyCut starts. Sheets print with registration marks. Cutting needs Silhouette Studio on your computer. Download the cut file from "Test sheet and cut files" in Settings: DXF, or SVG for paid editions of Studio. The same cut file fits every deck until you change the gap between cards.
 
 **By hand:** choose Hand cut under "Print format" in Settings. Then choose the page layout, where the cut marks go, their color, their thickness and their distance from the bleed. With no gap, neighboring cards share one cut, so cut down the middle of the mark between them.
 
@@ -49,7 +49,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 
 ## For developers
 
-You only need this section to change DummyDeck or host your own copy.
+You only need this section to change ProxyCut or host your own copy.
 
 ### Run it on your computer
 
@@ -64,7 +64,7 @@ Then open the address it prints.
 
 ### Put it online
 
-DummyDeck runs on Cloudflare's free plan, as a page plus a small helper that fetches Archidekt decks and their custom card pictures. Sign in with `npx wrangler login`, then:
+ProxyCut runs on Cloudflare's free plan, as a page plus a small helper that fetches Archidekt decks and their custom card pictures. Sign in with `npx wrangler login`, then:
 
 ```sh
 npm run deploy
@@ -72,7 +72,7 @@ npm run deploy
 
 ### Let people log in
 
-This is optional. Without it, DummyDeck shows nothing about accounts. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) handles the login, so DummyDeck never sees a password.
+This is optional. Without it, ProxyCut shows nothing about accounts. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) handles the login, so ProxyCut never sees a password.
 
 1. In Zero Trust, add "One-time PIN" as an identity provider.
 2. Create a self-hosted application for your address with the path `api/account/*`, and a policy that allows the email addresses you invite. Without the path, the whole site needs a login.

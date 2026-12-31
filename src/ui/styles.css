@@ -29,9 +29,9 @@
   --on-overlay: #ffffff;
   --overlay-track: rgb(255 255 255 / 30%);
   --overlay-progress: #5eead4;
-  /* The logo files in public/ use these too. Change them together. */
-  --logo-card: #ffffff;
-  --logo-outline: #111827;
+  /* The logo files in public/ use these too. Change them together. In dark mode the card is an outline, like the name. */
+  --logo-card: light-dark(#ffffff, transparent);
+  --logo-outline: light-dark(#111827, #f9fafb);
   --logo-letter: #0fa387;
   /* Paper is white in both modes, because it shows what prints. So is everything drawn on it. */
   --paper: #ffffff;
@@ -420,7 +420,7 @@ a {
   gap: 8px;
   font-size: 1.1875rem;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1;
 }
 
@@ -446,7 +446,7 @@ a {
 
 .logo[data-large="true"] {
   gap: 18px;
-  font-size: 2.25rem;
+  font-size: 3rem;
 }
 
 .logo[data-large="true"] svg {
@@ -456,7 +456,7 @@ a {
 .logo-frame {
   fill: var(--logo-card);
   stroke: var(--logo-outline);
-  stroke-width: 28;
+  stroke-width: 26;
 }
 
 .logo-letter {

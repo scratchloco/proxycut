@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in DummyDeck, newest first. It was first called ProxyMoxy, so older entries use that name. Dates are US Central time, and each number links to the pull request with the full details.
+What changed in ProxyCut, newest first. It was first called ProxyMoxy, and briefly DummyDeck, so older entries use those names. Dates are US Central time, and each number links to the pull request with the full details.
 
 ## December 30, 2026
 
