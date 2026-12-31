@@ -55,12 +55,6 @@ describe("tokens", () => {
   });
 });
 
-it("outlines what is pointed at on the canvas", () => {
-  // The fill alone is only 1.03:1 there in light mode. The contrast test below checks the outline.
-  const outlined = [...rules.matchAll(/([^{}]+)\{\s*border-color: var\(--control-line\);\s*\}/g)].flatMap(([, names = ""]) => names.split(",").map((name) => name.trim()));
-  expect(outlined).toEqual(expect.arrayContaining([".recent-decks li button:hover", ".welcome-corner .icon-button:hover"]));
-});
-
 it("spaces things by one scale", () => {
   const gaps = ["gap", "row-gap", "column-gap"].flatMap(valuesOf).flatMap((value) => value.split(" "));
   expect(notIn(gaps, /^(0|1px|2px|4px|6px|8px|12px|16px|20px|24px|28px|inherit)$/)).toEqual([]);
@@ -104,11 +98,22 @@ describe("contrast", () => {
   const backgrounds = ["surface", "canvas", "accent-soft", "warning-soft"];
   const pairs: { needs: number; colors: string[]; on: string[] }[] = [
     { needs: 4.5, colors: ["text", "muted", "accent", "danger"], on: backgrounds },
+    // --muted text changes to --text on this one.
+    { needs: 4.5, colors: ["text"], on: ["canvas-hover"] },
     { needs: 4.5, colors: ["on-primary"], on: ["primary"] },
     { needs: 4.5, colors: ["paper-text"], on: ["paper", "paper-slot"] },
     { needs: 3, colors: ["control-line", "accent-core", "focus", "good", "bad"], on: backgrounds },
     { needs: 3, colors: ["paper-select", "paper-accent", "paper-good", "paper-bad", "paper-danger", "paper-cut"], on: ["paper"] },
   ];
+
+  it("is enough to see what is pointed at on the canvas", () => {
+    // --accent-soft is only 1.03:1 there in light mode, which was too faint to notice.
+    for (const mode of [0, 1] as const) {
+      expect(contrast(colorOf("canvas-hover", mode), colorOf("canvas", mode))).toBeGreaterThanOrEqual(1.15);
+    }
+    const filled = [...rules.matchAll(/([^{}]+)\{\s*background: var\(--canvas-hover\);\s*\}/g)].flatMap(([, names = ""]) => names.split(",").map((name) => name.trim()));
+    expect(filled).toEqual([".recent-decks li button:hover", ".welcome-corner .menu > .icon-button:hover"]);
+  });
 
   it.each([
     ["light", 0],

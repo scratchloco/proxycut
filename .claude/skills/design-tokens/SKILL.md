@@ -20,6 +20,7 @@ Pick by meaning, never by how it looks. `light-dark()` gives each token its two 
 | Outlines that show where a control is | `--control-line`, never `--line` |
 | Links, and what is chosen | `--accent` |
 | The fill of what is pointed at or chosen | `--accent-soft` |
+| The fill of what is pointed at right on the canvas | `--canvas-hover` |
 | Checkboxes, sliders and progress bars | `--accent-core` |
 | The main button, and a switch that is on | `--primary` with `--on-primary` |
 | Keyboard focus | `--focus` |
@@ -30,7 +31,7 @@ Pick by meaning, never by how it looks. `light-dark()` gives each token its two 
 | On top of card art | `--overlay-*` |
 | The logo | `--logo-*`. Change the files in `public/` at the same time |
 
-`--accent-soft` is almost the same as `--canvas` in light mode (1.03:1), and a darker shade would leave `--muted` text on it too faint. So a button without an outline that sits right on the canvas also gets a `--control-line` border while it is pointed at, such as a recent deck.
+`--accent-soft` hardly shows on the light canvas (1.03:1), so a button without an outline that sits right on the canvas uses `--canvas-hover`. `--muted` text on it changes to `--text`, because it would be too light. Do not add an outline on hover. Casper found that too strong.
 
 `#0fa387` itself is too light for text or controls on white (3.18:1) and on the canvas (2.89:1). Use `--accent`.
 

@@ -14,6 +14,8 @@
   --accent: light-dark(#0b7561, #31d8b8);
   --accent-core: light-dark(#0e967c, #0fa387);
   --accent-soft: light-dark(#e6f4f2, #24403f);
+  /* On the light canvas the soft one hardly shows, so what is pointed at there is a step stronger. */
+  --canvas-hover: light-dark(#cfe9e4, #24403f);
   --primary: #0b7561;
   --on-primary: #ffffff;
   --danger: light-dark(#b42318, #fca5a5);
@@ -388,16 +390,20 @@ a {
   display: grid;
   justify-items: center;
   width: 100%;
-  padding: 7px 11px;
-  border-color: transparent;
+  padding: 8px 12px;
+  border: 0;
   background: none;
   overflow-wrap: anywhere;
 }
 
-/* These have no outline of their own, and the fill alone is too faint on the canvas to show what is pointed at. */
 .recent-decks li button:hover,
-.welcome-corner .icon-button:hover {
-  border-color: var(--control-line);
+.welcome-corner .menu > .icon-button:hover {
+  background: var(--canvas-hover);
+}
+
+/* The quieter text is too light on that fill. */
+.recent-decks li button:hover .hint {
+  color: var(--text);
 }
 
 .account {
