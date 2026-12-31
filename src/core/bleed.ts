@@ -21,6 +21,12 @@ export interface BleedOptions {
   trim: number;
 }
 
+/**
+ * How far in from the rounded corner to look for the border, as a share of the corner radius. Some
+ * scans keep solid white, or worn paper, outside a rounder corner than ours.
+ */
+const CORNER_SEARCH = 1 / 3;
+
 /** Adds bleed around a card and fills its transparent corners from the nearest art. */
 export function addBleed(card: Pixels, { style, pad, radius, trim }: BleedOptions): Pixels {
   const width = card.width + 2 * pad;
@@ -28,6 +34,8 @@ export function addBleed(card: Pixels, { style, pad, radius, trim }: BleedOption
   const data = new Uint8ClampedArray(width * height * 4);
   const corner = Math.max(radius, trim);
   const reach = corner - trim;
+  const border = borderColor(card, { radius, trim });
+  const searchEnd = reach - radius * CORNER_SEARCH;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const px = x + 0.5 - pad;
@@ -45,6 +53,16 @@ export function addBleed(card: Pixels, { style, pad, radius, trim }: BleedOption
         from -= 1;
         source = sourceIndex(card, cx, cy, px, py, distance, from);
       }
+      // On a bordered card, step further inward past anything in the corner that is not border.
+      if (border && px !== cx && py !== cy) {
+        for (let inner = from; inner > searchEnd; inner -= 1) {
+          const candidate = sourceIndex(card, cx, cy, px, py, distance, inner);
+          if (card.data[candidate + 3] !== 255 || !matches(card, candidate, border)) continue;
+          // The first border pixel after a white one is often still a little gray, so take the next.
+          source = inner === from ? candidate : sourceIndex(card, cx, cy, px, py, distance, inner - 1);
+          break;
+        }
+      }
       data[target] = card.data[source] ?? 0;
       data[target + 1] = card.data[source + 1] ?? 0;
       data[target + 2] = card.data[source + 2] ?? 0;
@@ -60,7 +78,11 @@ const EDGE_TOLERANCE = 28;
 const EDGE_MATCH = 0.95;
 
 /** Whether a card has one plain colour along all four edges, which means it has a border. */
-export function hasSolidEdge(card: Pixels, { radius, trim }: Pick<BleedOptions, "radius" | "trim">): boolean {
+export const hasSolidEdge = (card: Pixels, options: Pick<BleedOptions, "radius" | "trim">): boolean =>
+  borderColor(card, options) !== null;
+
+/** The red, green and blue of a card's border, or null if its edges are not one plain colour. */
+function borderColor(card: Pixels, { radius, trim }: Pick<BleedOptions, "radius" | "trim">): number[] | null {
   const inset = Math.ceil(trim);
   const start = Math.ceil(Math.max(radius, trim));
   const samples: number[] = [];
@@ -68,9 +90,12 @@ export function hasSolidEdge(card: Pixels, { radius, trim }: Pick<BleedOptions, 
   for (let y = start; y < card.height - start; y += 1) samples.push(y * card.width + inset, (y + 1) * card.width - 1 - inset);
   const channel = (pixel: number, offset: number): number => card.data[pixel * 4 + offset] ?? 0;
   const average = [0, 1, 2].map((c) => samples.reduce((sum, p) => sum + channel(p, c), 0) / samples.length);
-  const matching = samples.filter((p) => average.every((mean, c) => Math.abs(channel(p, c) - mean) <= EDGE_TOLERANCE));
-  return matching.length >= samples.length * EDGE_MATCH;
+  const matching = samples.filter((p) => matches(card, p * 4, average));
+  return matching.length >= samples.length * EDGE_MATCH ? average : null;
 }
+
+const matches = (card: Pixels, index: number, color: readonly number[]): boolean =>
+  color.every((value, c) => Math.abs((card.data[index + c] ?? 0) - value) <= EDGE_TOLERANCE);
 
 function sourceIndex(
   card: Pixels,
