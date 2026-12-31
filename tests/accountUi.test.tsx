@@ -45,6 +45,7 @@ async function openApp(here: Tables = memoryTables()) {
 }
 const comeBack = (): boolean => document.dispatchEvent(new Event("visibilitychange"));
 const deck = testDeck([{ key: "a", quantity: 2 }]);
+const APP_ITEMS = ["Advanced view Add, group and move cards", "Settings", "Help"];
 
 it("offers a login, and works without one", async () => {
   who = null;
@@ -57,22 +58,29 @@ it("offers a login, and works without one", async () => {
   expect(violations).toEqual([]);
 });
 
-it("puts Settings right before the login or the account menu on the opening page", async () => {
-  const next = (): Element | null | undefined => screen.getByRole("button", { name: "Settings" }).nextElementSibling?.querySelector("a, button");
-  const { view } = await openApp();
-  const account = await screen.findByRole("button", { name: "Account" });
-  expect(next()).toBe(account);
+it("has the view, Settings and Help in a menu after the login, or in the account menu", async () => {
+  const items = () => [...document.querySelectorAll("[role^=menuitem]")].map((item) => item.textContent);
+  const { user, view } = await openApp();
+  await user.click(await screen.findByRole("button", { name: "Account" }));
+  expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
+  expect(items()).toEqual(["My decks", "My cards", "Copy decklists to my account", ...APP_ITEMS, "Log out"]);
+  await user.click(screen.getByRole("menuitem", { name: "Settings" }));
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
   view.unmount();
   who = null;
   await openApp();
   const logIn = await screen.findByRole("link", { name: "Log in" });
-  expect(next()).toBe(logIn);
+  const menu = screen.getByRole("button", { name: "Menu" });
+  expect(logIn.compareDocumentPosition(menu)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  await user.click(menu);
+  expect(items()).toEqual(APP_ITEMS);
 });
 
 it("says nothing about accounts where they are not set up", async () => {
   render(<App library={createLibrary(memoryTables())} />);
   await screen.findByRole("button", { name: "Get Deck" });
   expect(screen.queryByRole("link", { name: "Log in" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
 });
 
 it("copies the decks and presets of this browser after a login", async () => {

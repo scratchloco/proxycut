@@ -85,7 +85,6 @@ import { useUpscaler } from "./useUpscaler";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
 import { savedView, saveView, VIEWS, type View } from "./view";
-import { ViewField } from "./ViewField";
 
 /** What was saved, read once when the page opens. */
 export interface Startup {
@@ -318,7 +317,9 @@ export function Editor({ library, account, start }: { library: Library; account:
   useEffect(() => {
     // The browser returns focus by itself, unless one dialog opened another.
     if (!dialog && lastDialog.current && document.activeElement === document.body) {
-      document.querySelector<HTMLElement>(`[data-icon="${lastDialog.current}"]`)?.focus();
+      const opener = document.querySelector<HTMLElement>(`[data-icon="${lastDialog.current}"]`);
+      // The other dialogs open from the menu in the corner.
+      (opener ?? document.querySelector<HTMLElement>('[data-icon="menu"]'))?.focus();
     }
     lastDialog.current = dialog;
   }, [dialog]);
@@ -690,6 +691,22 @@ export function Editor({ library, account, start }: { library: Library; account:
     setDialog("decks");
   };
 
+  const changeView = (next: View): void => {
+    setView(next);
+    saveView(next);
+    // The Simple view has no way to act on several cards, or to let go of them.
+    if (next === "simple") {
+      setSelecting(false);
+      setSelectedIds(new Set());
+    }
+    setMessage(`View: ${VIEWS[next]}`);
+  };
+
+  const openSettings = (): void => {
+    setSettingsStart(null);
+    setDialog("settings");
+  };
+
   const accountMenu = (
     <AccountMenu
       account={account}
@@ -704,6 +721,10 @@ export function Editor({ library, account, start }: { library: Library; account:
         if (merged !== papers) dispatch({ type: "papers", papers: merged });
         setRestores((n) => n + 1);
       }}
+      view={view}
+      onView={changeView}
+      onSettings={openSettings}
+      onHelp={() => setDialog("help")}
     />
   );
 
@@ -719,19 +740,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     saveTourSeen();
   };
 
-  const changeView = (next: View): void => {
-    setView(next);
-    saveView(next);
-    // The Simple view has no way to act on several cards, or to let go of them.
-    if (next === "simple") {
-      setSelecting(false);
-      setSelectedIds(new Set());
-    }
-    setMessage(`View: ${VIEWS[next]}`);
-  };
-
   const settingsTopics: Topic<SettingsTopicId>[] = [
-    { id: "view", title: "View", value: VIEWS[view], content: <ViewField view={view} onChange={changeView} /> },
     {
       id: "format",
       title: "Print format",
@@ -932,19 +941,11 @@ export function Editor({ library, account, start }: { library: Library; account:
   );
   const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, upscale: upscaleDialog, print: printDialog, settings, help: helpDialog }[dialog];
 
-  const openSettings = (): void => {
-    setSettingsStart(null);
-    setDialog("settings");
-  };
-  const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={openSettings} />;
-  const helpButton = <IconButton icon="help" label="Help" opensDialog onClick={() => setDialog("help")} />;
 
   if (!deck || atHome) {
     return (
       <main className="welcome">
         <div className="welcome-corner">
-          {helpButton}
-          {settingsButton}
           {accountMenu}
         </div>
         <Logo large />
@@ -1061,8 +1062,6 @@ export function Editor({ library, account, start }: { library: Library; account:
           <IconButton icon="undo" label="Undo" disabled={history.past.length === 0} onClick={() => step("undo")} />
           <IconButton icon="redo" label="Redo" disabled={history.future.length === 0} onClick={() => step("redo")} />
           <IconButton icon="upscale" label="Upscale art" opensDialog onClick={() => setDialog("upscale")} />
-          {helpButton}
-          {settingsButton}
           <button
             type="button"
             className="primary"

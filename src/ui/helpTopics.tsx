@@ -74,10 +74,9 @@ export function helpTopics({ account, isSimple, onSettings, onUpscale }: HelpCon
           {isSimple ? (
             <Answer title="Add, move or group cards">
               <p>
-                These tools are in the Advanced view, and so are filtering the list and changing several cards at once. You can switch back at
-                any time.
+                These tools are in the Advanced view, and so are filtering the list and changing several cards at once. To see them, open the
+                menu at the top right and turn on Advanced view. You can switch back at any time.
               </p>
-              {settingsLink("view", "Choose a view")}
             </Answer>
           ) : (
             <>
@@ -198,7 +197,7 @@ export function helpTopics({ account, isSimple, onSettings, onUpscale }: HelpCon
           <Answer title="Double-faced cards">
             <p>
               They get their own two-sided pages, with each back behind its front. To print both faces on one side instead,{" "}
-              {isSimple && "switch to the Advanced view in Settings, "}select the card, then choose More and &quot;Print both faces on one
+              {isSimple && "turn on Advanced view in the menu at the top right, "}select the card, then choose More and &quot;Print both faces on one
               side&quot;.
             </p>
           </Answer>

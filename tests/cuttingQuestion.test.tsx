@@ -7,7 +7,7 @@ import { createLibrary } from "../src/storage/library";
 import type { Account } from "../src/storage/account";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
-import { memoryTables, scryfallCard, testDeck } from "./helpers";
+import { chooseInMenu, memoryTables, scryfallCard, testDeck } from "./helpers";
 
 const QUESTION = "How will you cut your cards?";
 
@@ -127,7 +127,7 @@ it("does not ask someone who just logged in and has decks in this browser", asyn
 
 it("does not ask someone who chose in Settings before their first deck", async () => {
   const user = await openApp();
-  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await chooseInMenu(user, "Settings");
   await user.click(screen.getByRole("button", { name: /^Print format/ }));
   await user.click(screen.getByRole("radio", { name: "Hand cut" }));
   await user.click(screen.getByRole("button", { name: "Close Settings" }));

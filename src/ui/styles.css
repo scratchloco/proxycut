@@ -307,9 +307,12 @@ a {
 
 .account {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.account :is(.log-in, .menu > button) {
+.account :is(.log-in, .menu > button:not(.icon-button)) {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -324,7 +327,7 @@ a {
   white-space: nowrap;
 }
 
-.account .menu > button {
+.account .menu > button:not(.icon-button) {
   gap: 0;
   padding: 4px 6px 4px 10px;
 }
@@ -333,7 +336,7 @@ a {
   background: var(--accent-soft);
 }
 
-.account .menu > button svg {
+.account .menu > button:not(.icon-button) svg {
   width: 20px;
   fill: none;
   stroke: currentColor;
@@ -1281,14 +1284,14 @@ select {
   box-shadow: var(--shadow-float);
 }
 
-.menu [role="menuitem"] {
+.menu [role^="menuitem"] {
   min-height: 40px;
   border-color: transparent;
   text-align: left;
 }
 
 /* Items touch, so an outline around one would be covered by the next. This one is drawn inside the item. */
-.menu [role="menuitem"]:focus-visible {
+.menu [role^="menuitem"]:focus-visible {
   outline-offset: -3px;
 }
 
@@ -1314,8 +1317,52 @@ select {
   border-bottom: 0;
 }
 
-.menu [role="menuitem"] .hint {
+.menu [role^="menuitem"] .hint {
   display: block;
+}
+
+.menu hr {
+  width: 100%;
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* The switch goes at the end, beside both lines of text. */
+.menu [role="menuitemcheckbox"] {
+  position: relative;
+  padding-right: 68px;
+}
+
+.switch {
+  position: absolute;
+  top: calc(50% - 11px);
+  right: 12px;
+  width: 40px;
+  height: 22px;
+  border: 1px solid var(--control-line);
+  border-radius: 11px;
+  background: var(--canvas);
+}
+
+/* Drawn with a border, which high contrast modes keep. */
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  border: 7px solid var(--control-line);
+  border-radius: 50%;
+}
+
+[aria-checked="true"] > .switch {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+[aria-checked="true"] > .switch::before {
+  left: 21px;
+  border-color: var(--on-primary);
 }
 
 .menu-heading {
@@ -1692,7 +1739,7 @@ button.quantity .tooltip {
 }
 
 /* These are at the edge of the screen, so their labels grow inward. */
-:is(.toolbar-actions, .welcome-corner) .tooltip {
+:is(.toolbar-actions, .account) .tooltip {
   right: 0;
 }
 
@@ -2924,10 +2971,6 @@ button.upscale-status {
   }
 
   .toolbar-title {
-    grid-column: 1 / -1;
-  }
-
-  .toolbar:has(> .account) .toolbar-title {
     grid-column: 1;
   }
 
@@ -3083,29 +3126,24 @@ button.upscale-status {
   }
 }
 
-/* Room for all the icons beside the print button. */
+/* Beside both the login and the menu, only the dot leaves enough room for the name of the deck. */
 @media (max-width: 430px) {
-  .toolbar-actions .icon-button {
-    width: 36px;
+  .toolbar:has(.log-in) .saved-pill:not([data-state="Not saved"]) {
+    gap: 0;
+    justify-content: center;
+    width: 28px;
+    padding: 0;
+    /* Screen readers still read the words. */
+    font-size: 0;
   }
 }
 
 @media (max-width: 360px) {
-  .toolbar-actions .icon-button {
-    width: 32px;
-  }
-
   .row-cluster {
     --size: 30px;
   }
 
   .card-row:is(:hover, [data-selected="true"], :has(:focus-visible)) .card-name {
     margin-right: 94px;
-  }
-}
-
-@media (max-width: 335px) {
-  .toolbar-actions .icon-button {
-    width: 28px;
   }
 }
