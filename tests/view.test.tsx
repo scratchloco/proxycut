@@ -70,13 +70,13 @@ async function choose(user: User, view: "Simple" | "Advanced"): Promise<void> {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
 }
 
-const isSimple = (): boolean => screen.queryByRole("button", { name: "Add Card" }) === null;
+const isSimple = (): boolean => screen.queryByRole("button", { name: "Add card" }) === null;
 const inList = (name: string): HTMLElement => within(screen.getByRole("region", { name: "Cards by page" })).getByRole("button", { name });
 const problems = async (): Promise<unknown[]> =>
   (await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations;
 
 const ADVANCED_ONLY = [
-  "Add Card",
+  "Add card",
   "Group cards",
   "Select several cards",
   "Upscale icons",

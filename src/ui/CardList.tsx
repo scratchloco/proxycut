@@ -3,6 +3,7 @@ import { cardName, facesOf, hasVersions, isBlank, isBlurry, isCustom, printingOf
 import { hasOwnBacks, labelAfter, type Page, type PageRow } from "../core/pagination";
 import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
 import { plural } from "../import/request";
+import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { Menu } from "./Menu";
 import { QuantityMenu } from "./QuantityMenu";
@@ -60,6 +61,8 @@ const matches = ({ card }: PageRow, filter: string): boolean => {
     .every((word) => text.includes(word));
 };
 
+const GROUP_HELP = "Put cards of one kind on their own pages";
+
 export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCards, onTokens, onHidden, onSelecting, onGroup, ...actions }: CardListProps) {
   const id = useId();
   const [filter, setFilter] = useState("");
@@ -94,16 +97,16 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
               onChange={(event) => setFilter(event.target.value)}
             />
             <Menu
-              label="Add Card"
+              label="Add card"
               items={[
-                { label: "Search by Name", onSelect: onSearch },
-                { label: "Custom Card", onSelect: onAddCustom },
-                ...(onMyCards ? [{ label: "My Cards", onSelect: onMyCards }] : []),
+                { label: "Search by name", onSelect: onSearch },
+                { label: "Custom card", onSelect: onAddCustom },
+                ...(onMyCards ? [{ label: "My cards", onSelect: onMyCards }] : []),
                 { label: "Token", onSelect: onTokens },
-                ...(onHidden ? [{ label: "Hidden Cards", onSelect: onHidden }] : []),
+                ...(onHidden ? [{ label: "Hidden cards", onSelect: onHidden }] : []),
               ]}
             >
-              <span aria-hidden="true">+ </span>Add Card
+              <span aria-hidden="true">+ </span>Add card
             </Menu>
           </div>
           <div className="card-list-options">
@@ -111,26 +114,25 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
               <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />
               Only show cards that are not upscaled
             </label>
-            <button
-              type="button"
+            <TippedButton
+              tip={GROUP_HELP}
               className="group-cards"
               aria-haspopup="dialog"
               aria-label="Group cards"
-              title="Put cards of one kind on their own pages"
+              aria-description={GROUP_HELP}
               onClick={onGroup}
             >
               Group
-            </button>
-            <button
-              type="button"
+            </TippedButton>
+            <TippedButton
+              tip={selecting ? "Done selecting (Esc)" : "Select several cards"}
               className="select-toggle"
               data-on={selecting}
               aria-label={selecting ? "Done selecting" : "Select several cards"}
-              title={selecting ? "Done selecting (Esc)" : "Select several cards"}
               onClick={() => onSelecting(!selecting)}
             >
               {selecting ? "Done" : "Select"}
-            </button>
+            </TippedButton>
           </div>
           <p role="status" className="hint filter-result">
             {!wanted && isUnsettledOnly && found === 0 && "Every card is upscaled or keeps its original art."}
@@ -172,9 +174,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
       <div className="page-heading">
         <h3>
           <button type="button" aria-expanded={open} onClick={() => setClosed(open)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 10l5 5 5-5" />
-            </svg>
+            <Icon name="down" />
             Page {page.number}
             {hasOwnBacks(page) && ", two-sided"}
             {labelAfter(page) || (page.ownSheet && ", own sheet")}
@@ -195,9 +195,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
               { label: "Clear page", onSelect: () => onClearPage(page) },
             ]}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 12h.01M12 12h.01M18 12h.01" />
-            </svg>
+            <Icon name="more" />
           </Menu>
         )}
       </div>
@@ -278,9 +276,7 @@ function CardRow({ row, page, free, isSimple, selected, selecting, onToggle, onQ
           )}
           {isCustom(card) && (
             <span className="custom-icon" role="img" aria-label="Custom card" title="Custom card">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01" />
-              </svg>
+              <Icon name="art" />
             </span>
           )}
           {status && (

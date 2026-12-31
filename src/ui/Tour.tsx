@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Icon } from "./Icon";
 import { placeText, type TourStep } from "./tourSteps";
 
 interface TourProps {
@@ -121,9 +122,7 @@ export function TourOffer({ onStart, onDismiss }: { onStart: () => void; onDismi
           onDismiss();
         }}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 7l10 10M17 7L7 17" />
-        </svg>
+        <Icon name="remove" />
       </button>
     </section>
   );

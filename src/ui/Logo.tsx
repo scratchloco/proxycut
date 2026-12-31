@@ -1,3 +1,5 @@
+import { TippedButton } from "./Tipped";
+
 interface LogoProps {
   large?: boolean;
   /** Goes to the opening page. */
@@ -20,9 +22,9 @@ export function Logo({ large = false, onHome }: LogoProps) {
   return (
     <h1 className="logo" data-large={large}>
       {onHome ? (
-        <button type="button" aria-label="ProxyCut, go to the opening page" title="Opening page" onClick={onHome}>
+        <TippedButton tip="Opening page" aria-label="ProxyCut, go to the opening page" onClick={onHome}>
           {logo}
-        </button>
+        </TippedButton>
       ) : (
         logo
       )}

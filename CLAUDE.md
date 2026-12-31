@@ -1,5 +1,9 @@
 # Working on ProxyCut
 
+## Design
+
+For any change to how the app looks, reads or behaves on screen, start with the `design-system` skill in `.claude/skills`. It says which of the other design skills to use, and what blocks a pull request.
+
 ## Changelog
 
 Every pull request adds its own line to `CHANGELOG.md`.

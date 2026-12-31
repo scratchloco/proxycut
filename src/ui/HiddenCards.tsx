@@ -1,5 +1,6 @@
 import type { Deck, LeftOut } from "../core/deck";
 import { plural } from "../import/request";
+import { Icon } from "./Icon";
 
 interface HiddenCardsProps {
   deck: Deck;
@@ -49,9 +50,7 @@ export function HiddenCards({ deck, basics, busy, line, onLine, canDismiss, onBa
             onLine("dismissed");
           }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 7l10 10M17 7L7 17" />
-          </svg>
+          <Icon name="remove" />
         </button>
       )}
       {open && (

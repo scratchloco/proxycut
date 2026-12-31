@@ -78,7 +78,7 @@ it("has the view, Settings and Help in a menu after the login, or in the account
 
 it("says nothing about accounts where they are not set up", async () => {
   render(<App library={createLibrary(memoryTables())} />);
-  await screen.findByRole("button", { name: "Get Deck" });
+  await screen.findByRole("button", { name: "Get deck" });
   expect(screen.queryByRole("link", { name: "Log in" })).toBeNull();
   expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
 });
@@ -217,8 +217,8 @@ it("adds saved cards to the open deck in one step, and deletes them for good", a
   history.replaceState(null, "", "/#deck=test");
   const { user, account } = await openWithCards();
   const open = async (): Promise<void> => {
-    await user.click(await screen.findByRole("button", { name: "Add Card" }));
-    await user.click(screen.getByRole("menuitem", { name: "My Cards" }));
+    await user.click(await screen.findByRole("button", { name: "Add card" }));
+    await user.click(screen.getByRole("menuitem", { name: "My cards" }));
   };
   const stats = () => document.querySelector(".stats")?.textContent;
   for (const total of ["5 cards · 1 page", "8 cards · 1 page"]) {
@@ -249,12 +249,12 @@ it("saves a new custom card to My cards, unless the person says not to", async (
   history.replaceState(null, "", "/#deck=test");
   const { user, account } = await openWithCards();
   const add = async (name: string, keep: boolean): Promise<void> => {
-    await user.click(await screen.findByRole("button", { name: "Add Card" }));
-    await user.click(screen.getByRole("menuitem", { name: "Custom Card" }));
+    await user.click(await screen.findByRole("button", { name: "Add card" }));
+    await user.click(screen.getByRole("menuitem", { name: "Custom card" }));
     await user.upload(screen.getByLabelText("Front image"), new File([name], `${name}.png`, { type: "image/png" }));
     await screen.findByRole("img", { name: "Front, as cut" });
     if (!keep) await user.click(screen.getByLabelText(/^Also save it to My cards/));
-    await user.click(screen.getByRole("button", { name: "Add card" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add card" }));
   };
   await add("Private", false);
   await add("Hydra", true);

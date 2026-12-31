@@ -13,7 +13,7 @@ export const OPENING_STEPS: readonly TourStep[] = [
   {
     target: ".get-deck .import-line",
     title: "Start with a deck",
-    text: "Paste the link of a public Archidekt deck here, then choose Get Deck.",
+    text: "Paste the link of a public Archidekt deck here, then choose Get deck.",
   },
   {
     target: ".welcome > button.link",

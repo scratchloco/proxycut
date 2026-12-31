@@ -8,7 +8,7 @@ It runs in your browser. There is nothing to install, and you do not need an acc
 
 ## Make a deck
 
-1. **Paste an Archidekt deck link** and choose Get Deck. Private decks do not load.
+1. **Paste an Archidekt deck link** and choose Get deck. Private decks do not load.
    - **For a deck from Moxfield, MTGGoldfish or anywhere else,** copy the decklist there and choose "Paste a decklist instead". Lists with set codes and collector numbers get the exact versions. Some MTGGoldfish cards may ask you to confirm the version.
 2. **Check the pages.** Each US Letter sheet holds 8 cards, or 9 in portrait. Change quantities or remove cards, and undo anything. In the Advanced view, you can also drag cards to another spot, from the list or on the pages.
 3. **Upscale the art** if you want sharper prints. This step is optional.

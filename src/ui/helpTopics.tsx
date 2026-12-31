@@ -42,7 +42,7 @@ export function helpTopics({ account, isSimple, onSettings, onUpscale }: HelpCon
         <>
           <ol className="steps">
             <li>
-              <strong>Open a deck.</strong> Paste the link of a public Archidekt deck and choose Get Deck. For a deck from Moxfield,
+              <strong>Open a deck.</strong> Paste the link of a public Archidekt deck and choose Get deck. For a deck from Moxfield,
               MTGGoldfish or anywhere else, copy its list and choose &quot;Paste a decklist instead&quot;.
             </li>
             <li>
@@ -82,7 +82,7 @@ export function helpTopics({ account, isSimple, onSettings, onUpscale }: HelpCon
             <>
               <Answer title="Add cards">
                 <p>
-                  Choose Add Card above the list. You can search by name, use your own picture with Custom Card, or add the tokens your deck
+                  Choose Add card above the list. You can search by name, use your own picture with Custom card, or add the tokens your deck
                   makes.
                 </p>
               </Answer>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "./Icon";
 import { PanelDialog } from "./PanelDialog";
 
 export type SettingsTopicId = "format" | "measurements" | "test-sheet" | "card-back" | "upscaler" | "theme" | "backup";
@@ -63,9 +64,7 @@ export function TopicDialog<Id extends string>({ title: dialogTitle, topics, sta
                   <button type="button" data-topic={id} onClick={() => goTo(id)}>
                     <span className="settings-topic-title">{title}</span>{" "}
                     {needsFixing ? <span className="error">Needs fixing</span> : value && <span className="hint">{value}</span>}
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M9 5l7 7-7 7" />
-                    </svg>
+                    <Icon name="forward" />
                   </button>
                 </li>
               ))}

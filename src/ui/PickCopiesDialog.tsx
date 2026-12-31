@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { cardName, facesOf, isBlank } from "../core/cards";
 import { hasOwnBacks, labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
 interface PickCopiesDialogProps {
@@ -104,9 +105,7 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
                         onClick={() => toggle([key], !spots.has(key))}
                       >
                         {art ? <img src={art} alt="" loading="lazy" /> : <span>{cardName(row.card)}</span>}
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M6 12l4 4 8-9" />
-                        </svg>
+                        <Icon name="check" />
                       </button>
                     );
                   })}

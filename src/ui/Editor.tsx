@@ -1008,7 +1008,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   const copies = countCards(deck);
   const { source } = deck;
   const hiddenChoice = hiddenLine?.deckId === deck.id ? hiddenLine.is : "closed";
-  // A dismissed line comes back through Add Card, which the Simple view does not have.
+  // A dismissed line comes back through Add card, which the Simple view does not have.
   const hiddenIs = isSimple && hiddenChoice === "dismissed" ? "closed" : hiddenChoice;
   const latest = refresh.status === "found" ? refresh.latest : null;
   const changes = latest ? findChanges(deck, latest) : [];

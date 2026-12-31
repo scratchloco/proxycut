@@ -64,7 +64,7 @@ export function ImportForm({ linkOnly = false, large = false, takesFocus = linkO
   };
   const loadButton = (
     <button type="submit" className="primary" aria-disabled={progress !== null}>
-      {large ? "Get Deck" : linkOnly ? "Open" : "Load deck"}
+      {large ? "Get deck" : linkOnly ? "Open" : "Load deck"}
     </button>
   );
   const problem = (

@@ -3,6 +3,10 @@ import type { BleedStyle } from "../core/bleed";
 import { facesOf, hasVersions, isBlank, type DeckCard } from "../core/cards";
 import { countCopies, type Entry } from "../core/deck";
 import { plural } from "../import/request";
+import { TippedButton } from "./Tipped";
+
+const NOTHING_TO_UPSCALE = "Nothing left to upscale";
+const PAGE_IS_FULL = "This page is full of cards that were placed by hand";
 
 interface SelectionBarProps {
   entries: readonly Entry[];
@@ -59,32 +63,32 @@ export function SelectionBar({
           <strong>{cards.length} selected</strong>
           {copies > cards.length && <span className="hint"> ({plural(copies, "copy", "copies")})</span>}
         </p>
-        <button
-          type="button"
+        <TippedButton
+          tip={isUpscaled ? NOTHING_TO_UPSCALE : ""}
           aria-disabled={isUpscaled}
-          title={isUpscaled ? "Nothing left to upscale" : undefined}
+          aria-description={isUpscaled ? NOTHING_TO_UPSCALE : undefined}
           onClick={() => !isUpscaled && onUpscale()}
         >
           Upscale
-        </button>
-        <button type="button" aria-label="Move to page" title="Move to page" onClick={onMove}>
+        </TippedButton>
+        <TippedButton tip="Move to page" aria-label="Move to page" onClick={onMove}>
           Move
-        </button>
-        <button type="button" aria-keyshortcuts="Delete" title="Delete" onClick={onRemove}>
+        </TippedButton>
+        <TippedButton tip="Delete" aria-keyshortcuts="Delete" onClick={onRemove}>
           Remove
-        </button>
-        <button type="button" aria-keyshortcuts="Escape" title="Esc" onClick={onClear}>
+        </TippedButton>
+        <TippedButton tip="Esc" aria-keyshortcuts="Escape" onClick={onClear}>
           Clear
-        </button>
+        </TippedButton>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           More
         </button>
       </div>
       {open && (
         <div>
-          <button type="button" aria-keyshortcuts="Control+G Meta+G" title="Ctrl+G or Cmd+G" onClick={onRegroup}>
+          <TippedButton tip="Ctrl+G or Cmd+G" aria-keyshortcuts="Control+G Meta+G" onClick={onRegroup}>
             Regroup into {cards.length === 1 ? "its" : "their"} own sheet
-          </button>
+          </TippedButton>
           <button type="button" onClick={onCorrect}>
             Make correction set
           </button>
@@ -97,14 +101,14 @@ export function SelectionBar({
             </button>
           )}
           {entries.length === 1 && (
-            <button
-              type="button"
+            <TippedButton
+              tip={onAddBlank ? "" : PAGE_IS_FULL}
               aria-disabled={!onAddBlank}
-              title={onAddBlank ? undefined : "This page is full of cards that were placed by hand"}
+              aria-description={onAddBlank ? undefined : PAGE_IS_FULL}
               onClick={() => onAddBlank?.()}
             >
               Leave a blank slot before it
-            </button>
+            </TippedButton>
           )}
           {doubleFaced.length > 0 && (
             <button type="button" onClick={() => onCheckCards(!allCheckCards)}>

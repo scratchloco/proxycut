@@ -16,9 +16,8 @@
   --accent-soft: light-dark(#e6f4f2, #24403f);
   --primary: #0b7561;
   --on-primary: #ffffff;
-  --saved: #10b981;
   --danger: light-dark(#b42318, #fca5a5);
-  /* Art that is upscaled, and art that is not. */
+  /* Something that is done, such as saved decks and upscaled art, and art that is not upscaled. */
   --good: light-dark(#15803d, #30d158);
   --bad: light-dark(#c4261d, #ff453a);
   --warning-soft: light-dark(#fdf1d7, #3f3a26);
@@ -47,9 +46,24 @@
   --paper-bad: #c4261d;
   /* Rounded like the card in the logo. Menus and dialogs curve more, so what is inside them fits. */
   --radius-control: 12px;
+  /* Labels and other small boxes. */
+  --radius-small: 6px;
+  /* The corners of a real card, which are 3 of its 63 by 88 mm. For anything shaped like a card. */
+  --radius-card: 4.76% / 3.41%;
   /* Rounds the ends of a button fully, up to 44px tall. One that wraps onto more lines keeps corners this size. */
   --radius-button: 22px;
   --radius-panel: 18px;
+  /* Heights of what can be tapped. Buttons and fields share one, and compact is for rows of tools. Both grow for a
+     finger, at the end of this file. An icon button is always the size of a finger. */
+  --control: 40px;
+  --control-compact: 32px;
+  --control-touch: 44px;
+  /* Body text is 1rem. */
+  --type-tiny: 0.75rem;
+  --type-label: 0.8125rem;
+  --type-small: 0.875rem;
+  --type-heading: 0.9375rem;
+  --type-title: 1.125rem;
   --shadow: 0 4px 20px rgb(0 0 0 / 6%);
   --shadow-float: 0 6px 24px rgb(0 0 0 / 18%);
   font: 16px/1.5 "Quicksand Variable", Quicksand, system-ui, sans-serif;
@@ -93,7 +107,7 @@ textarea {
 }
 
 button {
-  min-height: 36px;
+  min-height: var(--control);
   padding: 4px 12px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-button);
@@ -113,7 +127,6 @@ button[aria-disabled="true"] {
 }
 
 button.primary {
-  min-height: 40px;
   padding: 4px 16px;
   border-color: transparent;
   background: var(--primary);
@@ -122,7 +135,7 @@ button.primary {
 }
 
 button.primary:hover:not([aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--primary) 85%, #000000);
+  background: color-mix(in srgb, var(--primary) 85%, var(--ink));
 }
 
 button.primary[aria-disabled="true"] {
@@ -132,7 +145,7 @@ button.primary[aria-disabled="true"] {
 }
 
 ::file-selector-button {
-  min-height: 32px;
+  min-height: var(--control-compact);
   margin-right: 10px;
   padding: 4px 12px;
   border: 1px solid var(--control-line);
@@ -141,6 +154,55 @@ button.primary[aria-disabled="true"] {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/* Every field and dropdown. :where() lets a rule for one of them win. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select) {
+  min-height: var(--control);
+  padding: 4px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+select {
+  /* Keeps the arrow clear of the rounded corner. */
+  padding-right: 10px;
+  color: inherit;
+  font: inherit;
+}
+
+textarea {
+  padding-block: 8px;
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+:is(input, progress) {
+  accent-color: var(--accent-core);
+}
+
+/* Every line icon. */
+.icon {
+  display: block;
+  flex: none;
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 button.link {
@@ -198,7 +260,7 @@ a {
 .count,
 .card-version {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
 }
 
 .error {
@@ -228,7 +290,6 @@ a {
 
 .welcome h1 {
   margin-bottom: 16px;
-  font-size: 2.25rem;
   line-height: 1.1;
 }
 
@@ -241,7 +302,7 @@ a {
   align-items: center;
   padding-right: 7px;
   border: 1px solid var(--control-line);
-  border-radius: 30px;
+  border-radius: calc(var(--radius-button) + 8px);
   background: var(--surface);
 }
 
@@ -255,14 +316,14 @@ a {
   min-height: 58px;
   padding: 4px 0 4px 24px;
   border: 0;
-  border-radius: 30px 0 0 30px;
+  border-radius: inherit;
   outline: none;
   background: none;
 }
 
 .get-deck .import-line button {
   flex: none;
-  min-height: 44px;
+  min-height: var(--control-touch);
   padding: 4px 20px;
 }
 
@@ -293,7 +354,7 @@ a {
 
 .recent-decks h2 {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
 }
 
 .recent-decks ul {
@@ -327,7 +388,7 @@ a {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 40px;
+  min-height: var(--control);
   padding: 4px 16px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-button);
@@ -347,11 +408,8 @@ a {
   background: var(--accent-soft);
 }
 
-.account .menu > button:not(.icon-button) svg {
+.account .menu > button:not(.icon-button) .icon {
   width: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
 }
 
 .account [role="menu"] {
@@ -408,22 +466,8 @@ a {
   font-weight: 600;
 }
 
-.import > input {
+.import > :is(input, textarea) {
   width: 100%;
-  min-height: 40px;
-  padding: 4px 12px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-
-.import textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  resize: vertical;
 }
 
 .import-actions {
@@ -480,15 +524,20 @@ a {
 }
 
 .logo button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: inherit;
-  min-height: 40px;
+  min-height: var(--control);
   padding: 0;
   border: 0;
   background: none;
   font: inherit;
   letter-spacing: inherit;
+}
+
+.logo .tooltip {
+  left: 0;
 }
 
 .logo b {
@@ -500,7 +549,7 @@ a {
 }
 
 .logo[data-large="true"] {
-  gap: 18px;
+  gap: 16px;
   font-size: 3rem;
 }
 
@@ -547,7 +596,7 @@ a {
 }
 
 .new-deck {
-  min-height: 44px;
+  min-height: var(--control-touch);
   font-weight: 600;
 }
 
@@ -591,16 +640,6 @@ a {
 .import-line input {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
-  padding: 4px 12px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-
-.import-line input::placeholder {
-  color: var(--muted);
-  opacity: 1;
 }
 
 .deck-name {
@@ -609,7 +648,7 @@ a {
   gap: 4px;
   min-width: 0;
   max-width: 100%;
-  min-height: 44px;
+  min-height: var(--control-touch);
   margin-left: 12px;
   padding: 4px 8px;
   border-color: transparent;
@@ -622,14 +661,6 @@ a {
   white-space: nowrap;
 }
 
-.deck-name svg {
-  flex: none;
-  width: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-}
-
 .saved-pill {
   position: relative;
   display: flex;
@@ -639,9 +670,8 @@ a {
   min-height: 28px;
   padding: 2px 10px;
   border-color: var(--line);
-  border-radius: 14px;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-label);
 }
 
 .saved-pill::before {
@@ -653,7 +683,13 @@ a {
 }
 
 .saved-pill[data-state="Saved"]::before {
-  background: var(--saved);
+  background: var(--good);
+}
+
+/* A ring, because on a phone the dot is all there is, and color alone would not tell it from "Saved". */
+.saved-pill[data-state="Saving"]::before {
+  border: 2px solid var(--control-line);
+  background: none;
 }
 
 .saved-pill[data-state="Not saved"] {
@@ -666,10 +702,10 @@ a {
 
 .stats {
   padding: 2px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-button);
   background: var(--canvas);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   white-space: nowrap;
 }
 
@@ -686,19 +722,12 @@ input[type="number"] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-}
-
-input[type="checkbox"] {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent-core);
+  min-height: var(--control-compact);
 }
 
 @media (max-width: 1040px) {
   /* The name of the deck matters more here. Screen readers still get the app's name. */
-  .toolbar .logo span {
+  .toolbar .logo span:not(.tooltip) {
     position: absolute;
     overflow: hidden;
     width: 1px;
@@ -736,7 +765,7 @@ input[type="checkbox"] {
 
 .measurements {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -756,11 +785,6 @@ input[type="checkbox"] {
 
 .measurements input {
   width: 88px;
-  min-height: 32px;
-  padding: 2px 8px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
 }
 
 .downloads {
@@ -776,7 +800,7 @@ input[type="checkbox"] {
 
 /* Always there so that screen readers announce it, so it gives back its gap when empty. */
 .sheet-problems:empty {
-  margin-top: -10px;
+  margin-top: -12px;
 }
 
 .settings-section .measurements + .measurements {
@@ -791,14 +815,6 @@ input[type="checkbox"] {
 
 .notice ul {
   margin-top: 6px;
-}
-
-.picker input:is([type="text"], [type="search"], [type="number"]) {
-  min-height: 36px;
-  padding: 4px 10px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
 }
 
 .move-dialog.versions {
@@ -844,7 +860,7 @@ input[type="checkbox"] {
   padding: 8px;
   border: 2px solid var(--line);
   border-radius: var(--radius-control);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   overflow-wrap: anywhere;
   cursor: pointer;
 }
@@ -859,18 +875,11 @@ input[type="checkbox"] {
   outline-offset: 2px;
 }
 
-.choice input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent-core);
-}
-
 .choice img {
   width: 100%;
   height: auto;
   aspect-ratio: 63 / 88;
-  border-radius: 5px;
+  border-radius: var(--radius-card);
 }
 
 .choice em {
@@ -899,7 +908,7 @@ input[type="checkbox"] {
 
 .pick-heading h3 {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--type-heading);
 }
 
 .pick-sheet {
@@ -914,9 +923,9 @@ input[type="checkbox"] {
   padding: 0;
   aspect-ratio: 63 / 88;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-card);
   background: var(--canvas);
-  font-size: 0.6875rem;
+  font-size: var(--type-tiny);
   overflow-wrap: anywhere;
 }
 
@@ -946,7 +955,6 @@ input[type="checkbox"] {
   height: 22px;
   border-radius: 50%;
   background: var(--primary);
-  fill: none;
   stroke: var(--on-primary);
   stroke-width: 2.5;
 }
@@ -980,11 +988,6 @@ input[type="checkbox"] {
 .name-field input {
   flex: 1;
   min-width: 0;
-  min-height: 36px;
-  padding: 4px 10px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
 }
 
 .picker form > .field {
@@ -995,10 +998,6 @@ input[type="checkbox"] {
 
 .picker form > .field input {
   width: 100%;
-}
-
-.print-choice input {
-  accent-color: var(--accent-core);
 }
 
 .picker form > .copies {
@@ -1027,7 +1026,7 @@ input[type="checkbox"] {
 
 .tokens img {
   flex: none;
-  border-radius: 4px;
+  border-radius: var(--radius-card);
 }
 
 .tokens input {
@@ -1060,20 +1059,12 @@ input[type="checkbox"] {
   font-weight: 400;
 }
 
-.my-cards .tokens input {
-  min-height: 36px;
-  padding: 4px 10px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-
 .no-thumb {
   flex: none;
   width: 73px;
   height: 102px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-card);
 }
 
 .my-cards-use {
@@ -1164,24 +1155,11 @@ button.danger {
 
 progress {
   width: 100%;
-  accent-color: var(--accent-core);
 }
 
 .print-files {
   display: grid;
-  gap: 10px;
-}
-
-select {
-  min-height: 32px;
-  padding: 2px 8px;
-  /* Keeps the arrow clear of the rounded corner. */
-  padding-right: 10px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
+  gap: 12px;
 }
 
 .steps {
@@ -1201,7 +1179,7 @@ select {
   border-radius: var(--radius-control);
   background: var(--canvas);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1215,8 +1193,8 @@ select {
 .dismiss {
   display: grid;
   place-items: center;
-  width: 32px;
-  min-height: 32px;
+  width: var(--control-compact);
+  min-height: var(--control-compact);
   padding: 0;
   border-color: transparent;
   background: none;
@@ -1252,21 +1230,10 @@ select {
 .card-list-tools input {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
-  padding: 4px 12px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-
-.card-list-tools input::placeholder {
-  color: var(--muted);
-  opacity: 1;
 }
 
 .card-list-tools .menu > button {
-  min-height: 40px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .filter-result:not(:empty) {
@@ -1296,7 +1263,7 @@ select {
 }
 
 .menu [role^="menuitem"] {
-  min-height: 40px;
+  min-height: var(--control);
   border-color: transparent;
   text-align: left;
 }
@@ -1351,7 +1318,7 @@ select {
   width: 40px;
   height: 22px;
   border: 1px solid var(--control-line);
-  border-radius: 11px;
+  border-radius: var(--radius-button);
   background: var(--canvas);
 }
 
@@ -1379,26 +1346,12 @@ select {
   padding: 6px 13px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   overflow-wrap: anywhere;
 }
 
 .custom-icon {
   color: var(--accent);
-}
-
-.custom-icon svg,
-.dismiss svg,
-.page-heading svg,
-.sidebar-toggle svg,
-.icon-button svg {
-  display: block;
-  width: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .card-list > section {
@@ -1424,7 +1377,7 @@ select {
 
 .page-heading h3 {
   flex: 1;
-  font-size: 0.9375rem;
+  font-size: var(--type-heading);
 }
 
 .page-heading h3 button {
@@ -1432,7 +1385,7 @@ select {
   align-items: center;
   gap: 4px;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--control);
   padding: 0;
   border-color: transparent;
   background: none;
@@ -1446,32 +1399,24 @@ select {
   overflow-wrap: anywhere;
 }
 
-.page-heading h3 svg {
-  flex: none;
-}
-
-.page-heading [aria-expanded="false"] > svg {
+.page-heading h3 [aria-expanded="false"] > .icon {
   transform: rotate(-90deg);
 }
 
 .page-heading .more {
   display: grid;
   place-items: center;
-  width: 32px;
-  min-height: 32px;
+  width: var(--control-compact);
+  min-height: var(--control-compact);
   padding: 0;
   border-color: transparent;
 }
 
-.page-heading .more svg {
-  transform: none;
-}
-
 .badge {
   padding: 1px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-button);
   background: var(--warning-soft);
-  font-size: 0.8125rem;
+  font-size: var(--type-label);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1533,7 +1478,7 @@ label.thumbnail input {
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-card);
   background: var(--line);
 }
 
@@ -1574,7 +1519,7 @@ button.thumbnail:hover {
   margin-top: -5px;
   padding-block: 5px 0;
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   font-weight: 500;
   line-height: 1.36;
   text-overflow: ellipsis;
@@ -1587,7 +1532,7 @@ button.card-name {
   min-height: 0;
   padding-inline: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-small);
   text-align: start;
 }
 
@@ -1613,10 +1558,10 @@ button.card-name {
   align-items: center;
   min-height: 24px;
   padding: 0 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   background: var(--canvas);
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-label);
   text-decoration: none;
 }
 
@@ -1634,7 +1579,7 @@ button.card-name {
 
 .needs-version {
   color: var(--danger);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
 }
 
 /* Lined up with the first two lines, and clear of any note below them. */
@@ -1704,12 +1649,8 @@ button.card-name {
 }
 
 button.quantity {
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   font-weight: 600;
-}
-
-button.quantity .tooltip {
-  font-weight: 400;
 }
 
 .icon-button {
@@ -1717,8 +1658,8 @@ button.quantity .tooltip {
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--control-touch);
+  height: var(--control-touch);
   padding: 0;
   border-color: transparent;
   background: none;
@@ -1742,10 +1683,14 @@ button.quantity .tooltip {
   /* Over the heading of the next page. */
   z-index: 3;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: var(--text);
   color: var(--surface);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-align: start;
   white-space: nowrap;
 }
 
@@ -1774,8 +1719,8 @@ legend.help-area {
   -webkit-tap-highlight-color: transparent;
   display: grid;
   place-items: center;
-  width: 32px;
-  min-height: 32px;
+  width: var(--control-compact);
+  min-height: var(--control-compact);
   padding: 0;
   border: 0;
   background: none;
@@ -1793,7 +1738,7 @@ legend.help-area {
   border: 1px solid var(--control-line);
   border-radius: 50%;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-label);
   font-weight: 600;
   line-height: 1;
 }
@@ -1812,16 +1757,27 @@ legend.help-area {
   width: max-content;
   max-width: min(340px, 100%);
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: var(--text);
   color: var(--surface);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   font-weight: 400;
 }
 
 .dock .tooltip {
   top: auto;
   bottom: calc(100% + 10px);
+}
+
+.dock > button .tooltip {
+  right: 0;
+}
+
+/* Whole sentences wrap. */
+:is(.dock > button, .selection-bar, .card-list-options) .tooltip {
+  width: max-content;
+  max-width: 240px;
+  white-space: normal;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1849,7 +1805,7 @@ legend.help-area {
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1864,9 +1820,21 @@ legend.help-area {
   flex: 1;
 }
 
+.selection-bar :is(button, select) {
+  min-height: var(--control-compact);
+}
+
+/* Not beside its button, so that a long label is never cut off by the edge of the list. */
 .selection-bar button {
+  position: static;
   padding: 4px 7px;
   border-color: transparent;
+}
+
+.selection-bar .tooltip {
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 12px;
 }
 
 .selection-bar > div + div {
@@ -1982,10 +1950,10 @@ legend.help-area {
   max-width: calc(100% - 48px);
   padding: 4px 8px;
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: calc(var(--radius-button) + 6px);
   background: var(--surface);
   box-shadow: var(--shadow-float);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
 }
 
 .dock-zoom {
@@ -1999,9 +1967,9 @@ legend.help-area {
 }
 
 .dock button:not(.icon-button) {
-  min-height: 36px;
+  position: relative;
+  min-height: var(--control-compact);
   border-color: transparent;
-  border-radius: 18px;
 }
 
 .dock button[aria-pressed="true"] {
@@ -2018,7 +1986,7 @@ legend.help-area {
 .page h2,
 .page h3 {
   margin-bottom: 6px;
-  font-size: 0.9375rem;
+  font-size: var(--type-heading);
   font-weight: 600;
 }
 
@@ -2111,7 +2079,7 @@ legend.help-area {
 
 .drag-ghost img {
   flex: none;
-  border-radius: 4px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow);
 }
 
@@ -2121,7 +2089,7 @@ legend.help-area {
   border-radius: var(--radius-control);
   background: var(--text);
   color: var(--surface);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
 }
 
 .drag-ghost[data-refused="true"] p::before,
@@ -2140,7 +2108,7 @@ legend.help-area {
 
 .drop-slot {
   position: absolute;
-  border-radius: 4.76% / 3.41%;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--paper-accent) 45%, transparent);
   outline: 4px solid var(--paper-accent);
   box-shadow: inset 0 0 0 3px var(--paper);
@@ -2154,7 +2122,7 @@ legend.help-area {
   left: 0;
   z-index: 1;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-button);
   background: var(--accent);
   pointer-events: none;
 }
@@ -2166,7 +2134,7 @@ legend.help-area {
 
 .slot-spot {
   position: absolute;
-  border-radius: 4.76% / 3.41%;
+  border-radius: var(--radius-card);
 }
 
 .slot-spot[data-linked] {
@@ -2239,10 +2207,10 @@ legend.help-area {
   position: absolute;
   inset: auto 4px 4px;
   padding: 3px 6px 5px;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: var(--overlay);
   color: var(--on-overlay);
-  font-size: 0.75rem;
+  font-size: var(--type-tiny);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -2253,7 +2221,7 @@ legend.help-area {
   height: 4px;
   margin-top: 2px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--radius-button);
   background: var(--overlay-track);
 }
 
@@ -2297,7 +2265,7 @@ legend.help-area {
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 4.76% / 3.41%;
+  border-radius: var(--radius-card);
   background: none;
   cursor: grab;
 }
@@ -2330,7 +2298,7 @@ legend.help-area {
   padding: 4px;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-button);
   background: var(--surface);
   box-shadow: var(--shadow-float);
 }
@@ -2340,9 +2308,8 @@ legend.help-area {
   min-height: 28px;
   padding: 0;
   border-color: transparent;
-  border-radius: 14px;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-label);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2382,7 +2349,7 @@ legend.help-area {
 }
 
 .move-dialog h2 {
-  font-size: 1.125rem;
+  font-size: var(--type-title);
 }
 
 .move-dialog ul {
@@ -2396,7 +2363,7 @@ legend.help-area {
 
 .move-dialog li button {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--control);
   text-align: left;
 }
 
@@ -2442,7 +2409,7 @@ legend.help-area {
 
 .panel-dialog li button {
   width: auto;
-  min-height: 32px;
+  min-height: var(--control-compact);
 }
 
 .panel-dialog-title h2 {
@@ -2455,17 +2422,6 @@ legend.help-area {
   align-items: center;
   gap: 2px;
   padding-left: 6px;
-}
-
-.panel-dialog-back svg,
-.settings-topics svg {
-  flex: none;
-  width: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* One height for every page, so that the window stays still while pages slide. On a phone it fills the screen, below. */
@@ -2486,7 +2442,7 @@ legend.help-area {
 .settings-topics li button {
   display: flex;
   align-items: center;
-  gap: 2px 10px;
+  gap: 2px 8px;
   width: 100%;
   min-height: 56px;
   padding: 8px;
@@ -2535,8 +2491,16 @@ button.upscale-status {
   min-height: 24px;
   padding: 0;
   border-color: transparent;
-  border-radius: 12px;
   background: none;
+}
+
+.card-list-options button {
+  position: relative;
+  min-height: var(--control-compact);
+}
+
+.card-list-options .tooltip {
+  right: 0;
 }
 
 .card-list-options {
@@ -2545,7 +2509,7 @@ button.upscale-status {
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
-  font-size: 0.875rem;
+  font-size: var(--type-small);
 }
 
 .select-toggle,
@@ -2561,7 +2525,7 @@ button.upscale-status {
 
 .group-dialog h3 {
   margin-top: 12px;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 /* The whole dialog scrolls, so its lists do not. */
@@ -2681,10 +2645,6 @@ button.upscale-status {
   gap: 0 20px;
 }
 
-.cutting-choices input {
-  accent-color: var(--accent-core);
-}
-
 .cutting-question li button {
   display: grid;
   gap: 2px;
@@ -2692,22 +2652,18 @@ button.upscale-status {
 }
 
 .described-choices {
-  gap: 10px;
-}
-
-.described-choices input {
-  accent-color: var(--accent-core);
+  gap: 8px;
 }
 
 /* Lines up with the name above it. */
 .described-choices .hint {
-  padding-left: 30px;
+  padding-left: 26px;
 }
 
 .start-over {
   display: grid;
   justify-items: start;
-  gap: 10px;
+  gap: 12px;
 }
 
 .sheet-choices {
@@ -2749,7 +2705,7 @@ button.upscale-status {
 .compare-art img {
   display: block;
   width: 100%;
-  border-radius: 4.76% / 3.41%;
+  border-radius: var(--radius-card);
 }
 
 .compare-art img + img {
@@ -2771,18 +2727,17 @@ button.upscale-status {
 .only-original {
   width: min(100%, 260px);
   margin: 0 auto;
-  border-radius: 4.76% / 3.41%;
+  border-radius: var(--radius-card);
 }
 
 .settings-section input[type="range"] {
-  accent-color: var(--accent);
   width: 100%;
 }
 
 .settings-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
   margin-top: 20px;
 }
 
@@ -2811,28 +2766,24 @@ button.upscale-status {
 .change {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-}
-
-.change input {
-  flex: none;
+  gap: 8px;
+  min-height: var(--control);
 }
 
 .change img {
-  border-radius: 3px;
+  border-radius: var(--radius-card);
 }
 
 .change-conflict {
   display: block;
   color: var(--danger);
-  font-size: 0.875rem;
+  font-size: var(--type-small);
 }
 
 .custom-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   margin-top: 12px;
 }
 
@@ -2844,14 +2795,6 @@ button.upscale-status {
 
 .custom-form .field > label {
   font-weight: 600;
-}
-
-.custom-form input:is([type="text"], [type="number"]) {
-  min-height: 36px;
-  padding: 4px 10px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
 }
 
 .custom-form input[type="number"] {
@@ -2869,7 +2812,7 @@ button.upscale-status {
 
 .custom-previews svg {
   width: 110px;
-  border-radius: 5px;
+  border-radius: var(--radius-card);
 }
 
 .dialog-actions {
@@ -2892,7 +2835,7 @@ button.upscale-status {
 .shortcuts {
   display: grid;
   grid-template-columns: auto auto;
-  gap: 10px 24px;
+  gap: 8px 24px;
   margin: 0;
 }
 
@@ -2947,7 +2890,7 @@ button.upscale-status {
 }
 
 .tour-text h2 {
-  font-size: 1.125rem;
+  font-size: var(--type-title);
 }
 
 .tour-actions {
@@ -3106,9 +3049,14 @@ button.upscale-status {
 
 /* Tapping a card selects it, which shows its actions. They are larger here, for a finger. */
 @media (hover: none) {
-  .help button {
-    width: 44px;
-    min-height: 44px;
+  :root {
+    --control: var(--control-touch);
+    --control-compact: var(--control-touch);
+  }
+
+  /* Its name is hidden on a small screen, which leaves only the narrow mark. */
+  .logo button {
+    min-width: var(--control-touch);
   }
 
   .row-cluster {

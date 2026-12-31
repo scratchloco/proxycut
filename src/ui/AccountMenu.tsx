@@ -5,6 +5,7 @@ import { plural } from "../import/request";
 import { LOG_IN, logOutAddress, type Account } from "../storage/account";
 import type { Library } from "../storage/library";
 import type { DeckSummary } from "../storage/tables";
+import { Icon } from "./Icon";
 import { Menu, type MenuItem } from "./Menu";
 import { details } from "./SavedDecks";
 import { saveProblem } from "./useAutosave";
@@ -123,11 +124,7 @@ export function AccountMenu({
       )}
       {account.status !== "in" ? (
         <Menu label="Menu" tip="Menu" icon="menu" className="icon-button" items={appItems}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="5" cy="12" r=".75" />
-            <circle cx="12" cy="12" r=".75" />
-            <circle cx="19" cy="12" r=".75" />
-          </svg>
+          <Icon name="more" />
         </Menu>
       ) : (
         <Menu
@@ -163,12 +160,8 @@ export function AccountMenu({
             { label: "Log out", href: logOutAddress(), startsSection: true },
           ]}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21a8 8 0 0 1 16 0" />
-          </svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 10l5 5 5-5" />
-          </svg>
+          <Icon name="person" />
+          <Icon name="down" />
         </Menu>
       )}
       <div className="account-note">

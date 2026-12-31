@@ -329,7 +329,7 @@ export function readSheet(value: unknown, starting: SheetSettings): SheetSetting
   return known ? sheet : damaged("cut marks");
 }
 
-/** The two kinds of marks used to be switched on and off by themselves. Sheets with Cameo Marks were for the Cameo. */
+/** The two kinds of marks used to be switched on and off by themselves. Sheets with Cameo marks were for the Cameo. */
 function withSavedMarks({ cutting, cameoMarks, cutMarks }: Fields, sheet: SheetSettings): SheetSettings {
   if (cutting !== undefined || cameoMarks !== false) return sheet;
   return { ...sheet, cutting: "hand", cutMarkLook: { ...sheet.cutMarkLook, ...(cutMarks !== true && { style: "none" }) } };

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Deck } from "../core/deck";
 import type { Library } from "../storage/library";
 import { DeckNameField } from "./DeckNameField";
+import { Icon } from "./Icon";
 import { ImportForm } from "./ImportForm";
 import { SavedDecks } from "./SavedDecks";
 
@@ -79,9 +80,7 @@ export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad
         onClick={() => (open ? close() : setOpen(true))}
       >
         <strong>{name}</strong>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 10l5 5 5-5" />
-        </svg>
+        <Icon name="down" />
       </button>
       {open && (
         <div id={id} className="deck-panel" role="dialog" aria-labelledby={`${id}-title`}>

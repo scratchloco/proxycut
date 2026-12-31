@@ -65,7 +65,7 @@ const BACKS: readonly Measurement[] = [
 type Groups = Readonly<Record<string, readonly Measurement[]>>;
 
 const CAMEO_MARKS: Groups = {
-  "Cameo Marks": [
+  "Cameo marks": [
     mark(
       "Distance from paper edge",
       "inset",
@@ -168,7 +168,7 @@ export function SheetFields({ sheet, onChange }: SheetFieldsProps) {
 export function CameoFields({ sheet, onChange }: SheetFieldsProps) {
   return (
     <>
-      <Measurements sheet={sheet} groups={CAMEO_MARKS} resetLabel="Reset Cameo Marks" onChange={onChange} />
+      <Measurements sheet={sheet} groups={CAMEO_MARKS} resetLabel="Reset Cameo marks" onChange={onChange} />
       <p className="hint">In millimeters. They have to match the registration marks in Silhouette Studio.</p>
     </>
   );

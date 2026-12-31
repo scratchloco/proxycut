@@ -1,6 +1,6 @@
 import { useEffect, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 
-/** Shows a label on hover and on keyboard focus. Spread `handlers` on the button and put `tooltip` inside it. */
+/** Shows a label on hover and on keyboard focus, or nothing if it is empty. Spread `handlers` on the button and put `tooltip` inside it. */
 export function useTooltip(label: string): {
   handlers: {
     onPointerEnter: (event: PointerEvent) => void;
@@ -30,7 +30,7 @@ export function useTooltip(label: string): {
       onFocus: (event) => event.target.matches(":focus-visible") && setShown(true),
       onBlur: () => setShown(false),
     },
-    tooltip: shown && (
+    tooltip: shown && label && (
       <span className="tooltip" aria-hidden="true">
         {label}
       </span>
