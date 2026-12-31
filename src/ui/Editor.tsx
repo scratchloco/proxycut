@@ -65,6 +65,7 @@ import { RefreshDialog } from "./RefreshDialog";
 import { RenamePageDialog } from "./RenamePageDialog";
 import { SavedPill } from "./SavedPill";
 import { SearchDialog } from "./SearchDialog";
+import { Select } from "./Select";
 import { SelectionBar, twoFaced } from "./SelectionBar";
 import { SheetFields, SheetProblems } from "./SheetFields";
 import { SidebarToggle } from "./SidebarToggle";
@@ -813,7 +814,7 @@ export function Editor({ library, account, start }: { library: Library; account:
           <label htmlFor="theme" className="visually-hidden">
             Theme
           </label>
-          <select
+          <Select
             id="theme"
             value={theme}
             onChange={({ target }) => {
@@ -827,7 +828,7 @@ export function Editor({ library, account, start }: { library: Library; account:
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </>
       ),
     },

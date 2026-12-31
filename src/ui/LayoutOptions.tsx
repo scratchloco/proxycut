@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { isPortrait, withLayout, type SheetSettings } from "../core/sheet";
 import { HelpTip } from "./HelpTip";
+import { Select } from "./Select";
 
 const DIRECTIONS = { landscape: "Landscape, 8 cards a page", portrait: "Portrait, 9 cards a page" } as const;
 
@@ -32,7 +33,7 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
               print close to the edge.
             </HelpTip>
           </span>
-          <select
+          <Select
             id={`${id}-paper`}
             value={portrait ? "portrait" : "landscape"}
             onChange={({ target: { value } }) =>
@@ -41,7 +42,7 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
           >
             <option value="landscape">{DIRECTIONS.landscape}</option>
             <option value="portrait">{DIRECTIONS.portrait}</option>
-          </select>
+          </Select>
         </div>
         <div className="field">
           <span className="help-area with-help">
@@ -51,7 +52,7 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
               cut that is slightly off shows a sliver of the card beside it.
             </HelpTip>
           </span>
-          <select
+          <Select
             id={`${id}-spacing`}
             value={touching ? "touching" : "gap"}
             onChange={({ target: { value } }) =>
@@ -60,7 +61,7 @@ export function LayoutOptions({ sheet, onChange }: LayoutOptionsProps) {
           >
             <option value="gap">Gap, two cuts between cards</option>
             <option value="touching">None, one shared cut</option>
-          </select>
+          </Select>
         </div>
       </div>
     </fieldset>

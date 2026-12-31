@@ -165,11 +165,32 @@ button.primary[aria-disabled="true"] {
   background: var(--surface);
 }
 
+/* The arrow lies over the dropdown, as far from its edge as the text is from the other one. */
+.select {
+  display: inline-grid;
+  align-items: center;
+  max-width: 100%;
+}
+
+.select > * {
+  grid-area: 1 / 1;
+}
+
+.select > .icon {
+  z-index: 1;
+  justify-self: end;
+  margin-right: 12px;
+  pointer-events: none;
+}
+
 select {
-  /* Keeps the arrow clear of the rounded corner. */
-  padding-right: 10px;
+  width: 100%;
+  /* Room for the arrow, and 8px between it and the text. */
+  padding-right: 38px;
   color: inherit;
   font: inherit;
+  text-overflow: ellipsis;
+  appearance: none;
 }
 
 textarea {

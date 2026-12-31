@@ -5,7 +5,7 @@ description: Use when adding or changing a button, field, dropdown, menu, dialog
 
 # Components
 
-Use what is here before you make something new. Plain HTML elements already look right, because `src/ui/styles.css` styles `button`, `input`, `select` and `textarea` directly.
+Use what is here before you make something new. Plain HTML elements already look right, because `src/ui/styles.css` styles `button`, `input` and `textarea` directly. Dropdowns use `Select`.
 
 ## What to use
 
@@ -18,6 +18,7 @@ Use what is here before you make something new. Plain HTML elements already look
 | A button with only an icon | `IconButton` | An icon without a `label` |
 | A button with a hint or a shortcut | `TippedButton`, `TippedLink` | The `title` attribute |
 | A picture inside a button or row | `Icon` | An `<svg>` of its own |
+| A dropdown to pick one value | `Select` | A plain `<select>`, whose arrow is tight against the edge |
 | A list of actions | `Menu` | A custom popup |
 | A question or a short form | `Modal` with `className="move-dialog"` | A custom overlay |
 | A window with a title and Close | `PanelDialog` | |
@@ -39,6 +40,7 @@ Use what is here before you make something new. Plain HTML elements already look
 
 - A visible `<label>` above the field, in weight 600. Only a search or link field with a clear example can hide its label with `visually-hidden`.
 - Hints go between the label and the field, and errors below it. Connect both with `aria-describedby`.
+- The arrow in a `Select` is the `down` icon, 12px from the edge, the same as the text on the other side.
 - Checkboxes and radio buttons go before their words, inside `<label className="field-inline">`. Related ones share a `<fieldset>` with a `<legend>`.
 
 ## Dialogs

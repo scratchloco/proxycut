@@ -67,6 +67,11 @@ it("draws line icons only with Icon", () => {
   expect(files.filter((file) => readFileSync(`src/ui/${file}`, "utf8").includes("<svg"))).toEqual([]);
 });
 
+it("draws the arrow of every dropdown with Select", () => {
+  const files = readdirSync("src/ui").filter((file) => file.endsWith(".tsx") && file !== "Select.tsx");
+  expect(files.filter((file) => readFileSync(`src/ui/${file}`, "utf8").includes("<select"))).toEqual([]);
+});
+
 describe("contrast", () => {
   type Mode = 0 | 1;
 

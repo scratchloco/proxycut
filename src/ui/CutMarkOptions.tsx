@@ -9,6 +9,7 @@ import {
   type SheetSettings,
 } from "../core/sheet";
 import { HelpTip } from "./HelpTip";
+import { Select } from "./Select";
 
 interface CutMarkOptionsProps {
   sheet: SheetSettings;
@@ -96,7 +97,7 @@ function Choice<K extends string>({ label, help, value, choices, onPick }: Choic
         <label htmlFor={id}>{label}</label>
         <HelpTip topic={label}>{help}</HelpTip>
       </span>
-      <select
+      <Select
         id={id}
         value={value}
         onChange={({ target }) => {
@@ -109,7 +110,7 @@ function Choice<K extends string>({ label, help, value, choices, onPick }: Choic
             {choices[key]}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
