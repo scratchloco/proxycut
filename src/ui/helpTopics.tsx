@@ -71,8 +71,14 @@ export function helpTopics({ account, isSimple, onSettings, onUpscale }: HelpCon
           <Answer title="Change a card's art">
             <p>Choose the card&apos;s small picture in the list, then pick another version.</p>
           </Answer>
+          <Answer title="Add cards">
+            <p>
+              Choose Add Card above the list. You can search by name, use your own picture with Custom Card, or add the tokens your deck
+              makes.
+            </p>
+          </Answer>
           {isSimple ? (
-            <Answer title="Add, move or group cards">
+            <Answer title="Move or group cards">
               <p>
                 These tools are in the Advanced view, and so are filtering the list and changing several cards at once. You can switch back at
                 any time.
@@ -81,12 +87,6 @@ export function helpTopics({ account, isSimple, onSettings, onUpscale }: HelpCon
             </Answer>
           ) : (
             <>
-              <Answer title="Add cards">
-                <p>
-                  Choose Add Card above the list. You can search by name, use your own picture with Custom Card, or add the tokens your deck
-                  makes.
-                </p>
-              </Answer>
               <Answer title="Move a card">
                 <p>Drag it to another spot or page. On a touch screen, hold the card first. You can also choose the Move button on a card.</p>
               </Answer>

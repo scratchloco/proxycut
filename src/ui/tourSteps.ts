@@ -57,7 +57,7 @@ const ADVANCED_STEPS: readonly TourStep[] = [
 const SIMPLE_TEXTS: Readonly<Record<string, string>> = {
   ".page": "These are the sheets that will print. Choose a card on a page to change or remove it.",
   '.toolbar [data-icon="settings"]':
-    "Choose Silhouette Cameo or Hand cut under Print format, and print the test sheet before your first deck. To add, move or group cards, switch to the Advanced view here.",
+    "Choose Silhouette Cameo or Hand cut under Print format, and print the test sheet before your first deck. To move or group cards, switch to the Advanced view here.",
 };
 
 /** The steps once a deck is open. Both views have everything that these point at. */

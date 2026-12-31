@@ -1004,9 +1004,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   const hasRoom = (page: Page): boolean => roomOnPage(deck, page.sides, page.index, capacity) > 0;
   const copies = countCards(deck);
   const { source } = deck;
-  const hiddenChoice = hiddenLine?.deckId === deck.id ? hiddenLine.is : "closed";
-  // A dismissed line comes back through Add Card, which the Simple view does not have.
-  const hiddenIs = isSimple && hiddenChoice === "dismissed" ? "closed" : hiddenChoice;
+  const hiddenIs = hiddenLine?.deckId === deck.id ? hiddenLine.is : "closed";
   const latest = refresh.status === "found" ? refresh.latest : null;
   const changes = latest ? findChanges(deck, latest) : [];
   const refreshNote = {
@@ -1093,7 +1091,6 @@ export function Editor({ library, account, start }: { library: Library; account:
             basics={basics}
             busy={refresh.status === "checking"}
             line={hiddenIs}
-            canDismiss={!isSimple}
             onLine={(is) => setHiddenLine({ deckId: deck.id, is })}
             onBasics={showBasics}
             onLeftOut={(group, show) => source && void checkArchidekt(source, { group, show })}
@@ -1295,7 +1292,6 @@ export function Editor({ library, account, start }: { library: Library; account:
           key={pickingCard.key}
           card={pickingCard}
           sharpOnly={picking?.sharpOnly ?? false}
-          isSimple={isSimple}
           onClose={() => setPicking(null)}
           onPick={(printing) => {
             setPicking(null);

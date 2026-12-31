@@ -13,7 +13,7 @@ interface CardListProps {
   ref: Ref<HTMLElement>;
   pages: readonly Page[];
   capacity: number;
-  /** Leaves out the tools to add, filter, group, move and select several cards. */
+  /** Leaves out the tools to filter, group, move and select several cards. */
   isSimple: boolean;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
@@ -80,9 +80,9 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
   return (
     <section ref={ref} className="card-list" aria-label="Cards by page" tabIndex={-1}>
       <h2 className="visually-hidden">Cards by page</h2>
-      {!isSimple && (
-        <>
-          <div className="card-list-tools">
+      <div className="card-list-tools">
+        {!isSimple && (
+          <>
             <label htmlFor={`${id}-filter`} className="visually-hidden">
               Filter cards
             </label>
@@ -93,19 +93,23 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
-            <Menu
-              label="Add Card"
-              items={[
-                { label: "Search by Name", onSelect: onSearch },
-                { label: "Custom Card", onSelect: onAddCustom },
-                ...(onMyCards ? [{ label: "My Cards", onSelect: onMyCards }] : []),
-                { label: "Token", onSelect: onTokens },
-                ...(onHidden ? [{ label: "Hidden Cards", onSelect: onHidden }] : []),
-              ]}
-            >
-              <span aria-hidden="true">+ </span>Add Card
-            </Menu>
-          </div>
+          </>
+        )}
+        <Menu
+          label="Add Card"
+          items={[
+            { label: "Search by Name", onSelect: onSearch },
+            { label: "Custom Card", onSelect: onAddCustom },
+            ...(onMyCards ? [{ label: "My Cards", onSelect: onMyCards }] : []),
+            { label: "Token", onSelect: onTokens },
+            ...(onHidden ? [{ label: "Hidden Cards", onSelect: onHidden }] : []),
+          ]}
+        >
+          <span aria-hidden="true">+ </span>Add Card
+        </Menu>
+      </div>
+      {!isSimple && (
+        <>
           <div className="card-list-options">
             <label className="field-inline">
               <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />

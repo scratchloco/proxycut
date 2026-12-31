@@ -2,8 +2,8 @@ import { useId } from "react";
 import { VIEWS, type View } from "./view";
 
 const HINTS: Record<View, string> = {
-  simple: "The basics: change quantities and art, remove cards, upscale and print.",
-  advanced: "Everything in Simple, plus tools to add, filter, group, move and select several cards.",
+  simple: "The basics: add and remove cards, change quantities and art, upscale and print.",
+  advanced: "Everything in Simple, plus tools to filter, group, move and select several cards.",
 };
 
 /** Picks how many tools the main screen shows. */

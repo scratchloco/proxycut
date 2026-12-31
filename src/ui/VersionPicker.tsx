@@ -9,13 +9,11 @@ interface VersionPickerProps {
   card: DeckCard;
   /** Opened from the blurry-scan warning, so only sharp versions show at first. */
   sharpOnly: boolean;
-  /** Add Card is only in the Advanced view. */
-  isSimple: boolean;
   onPick: (printing: Printing) => void;
   onClose: () => void;
 }
 
-export function VersionPicker({ card, sharpOnly: startsSharp, isSimple, onPick, onClose }: VersionPickerProps) {
+export function VersionPicker({ card, sharpOnly: startsSharp, onPick, onClose }: VersionPickerProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const more = useRef<AbortController | null>(null);
@@ -125,7 +123,7 @@ export function VersionPicker({ card, sharpOnly: startsSharp, isSimple, onPick, 
               : found.length === 0
               ? "Scryfall has no picture of this card."
               : sharpOnly && !wanted
-                ? `Scryfall has no sharp scan of this card. You could add your own image with Add Card, Custom Card${isSimple ? ", in the Advanced view" : ""}.`
+                ? "Scryfall has no sharp scan of this card. You could add your own image with Add Card, Custom Card."
                 : "No version matches. Clear the filter to see them all."}
           </p>
         )}
