@@ -25,7 +25,7 @@ export function App({ library, account = NO_ACCOUNTS }: AppProps) {
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    readSaved(library).then(
+    readSaved(library, account).then(
       (found) => {
         if (current) setStart(found);
       },
@@ -36,7 +36,7 @@ export function App({ library, account = NO_ACCOUNTS }: AppProps) {
     return () => {
       current = false;
     };
-  }, [library]);
+  }, [library, account]);
   if (failure !== null) {
     return (
       <main className="welcome">
@@ -52,12 +52,17 @@ export function App({ library, account = NO_ACCOUNTS }: AppProps) {
   return start ? <Editor library={library} account={account} start={start} /> : <Opening />;
 }
 
-async function readSaved(library: Library): Promise<Startup> {
-  const start: Startup = { job: { deck: null, papers: STARTING_PAPERS }, notice: null, problem: null };
+async function readSaved(library: Library, account: Account): Promise<Startup> {
+  const start: Startup = { job: { deck: null, papers: STARTING_PAPERS }, isNew: false, notice: null, problem: null };
   // Without the presets in the account, the next change to one would replace them all.
   if (library.online) start.job.papers = await library.papers();
   try {
     if (!library.online) start.job.papers = await library.papers();
+    // Someone who logs in for the first time may still have decks in this browser.
+    start.isNew =
+      start.job.papers === STARTING_PAPERS &&
+      (await library.recent()).length === 0 &&
+      (account.status !== "in" || (await account.toCopy()) === 0);
     const id = deckInAddress();
     if (id) {
       const { deck, lostPictures } = await library.open(id);

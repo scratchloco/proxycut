@@ -8,6 +8,7 @@ import { LETTER_SHEET } from "../src/core/sheet";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
+import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
 import { zoomToFill } from "../src/ui/CanvasDock";
 import { savedTheme } from "../src/ui/theme";
 import { memoryTables, scryfallCard, testDeck, twoFacedCard } from "./helpers";
@@ -24,6 +25,8 @@ const LINK_FIELD = "Archidekt deck link";
 let tables: Tables;
 beforeEach(() => {
   tables = memoryTables();
+  // The question for new people has its own tests, in cuttingQuestion.test.tsx.
+  saveCuttingAnswer("answered");
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: CARDS })));
   // jsdom has no scrolling or modal dialogs. Real browsers are checked separately.

@@ -20,7 +20,7 @@ import {
 } from "../core/deck";
 import { applyChanges, findChanges, hasNewArt, onlyMoves, type DeckChange } from "../core/refresh";
 import { amend, record, redo, startHistory, undo, type History } from "../core/history";
-import { activePaper, mergePapers, withSheet, type Papers } from "../core/papers";
+import { activePaper, mergePapers, STARTING_PAPERS, withCutting, withSheet, type Papers } from "../core/papers";
 import { paginate, type Page, type PageRow } from "../core/pagination";
 import { listOfCards, makePrintList, withPrinted, type Printed } from "../core/printed";
 import { placeCopies, type Spot as DropSpot } from "../core/place";
@@ -40,6 +40,8 @@ import { CanvasDock, pageWidth, type Zoom } from "./CanvasDock";
 import { CardBackField } from "./CardBackField";
 import { CardList } from "./CardList";
 import { CompareDialog } from "./CompareDialog";
+import { savedCuttingAnswer } from "./cuttingAnswer";
+import { CuttingQuestion } from "./CuttingQuestion";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { DragLayer, type Dragged, type Landing } from "./DragLayer";
 import { DeckSwitcher } from "./DeckSwitcher";
@@ -86,6 +88,8 @@ import { VersionPicker } from "./VersionPicker";
 /** What was saved, read once when the page opens. */
 export interface Startup {
   job: PrintJob;
+  /** Nothing was saved yet: no decks, and no print settings. */
+  isNew: boolean;
   /** Something about the saved deck that the person should know. */
   notice: string | null;
   /** Why nothing can be saved here. */
@@ -102,8 +106,8 @@ type JobAction =
   | { type: "deck"; action: DeckAction }
   | { type: "refresh"; latest: Deck; chosen: readonly DeckChange[] }
   | { type: "papers"; papers: Papers }
-  /** Presets that were changed on another device. Undo keeps them. */
-  | { type: "papers-elsewhere"; papers: Papers }
+  /** Presets that undo keeps, because they changed on another device or answer the question about cutting. */
+  | { type: "lasting-papers"; papers: Papers }
   /** Null forgets that anything was printed. */
   | { type: "printed"; deckId: string; printed: Printed | null }
   /** What kind of cards these are, for cards saved without that. */
@@ -131,7 +135,7 @@ function changeJob(history: History<PrintJob>, action: JobAction): History<Print
     }
     case "papers":
       return record(history, { ...job, papers: action.papers });
-    case "papers-elsewhere":
+    case "lasting-papers":
       return amend(history, (step) => ({ ...step, papers: action.papers }));
     case "printed":
       return amend(history, (step) => {
@@ -213,6 +217,12 @@ export function Editor({ library, account, start }: { library: Library; account:
   /** "waiting" is after the steps on the opening page, until a deck opens. */
   const [tour, setTour] = useState<"opening" | "waiting" | "deck" | null>(null);
   const [tourSeen, setTourSeen] = useState(hasSeenTour);
+  const [askCutting, setAskCutting] = useState(() => {
+    const answer = savedCuttingAnswer();
+    return answer === "unanswered" || (answer === null && start.isNew);
+  });
+  /** Someone who already changed their print settings has no need for the question. */
+  const isAskingCutting = isEditing && askCutting && papers === STARTING_PAPERS;
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks or one is deleted, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
@@ -613,7 +623,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     try {
       const latestPapers = await library.papers();
       const isNew = JSON.stringify(latestPapers) !== JSON.stringify(jobNow.current.papers);
-      if (isNew && saving.hasSavedPapers(jobNow.current.papers)) dispatch({ type: "papers-elsewhere", papers: latestPapers });
+      if (isNew && saving.hasSavedPapers(jobNow.current.papers)) dispatch({ type: "lasting-papers", papers: latestPapers });
       const here = jobNow.current.deck;
       if (!isEditing || !here || !saving.savedId || (await library.isCurrent(here))) return;
       const { deck: opened, lostPictures } = await library.open(saving.savedId);
@@ -1226,8 +1236,19 @@ export function Editor({ library, account, start }: { library: Library; account:
         onDrop={(dragged, page, spot) => place(dragged.row, dragged.count, page, spot)}
         onRefused={setMessage}
       />
-      {dialogs}
-      {!dialog && (tour === "deck" || tour === "waiting") && <Tour steps={DECK_STEPS} onSkip={endTour} onDone={endTour} />}
+      {isAskingCutting ? (
+        <CuttingQuestion
+          onAnswer={(cutting) => {
+            setAskCutting(false);
+            dispatch({ type: "lasting-papers", papers: withCutting(papers, cutting) });
+            setMessage(`Cutting method: ${CUTTING[cutting]}`);
+            focusList({ preventScroll: true });
+          }}
+        />
+      ) : (
+        dialogs
+      )}
+      {!isAskingCutting && !dialog && (tour === "deck" || tour === "waiting") && <Tour steps={DECK_STEPS} onSkip={endTour} onDone={endTour} />}
       {latest && changes.length > 0 && (
         <RefreshDialog
           changes={changes}
