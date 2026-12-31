@@ -2,7 +2,9 @@
 
 ProxyCut turns a Magic: The Gathering decklist into sheets you can print and cut, for personal playtesting.
 
-**Open it here: [proxymoxy.recasper.workers.dev](https://proxymoxy.recasper.workers.dev)** (the address still has the old name, ProxyMoxy)
+**Open it here: [proxycut.com](https://proxycut.com)**
+
+If you used it at proxymoxy.recasper.workers.dev, open that address once more and choose "Copy my decks to proxycut.com".
 
 It runs in your browser. There is nothing to install, and you do not need an account.
 
@@ -70,12 +72,14 @@ ProxyCut runs on Cloudflare's free plan, as a page plus a small helper that fetc
 npm run deploy
 ```
 
+The address is under `routes` in `wrangler.jsonc`, and its domain has to be in your Cloudflare account. For a copy of your own, change it, or remove `routes` to use only the free workers.dev address.
+
 ### Let people log in
 
 This is optional. Without it, ProxyCut shows nothing about accounts. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) handles the login, so ProxyCut never sees a password.
 
 1. In Zero Trust, add "One-time PIN" as an identity provider.
-2. Create a self-hosted application for your address with the path `api/account/*`, and a policy that allows the email addresses you invite. Without the path, the whole site needs a login.
+2. Create a self-hosted application for your address with the path `api/account/*`, and a policy that allows the email addresses you invite. If the app has several addresses, add each one to this same application. Without the path, the whole site needs a login.
 3. In `wrangler.jsonc`, set `ACCESS_TEAM` to `https://<your team>.cloudflareaccess.com` and `ACCESS_AUDIENCE` to the application's audience tag, then deploy. Neither one is secret.
 
 Each person's decks and cards are in a Durable Object of their own. Someone you remove from the policy can no longer log in, but their decks and cards stay. Cloudflare's free plan holds 5 GB for everyone together.
