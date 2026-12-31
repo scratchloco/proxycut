@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { activePaper, addPaper, STARTING_PAPERS, withSheet } from "../src/core/papers";
 import { LETTER_SHEET } from "../src/core/sheet";
@@ -1286,4 +1287,21 @@ it("renames a page, and goes back to the group's name when the name is cleared",
   expect(screen.getAllByText("Page 2: Artifacts")).toHaveLength(2);
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(screen.getAllByText("Page 2: Shiny things")).toHaveLength(2);
+});
+
+it("lifts the focused control above its neighbors, so none covers its outline", async () => {
+  const user = await loadDeck();
+  const style = document.createElement("style");
+  style.textContent = readFileSync("src/ui/styles.css", "utf8");
+  document.head.append(style);
+  try {
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const topic = screen.getByRole("button", { name: /^Theme/ });
+    expect(getComputedStyle(topic).zIndex).not.toBe("1");
+    topic.focus();
+    expect(getComputedStyle(topic).position).toBe("relative");
+    expect(getComputedStyle(topic).zIndex).toBe("1");
+  } finally {
+    style.remove();
+  }
 });

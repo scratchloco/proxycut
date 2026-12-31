@@ -23,6 +23,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 - Every pull request now adds its own line to this changelog. ([#43](https://github.com/scratchloco/proxymoxy/pull/43))
 - Paper presets are no longer in Settings. The one you were using stays in effect, and the others stay saved. The gap, bleed and back alignment are now in "Sheet measurements" under "Print format". ([#46](https://github.com/scratchloco/proxymoxy/pull/46) later made "Sheet measurements" its own topic.) ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
 - On a phone, a card gap that is too big for the paper no longer pushes Settings partly off the screen. Clicking outside a window closes it, unless that would lose something you entered. ([#47](https://github.com/scratchloco/proxymoxy/pull/47))
+- The keyboard focus outline shows on all four sides everywhere, including the topics in Settings, the toolbar and the card buttons. The earlier fix only covered menus. ([#48](https://github.com/scratchloco/proxymoxy/pull/48))
 
 ## December 29, 2026
 
