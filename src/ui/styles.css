@@ -47,6 +47,8 @@
   --paper-bad: #c4261d;
   /* Rounded like the card in the logo. Menus and dialogs curve more, so what is inside them fits. */
   --radius-control: 12px;
+  /* Rounds the ends of a button fully, up to 44px tall. One that wraps onto more lines keeps corners this size. */
+  --radius-button: 22px;
   --radius-panel: 18px;
   --shadow: 0 4px 20px rgb(0 0 0 / 6%);
   --shadow-float: 0 6px 24px rgb(0 0 0 / 18%);
@@ -94,7 +96,7 @@ button {
   min-height: 36px;
   padding: 4px 12px;
   border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-button);
   background: var(--surface);
   cursor: pointer;
 }
@@ -134,7 +136,7 @@ button.primary[aria-disabled="true"] {
   margin-right: 10px;
   padding: 4px 12px;
   border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-button);
   background: var(--surface);
   color: inherit;
   font: inherit;
@@ -148,6 +150,16 @@ button.link {
   background: none;
   color: var(--accent);
   text-decoration: underline;
+}
+
+/* Rows of a list or menu, and headings that fold. They only have a shape while pointed at or focused. */
+.logo button,
+.recent-decks li button,
+.saved-deck-open,
+.page-heading h3 button,
+.settings-topics li button,
+.menu [role^="menuitem"] {
+  border-radius: var(--radius-control);
 }
 
 a {
@@ -252,7 +264,6 @@ a {
   flex: none;
   min-height: 44px;
   padding: 4px 20px;
-  border-radius: 22px;
 }
 
 /* Leaves room for the whole example link on a phone. */
@@ -319,7 +330,7 @@ a {
   min-height: 40px;
   padding: 4px 16px;
   border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-button);
   background: var(--surface);
   color: inherit;
   font-weight: 600;
@@ -1299,7 +1310,6 @@ select {
   display: flex;
   align-items: center;
   padding: 4px 13px;
-  border-radius: var(--radius-control);
   color: inherit;
   text-decoration: none;
 }
@@ -1711,6 +1721,7 @@ button.quantity .tooltip {
   height: 44px;
   padding: 0;
   border-color: transparent;
+  background: none;
 }
 
 .icon-button svg {
@@ -1900,7 +1911,7 @@ legend.help-area {
   padding: 0;
   border-color: var(--control-line);
   border-left: 0;
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  border-radius: 0 var(--radius-button) var(--radius-button) 0;
 }
 
 /* Inside, because the edge of the window would cut it off. */
@@ -2184,7 +2195,7 @@ legend.help-area {
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-button);
   background: var(--surface);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--control-line);
