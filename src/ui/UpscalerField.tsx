@@ -38,7 +38,7 @@ export function UpscalerField({ upscaler, deck, onMessage, onChange }: UpscalerF
 
   return (
     <>
-      <fieldset className="mark-options upscaler-choices" disabled={busy}>
+      <fieldset className="mark-options described-choices" disabled={busy}>
         <legend className="visually-hidden">Upscaler</legend>
         {(Object.keys(UPSCALERS) as UpscalerId[]).map((option) => (
           <div key={option}>

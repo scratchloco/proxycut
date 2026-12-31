@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PanelDialog } from "./PanelDialog";
 
-export type SettingsTopicId = "format" | "measurements" | "test-sheet" | "card-back" | "upscaler" | "theme" | "backup";
+export type SettingsTopicId = "view" | "format" | "measurements" | "test-sheet" | "card-back" | "upscaler" | "theme" | "backup";
 
 export interface Topic<Id extends string> {
   id: Id;

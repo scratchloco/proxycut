@@ -10,7 +10,7 @@ It runs in your browser. There is nothing to install, and you do not need an acc
 
 1. **Paste an Archidekt deck link** and choose Get Deck. Private decks do not load.
    - **For a deck from Moxfield, MTGGoldfish or anywhere else,** copy the decklist there and choose "Paste a decklist instead". Lists with set codes and collector numbers get the exact versions. Some MTGGoldfish cards may ask you to confirm the version.
-2. **Check the pages.** Each US Letter sheet holds 8 cards, or 9 in portrait. Change quantities, remove cards, or drag them to another spot, from the list or on the pages, and undo anything.
+2. **Check the pages.** Each US Letter sheet holds 8 cards, or 9 in portrait. Change quantities or remove cards, and undo anything. In the Advanced view, you can also drag cards to another spot, from the list or on the pages.
 3. **Upscale the art** if you want sharper prints. This step is optional.
 4. **Choose Print / Export PDF.** You get one file for one-sided sheets and one for two-sided sheets, depending on what the deck needs.
 5. **Print at 100% with borderless off,** then cut with a Silhouette Cameo or by hand.
@@ -32,6 +32,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
 - **Choose how you cut.** Under "Print format" in Settings, pick Silhouette Cameo or Hand cut. The app also asks with your first deck. Each has its own settings, and switching keeps both. Hand cut sheets can be landscape (8 cards) or portrait (9 cards), with a gap between cards or none.
 - **Print with or without bleed.** The choice is under "Print format" in Settings. The cuts stay in the same place either way, so your Cameo cut file still fits.
+- **Choose a Simple or Advanced view.** Simple shows only the basics: adding and removing cards, quantities, art, upscaling and printing. Advanced adds the tools to filter, group, move and select several cards. New people start in Simple. Switch in Settings, under "View".
 - **Get help.** The "?" at the top right has steps for printing and cutting, fixes for common problems, and a short tour of the app. In Settings, tap the "?" beside a print setting to see what it does.
 
 ## Cut the cards

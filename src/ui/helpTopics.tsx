@@ -7,6 +7,8 @@ type HelpTopicId = "start" | "cards" | "sharper" | "print" | "cameo" | "hand" | 
 
 interface HelpContext {
   account: Account["status"];
+  /** The Simple view leaves out some of the tools that Help is about. */
+  isSimple: boolean;
   /** Opens Settings on one of its topics. */
   onSettings: (topic: SettingsTopicId) => void;
   /** Null while no deck is open. */
@@ -24,7 +26,7 @@ function Answer({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Everything in Help. The words for buttons and settings here have to match the ones on the screen. */
-export function helpTopics({ account, onSettings, onUpscale }: HelpContext): Topic<HelpTopicId>[] {
+export function helpTopics({ account, isSimple, onSettings, onUpscale }: HelpContext): Topic<HelpTopicId>[] {
   const settingsLink = (topic: SettingsTopicId, label: string): ReactNode => (
     <div>
       <button type="button" onClick={() => onSettings(topic)}>
@@ -75,18 +77,30 @@ export function helpTopics({ account, onSettings, onUpscale }: HelpContext): Top
               makes.
             </p>
           </Answer>
-          <Answer title="Move a card">
-            <p>Drag it to another spot or page. On a touch screen, hold the card first. You can also choose the Move button on a card.</p>
-          </Answer>
-          <Answer title="Put similar cards together">
-            <p>
-              Choose Group above the list, then a kind of card. &quot;Reset to fewest pages&quot; in the same window packs everything
-              together again.
-            </p>
-          </Answer>
-          <Answer title="Change several cards at once">
-            <p>Choose Select above the list, then the cards. The actions appear in a bar at the bottom.</p>
-          </Answer>
+          {isSimple ? (
+            <Answer title="Move or group cards">
+              <p>
+                These tools are in the Advanced view, and so are filtering the list and changing several cards at once. You can switch back at
+                any time.
+              </p>
+              {settingsLink("view", "Choose a view")}
+            </Answer>
+          ) : (
+            <>
+              <Answer title="Move a card">
+                <p>Drag it to another spot or page. On a touch screen, hold the card first. You can also choose the Move button on a card.</p>
+              </Answer>
+              <Answer title="Put similar cards together">
+                <p>
+                  Choose Group above the list, then a kind of card. &quot;Reset to fewest pages&quot; in the same window packs everything
+                  together again.
+                </p>
+              </Answer>
+              <Answer title="Change several cards at once">
+                <p>Choose Select above the list, then the cards. The actions appear in a bar at the bottom.</p>
+              </Answer>
+            </>
+          )}
           <Answer title="Get changes from Archidekt">
             <p>Choose the re-sync button beside the deck&apos;s name. You decide which changes to accept.</p>
           </Answer>
@@ -116,8 +130,8 @@ export function helpTopics({ account, onSettings, onUpscale }: HelpContext): Top
           </Answer>
           <Answer title="See which cards are done">
             <p>
-              Each card in the list has a mark for it. Choose one to compare the art before and after. Upscale icons, below the pages,
-              shows the same marks there.
+              Each card in the list has a mark for it. Choose one to compare the art before and after.
+              {!isSimple && " Upscale icons, below the pages, shows the same marks there."}
             </p>
           </Answer>
         </>
@@ -183,8 +197,9 @@ export function helpTopics({ account, onSettings, onUpscale }: HelpContext): Top
         <>
           <Answer title="Double-faced cards">
             <p>
-              They get their own two-sided pages, with each back behind its front. To print both faces on one side instead, select the card,
-              then choose More and &quot;Print both faces on one side&quot;.
+              They get their own two-sided pages, with each back behind its front. To print both faces on one side instead,{" "}
+              {isSimple && "switch to the Advanced view in Settings, "}select the card, then choose More and &quot;Print both faces on one
+              side&quot;.
             </p>
           </Answer>
           <Answer title="Save a sheet">
@@ -267,9 +282,13 @@ export function helpTopics({ account, onSettings, onUpscale }: HelpContext): Top
           <dd>Ctrl+Z or Cmd+Z</dd>
           <dt>Redo</dt>
           <dd>Ctrl+Shift+Z or Cmd+Shift+Z</dd>
-          <dt>Put selected cards on their own sheet</dt>
-          <dd>Ctrl+G or Cmd+G</dd>
-          <dt>Remove selected cards</dt>
+          {!isSimple && (
+            <>
+              <dt>Put selected cards on their own sheet</dt>
+              <dd>Ctrl+G or Cmd+G</dd>
+            </>
+          )}
+          <dt>{isSimple ? "Remove the selected card" : "Remove selected cards"}</dt>
           <dd>Delete</dd>
           <dt>Clear the selection</dt>
           <dd>Esc</dd>

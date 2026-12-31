@@ -13,6 +13,8 @@ interface CardListProps {
   ref: Ref<HTMLElement>;
   pages: readonly Page[];
   capacity: number;
+  /** Leaves out the tools to filter, group, move and select several cards. */
+  isSimple: boolean;
   /** Ids of the selected entries. */
   selected: ReadonlySet<string>;
   /** Several cards can be selected at once. */
@@ -62,13 +64,15 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
   const id = useId();
   const [filter, setFilter] = useState("");
   const [onlyUnsettled, setOnlyUnsettled] = useState(false);
-  const { selecting, stateOf } = actions;
-  const wanted = filter.trim();
+  const { isSimple, selecting, stateOf } = actions;
+  // A filter must never hide cards while its field is out of sight.
+  const wanted = isSimple ? "" : filter.trim();
+  const isUnsettledOnly = onlyUnsettled && !isSimple;
   const shown = pages
     .map((page) => ({
       page,
       rows: page.rows.filter(
-        (row) => (!wanted || matches(row, wanted)) && (!onlyUnsettled || !isCardSettled(row.card, stateOf)),
+        (row) => (!wanted || matches(row, wanted)) && (!isUnsettledOnly || !isCardSettled(row.card, stateOf)),
       ),
     }))
     .filter(({ rows }) => rows.length > 0);
@@ -77,16 +81,20 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
     <section ref={ref} className="card-list" aria-label="Cards by page" tabIndex={-1}>
       <h2 className="visually-hidden">Cards by page</h2>
       <div className="card-list-tools">
-        <label htmlFor={`${id}-filter`} className="visually-hidden">
-          Filter cards
-        </label>
-        <input
-          id={`${id}-filter`}
-          type="search"
-          placeholder="Filter cards"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-        />
+        {!isSimple && (
+          <>
+            <label htmlFor={`${id}-filter`} className="visually-hidden">
+              Filter cards
+            </label>
+            <input
+              id={`${id}-filter`}
+              type="search"
+              placeholder="Filter cards"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </>
+        )}
         <Menu
           label="Add Card"
           items={[
@@ -100,43 +108,47 @@ export function CardList({ ref, pages, capacity, onSearch, onAddCustom, onMyCard
           <span aria-hidden="true">+ </span>Add Card
         </Menu>
       </div>
-      <div className="card-list-options">
-        <label className="field-inline">
-          <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />
-          Only show cards that are not upscaled
-        </label>
-        <button
-          type="button"
-          className="group-cards"
-          aria-haspopup="dialog"
-          aria-label="Group cards"
-          title="Put cards of one kind on their own pages"
-          onClick={onGroup}
-        >
-          Group
-        </button>
-        <button
-          type="button"
-          className="select-toggle"
-          data-on={selecting}
-          aria-label={selecting ? "Done selecting" : "Select several cards"}
-          title={selecting ? "Done selecting (Esc)" : "Select several cards"}
-          onClick={() => onSelecting(!selecting)}
-        >
-          {selecting ? "Done" : "Select"}
-        </button>
-      </div>
-      <p role="status" className="hint filter-result">
-        {!wanted && onlyUnsettled && found === 0 && "Every card is upscaled or keeps its original art."}
-        {wanted && (found === 0 ? "No cards match" : `${plural(found, "card")} found`)}
-      </p>
+      {!isSimple && (
+        <>
+          <div className="card-list-options">
+            <label className="field-inline">
+              <input type="checkbox" checked={onlyUnsettled} onChange={(event) => setOnlyUnsettled(event.target.checked)} />
+              Only show cards that are not upscaled
+            </label>
+            <button
+              type="button"
+              className="group-cards"
+              aria-haspopup="dialog"
+              aria-label="Group cards"
+              title="Put cards of one kind on their own pages"
+              onClick={onGroup}
+            >
+              Group
+            </button>
+            <button
+              type="button"
+              className="select-toggle"
+              data-on={selecting}
+              aria-label={selecting ? "Done selecting" : "Select several cards"}
+              title={selecting ? "Done selecting (Esc)" : "Select several cards"}
+              onClick={() => onSelecting(!selecting)}
+            >
+              {selecting ? "Done" : "Select"}
+            </button>
+          </div>
+          <p role="status" className="hint filter-result">
+            {!wanted && isUnsettledOnly && found === 0 && "Every card is upscaled or keeps its original art."}
+            {wanted && (found === 0 ? "No cards match" : `${plural(found, "card")} found`)}
+          </p>
+        </>
+      )}
       {shown.map(({ page, rows }) => (
         <PageSection
           key={`${page.sides}-${page.index}`}
           page={page}
           rows={rows}
           capacity={capacity}
-          isFiltered={wanted !== "" || onlyUnsettled}
+          isFiltered={wanted !== "" || isUnsettledOnly}
           {...actions}
         />
       ))}
@@ -176,20 +188,22 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
         <span className="count">
           {page.slots.length}/{capacity} slots{settled > 0 && `, ${settled} upscaled`}
         </span>
-        <Menu
-          label={`More for page ${page.number}`}
-          className="more"
-          items={[
-            ...(actions.selecting ? [{ label: "Select page", onSelect: () => onSelectPage(page) }] : []),
-            { label: "Rename page", onSelect: () => onRenamePage(page) },
-            { label: "Add a blank slot", disabled: !canAddBlank(page), onSelect: () => onAddBlank(page) },
-            { label: "Clear page", onSelect: () => onClearPage(page) },
-          ]}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 12h.01M12 12h.01M18 12h.01" />
-          </svg>
-        </Menu>
+        {!actions.isSimple && (
+          <Menu
+            label={`More for page ${page.number}`}
+            className="more"
+            items={[
+              ...(actions.selecting ? [{ label: "Select page", onSelect: () => onSelectPage(page) }] : []),
+              { label: "Rename page", onSelect: () => onRenamePage(page) },
+              { label: "Add a blank slot", disabled: !canAddBlank(page), onSelect: () => onAddBlank(page) },
+              { label: "Clear page", onSelect: () => onClearPage(page) },
+            ]}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 12h.01M12 12h.01M18 12h.01" />
+            </svg>
+          </Menu>
+        )}
       </div>
       {open && (
         <ul>
@@ -212,7 +226,7 @@ type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "onRenamePage
 /** Parts of a row that already do something. A click anywhere else selects the card. */
 const HAS_OWN_CLICK = "a, button, label, [role=menu]";
 
-function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, madeByOther, onCompare, printBleed }: CardRowProps) {
+function CardRow({ row, page, free, isSimple, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, madeByOther, onCompare, printBleed }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
@@ -331,7 +345,9 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
           {hasVersions(card) && (
             <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" onClick={() => onPickVersion(row)} />
           )}
-          <IconButton icon="move" label={`Move ${name} to another page`} tip="Move, or drag the card" onClick={() => onMove(row, page)} />
+          {!isSimple && (
+            <IconButton icon="move" label={`Move ${name} to another page`} tip="Move, or drag the card" onClick={() => onMove(row, page)} />
+          )}
           <IconButton icon="remove" label={`Remove ${name} from page ${page.number}`} tip="Remove" onClick={() => onRemove(row)} />
         </div>
         <QuantityMenu
