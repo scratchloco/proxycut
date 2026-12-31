@@ -11,7 +11,7 @@ interface ImageUris {
   png?: string;
 }
 
-/** The parts of a Scryfall card that DummyDeck reads. */
+/** The parts of a Scryfall card that ProxyCut reads. */
 export interface ScryfallCard {
   id: string;
   name: string;
@@ -94,7 +94,7 @@ async function ask(url: string, signal?: AbortSignal, init: RequestInit = {}): P
 async function readList(response: Response): Promise<{ data: ScryfallCard[]; next: string | null }> {
   if (response.status === 404) return { data: [], next: null };
   const body = (await response.json()) as { data?: ScryfallCard[]; has_more?: boolean; next_page?: string };
-  if (!Array.isArray(body.data)) throw new ImportError("Scryfall sent an answer DummyDeck does not recognize.");
+  if (!Array.isArray(body.data)) throw new ImportError("Scryfall sent an answer ProxyCut does not recognize.");
   return { data: body.data, next: (body.has_more && body.next_page) || null };
 }
 
@@ -123,12 +123,12 @@ export async function findChoices(card: DeckCard, signal?: AbortSignal): Promise
   }
   const response = await ask(`${API}cards/${encodeURIComponent(printing.scryfallId)}`, signal);
   const { prints_search_uri: prints } = (await response.json()) as Partial<ScryfallCard>;
-  if (!prints) throw new ImportError("Scryfall sent an answer DummyDeck does not recognize.");
+  if (!prints) throw new ImportError("Scryfall sent an answer ProxyCut does not recognize.");
   return moreChoices(prints, signal);
 }
 
 export async function moreChoices(url: string, signal?: AbortSignal): Promise<Choices> {
-  if (!url.startsWith(API)) throw new ImportError("Scryfall sent an answer DummyDeck does not recognize.");
+  if (!url.startsWith(API)) throw new ImportError("Scryfall sent an answer ProxyCut does not recognize.");
   const { data, next } = await readList(await ask(url, signal));
   const found = data.flatMap((card): Choice[] => {
     const printing = printingFrom(card);

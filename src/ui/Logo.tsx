@@ -9,18 +9,18 @@ export function Logo({ large = false, onHome }: LogoProps) {
   const logo = (
     <>
       <svg viewBox="80 20 352 472" aria-hidden="true">
-        <rect className="logo-frame" x="96.5" y="36" width="319" height="440" rx="32" />
-        <path className="logo-letter" d="M178 142.6h66a109.6 112.8 0 0 1 0 225.6h-66a16 16 0 0 1-16-16V158.6a16 16 0 0 1 16-16zM219 195.4v120h21a57.6 60 0 0 0 0-120z" />
+        <rect className="logo-frame" x="96.5" y="35" width="319" height="442" rx="34" />
+        <path className="logo-letter" d="M201.2 141.2h71.1a67.1 75.6 0 0 1 0 151.2h-49.5v56.1a22.3 22.3 0 0 1-44.6 0V164.2a23 23 0 0 1 23-23zM222.8 184.5v64.3h45.8a25.4 32.15 0 0 0 0-64.3z" />
       </svg>
       <span>
-        Dummy<b>Deck</b>
+        Proxy<b>Cut</b>
       </span>
     </>
   );
   return (
     <h1 className="logo" data-large={large}>
       {onHome ? (
-        <button type="button" aria-label="DummyDeck, go to the opening page" title="Opening page" onClick={onHome}>
+        <button type="button" aria-label="ProxyCut, go to the opening page" title="Opening page" onClick={onHome}>
           {logo}
         </button>
       ) : (

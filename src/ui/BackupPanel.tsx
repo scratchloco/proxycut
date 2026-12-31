@@ -30,7 +30,7 @@ export function BackupPanel({ library, papers, onPapers, onRestored }: BackupPan
 
   const backUp = async (): Promise<string> => {
     const file = await library.backup(papers === STARTING_PAPERS ? null : papers);
-    save(`dummydeck-backup-${new Date().toISOString().slice(0, 10)}.json`, "application/json", file);
+    save(`proxycut-backup-${new Date().toISOString().slice(0, 10)}.json`, "application/json", file);
     return "Backup downloaded";
   };
 

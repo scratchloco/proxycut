@@ -57,7 +57,7 @@ export function cardGroups(deck: Deck, capacity: number): { types: CardGroup[]; 
   };
 }
 
-/** Scryfall ids of cards that were saved before DummyDeck kept their traits. */
+/** Scryfall ids of cards that were saved before ProxyCut kept their traits. */
 export const withoutTraits = (deck: Deck): string[] => [
   ...new Set(
     printedEntries(deck).flatMap((e) => {

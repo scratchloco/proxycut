@@ -1153,7 +1153,7 @@ it("goes back to the opening page from the logo without losing anything", async 
   await user.click(screen.getByRole("button", { name: "Remove Card 1 from page 1" }));
   const before = bothViews();
   // Right away, while the change may still be saving.
-  await user.click(screen.getByRole("button", { name: "DummyDeck, go to the opening page" }));
+  await user.click(screen.getByRole("button", { name: "ProxyCut, go to the opening page" }));
   expect(document.activeElement).toBe(screen.getByLabelText(LINK_FIELD));
   await waitFor(() => expect(location.hash).toBe(""));
   await user.keyboard("{Control>}z{/Control}");
@@ -1168,7 +1168,7 @@ it("keeps a deck that could not be saved within reach of the opening page", asyn
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   tables.put = () => Promise.reject(new DOMException("", "QuotaExceededError"));
   const user = await loadDeck();
-  await user.click(screen.getByRole("button", { name: "DummyDeck, go to the opening page" }));
+  await user.click(screen.getByRole("button", { name: "ProxyCut, go to the opening page" }));
   await user.click(screen.getByRole("button", { name: "Go back to Pasted decklist" }));
   expect(bothViews().list.flat()).toContain("Card 1");
 });
