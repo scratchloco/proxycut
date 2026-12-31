@@ -1162,28 +1162,6 @@ select {
   background: var(--warning-soft);
 }
 
-.moving {
-  width: 100%;
-  text-align: start;
-}
-
-.moving-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.moving-actions a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-}
-
-.moving p:empty {
-  display: none;
-}
-
 /* Focus lands here after a load or removal, only to give the next Tab press a starting point. */
 :is(.card-list, .canvas):focus-visible {
   outline: none;

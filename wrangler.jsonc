@@ -8,10 +8,12 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // The app's address. The old one, proxymoxy.recasper.workers.dev, stays on, because decks saved there
-  // without a login can only be copied from there. It comes from the name above, so that has to stay too.
+  // The app's only address. The name above is from before it was called ProxyCut. It stays, because the
+  // accounts belong to it.
   "routes": [{ "pattern": "proxycut.com", "custom_domain": true }],
-  "workers_dev": true,
+  "workers_dev": false,
+  // Pull request previews still get an address of their own.
+  "preview_urls": true,
   // Holds the decks of people who log in, one place for each person.
   "migrations": [{ "tag": "accounts", "new_sqlite_classes": ["Account"] }],
   // Whose logins to believe. Not secret: Cloudflare shows both in the address of the login page. Without

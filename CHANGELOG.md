@@ -6,7 +6,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 ### Features
 
-- **ProxyCut is now at proxycut.com.** The old address still works. It has a button that copies the decks, images and print settings saved in your browser to the new address. If you log in, your account's decks are at both. ([#57](https://github.com/scratchloco/proxycut/pull/57))
+- **ProxyCut is now at proxycut.com.** The old address still works. It has a button that copies the decks, images and print settings saved in your browser to the new address. If you log in, your account's decks are at both. ([#58](https://github.com/scratchloco/proxycut/pull/58) later turned off the old address and removed the button.) ([#57](https://github.com/scratchloco/proxycut/pull/57))
 - **Hide the card list for larger pages.** Use the tab on the edge of the list. The pages grow into the space, and return to their earlier size when you show the list again. You can still select cards and act on them while it is hidden. ([#53](https://github.com/scratchloco/proxymoxy/pull/53))
 
 ### Small changes and fixes
@@ -14,6 +14,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - Tooltips now show on a card's quantity, in the list and on the page, and on its upscale status, small picture ("Change art") and set name ("View on Scryfall"). ([#54](https://github.com/scratchloco/proxymoxy/pull/54))
 - Click any empty space in a card's row in the list to select it, not just its name. The buttons, art and links in the row work as before. ([#55](https://github.com/scratchloco/proxymoxy/pull/55))
 - The page preview now starts at "Fit width" instead of 100%, so a page fills the space beside the card list. "Zoom in" is off at that size, because a page cannot get any wider. ([#56](https://github.com/scratchloco/proxymoxy/pull/56))
+- The old address, proxymoxy.recasper.workers.dev, is off. proxycut.com is the only address. ([#58](https://github.com/scratchloco/proxycut/pull/58))
 
 ## December 30, 2026
 

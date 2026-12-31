@@ -15,14 +15,12 @@ export const Opening = () => (
 interface AppProps {
   library: Library;
   account?: Account;
-  /** This browser's own decks, on the old address only, where people are asked to take them to the new one. */
-  oldDecks?: Library;
 }
 
 const NO_ACCOUNTS: Account = { status: "off" };
 
 /** Opens what was saved, then shows the app. */
-export function App({ library, account = NO_ACCOUNTS, oldDecks }: AppProps) {
+export function App({ library, account = NO_ACCOUNTS }: AppProps) {
   const [start, setStart] = useState<Startup | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
@@ -51,7 +49,7 @@ export function App({ library, account = NO_ACCOUNTS, oldDecks }: AppProps) {
       </main>
     );
   }
-  return start ? <Editor library={library} account={account} start={start} oldDecks={oldDecks} /> : <Opening />;
+  return start ? <Editor library={library} account={account} start={start} /> : <Opening />;
 }
 
 async function readSaved(library: Library): Promise<Startup> {

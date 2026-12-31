@@ -4,8 +4,6 @@ ProxyCut turns a Magic: The Gathering decklist into sheets you can print and cut
 
 **Open it here: [proxycut.com](https://proxycut.com)**
 
-If you used it at proxymoxy.recasper.workers.dev, open that address once more and choose "Copy my decks to proxycut.com".
-
 It runs in your browser. There is nothing to install, and you do not need an account.
 
 ## Make a deck
@@ -72,7 +70,7 @@ ProxyCut runs on Cloudflare's free plan, as a page plus a small helper that fetc
 npm run deploy
 ```
 
-The address is under `routes` in `wrangler.jsonc`, and its domain has to be in your Cloudflare account. For a copy of your own, change it, or remove `routes` to use only the free workers.dev address.
+The address is under `routes` in `wrangler.jsonc`, and its domain has to be in your Cloudflare account. For a copy of your own, change it, or remove `routes` and set `workers_dev` to `true` to use the free workers.dev address.
 
 ### Let people log in
 
