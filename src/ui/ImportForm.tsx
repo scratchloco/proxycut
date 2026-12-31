@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
 import { ImportError } from "../import/errors";
-import type { Deck } from "../core/deck";
+import { withName, type Deck } from "../core/deck";
 import { archidektDeckId } from "../import/archidekt";
 import { explainLink, importDeck } from "../import/importDeck";
 
@@ -17,6 +17,7 @@ const isList = (text: string): boolean => text.trim().includes("\n");
 export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFormProps) {
   const id = useId();
   const [text, setText] = useState("");
+  const [name, setName] = useState("");
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -39,7 +40,9 @@ export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFo
       }
       const imported = await importDeck(pasted, { signal: controller.signal, onProgress: setProgress });
       setText("");
-      onLoad(imported);
+      setName("");
+      const wanted = name.trim();
+      onLoad(wanted ? withName(imported, wanted) : imported);
     } catch (problem) {
       if (controller.signal.aborted) return;
       if (!(problem instanceof ImportError)) console.error(problem);
@@ -130,6 +133,7 @@ export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFo
     <form
       className="import"
       aria-busy={progress !== null}
+      data-keep-open={text.trim() || name.trim() ? "your decklist is not loaded yet" : undefined}
       onSubmit={onSubmit}
     >
       <label htmlFor={`${id}-text`}>Archidekt link or decklist</label>
@@ -143,6 +147,8 @@ export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFo
         rows={4}
         aria-describedby={`${id}-hint ${id}-error`}
       />
+      <label htmlFor={`${id}-name`}>Deck name (optional)</label>
+      <input id={`${id}-name`} type="text" autoComplete="off" value={name} onChange={({ target }) => setName(target.value)} />
       {problem}
       <div className="import-actions">
         {loadButton}

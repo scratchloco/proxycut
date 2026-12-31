@@ -121,7 +121,7 @@ export function DeckPrintPanel({
   };
 
   return (
-    <div className="print-files">
+    <div className="print-files" data-keep-open={progress ? "your PDF is still being made" : undefined}>
       {before && newCards && (
         <fieldset className="print-choice" disabled={progress !== null}>
           <legend>What to print</legend>
@@ -225,7 +225,7 @@ export function DeckPrintPanel({
       )}
       {blurry > 0 && <p>{plural(blurry, "card has a", "cards have a")} blurry scan. You can print anyway.</p>}
       <p>
-        Print format: <strong>{`${CUTTING[sheet.cutting]}. ${layoutName(sheet)}`}</strong>{" "}
+        Print format: <strong>{`${CUTTING[sheet.cutting]}. ${layoutName(sheet)}${sheet.printBleed ? "" : ", no bleed"}`}</strong>{" "}
         <button type="button" className="link" aria-label="Change print format in settings" onClick={onSettings}>
           Change
         </button>

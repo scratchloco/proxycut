@@ -40,7 +40,7 @@ interface Band {
   size: number;
 }
 
-/** Empty paper between its edge and the bleed: at the left and right, and above and below the cards. */
+/** Empty paper between its edge and what prints of the cards: at the left and right, and above and below the cards. */
 const roomAround = ({ bleeds }: SheetLayout): { sides: number; ends: number } => ({
   sides: Math.min(...bleeds.map((b) => b.x)),
   ends: Math.min(...bleeds.map((b) => b.y)),
@@ -116,8 +116,8 @@ export function cutMarks(layout: SheetLayout, used: readonly number[], settings:
 
   for (const index of new Set(used)) {
     const slot = layout.slots[index];
-    const bleed = layout.bleeds[index];
-    if (!slot || !bleed) throw new Error(`The sheet has no slot ${index}`);
+    const cell = layout.cells[index];
+    if (!slot || !cell) throw new Error(`The sheet has no slot ${index}`);
     const right = slot.x + slot.width;
     const bottom = slot.y + slot.height;
     const column = index % columns;
@@ -126,10 +126,10 @@ export function cutMarks(layout: SheetLayout, used: readonly number[], settings:
     const band = (cut: number, size: number, isBefore: boolean, shared: boolean): Band =>
       shared ? { at: cut - thickness / 2, size: thickness } : { at: isBefore ? cut - size : cut, size };
     const edges = [
-      { cut: slot.x, room: slot.x - bleed.x, isBefore: true, shared: isShared && column > 0, isUpright: true },
-      { cut: right, room: bleed.x + bleed.width - right, isBefore: false, shared: isShared && column < columns - 1, isUpright: true },
-      { cut: slot.y, room: slot.y - bleed.y, isBefore: true, shared: isShared && row > 0, isUpright: false },
-      { cut: bottom, room: bleed.y + bleed.height - bottom, isBefore: false, shared: isShared && row < rows - 1, isUpright: false },
+      { cut: slot.x, room: slot.x - cell.x, isBefore: true, shared: isShared && column > 0, isUpright: true },
+      { cut: right, room: cell.x + cell.width - right, isBefore: false, shared: isShared && column < columns - 1, isUpright: true },
+      { cut: slot.y, room: slot.y - cell.y, isBefore: true, shared: isShared && row > 0, isUpright: false },
+      { cut: bottom, room: cell.y + cell.height - bottom, isBefore: false, shared: isShared && row < rows - 1, isUpright: false },
     ];
     for (const { cut, room, isBefore, shared, isUpright } of edges) {
       const along = isUpright ? { at: slot.y, size: slot.height } : { at: slot.x, size: slot.width };
@@ -144,7 +144,8 @@ export function cutMarks(layout: SheetLayout, used: readonly number[], settings:
   const besideCards = [...black.values()];
   const inMargin = [...lines.values()];
   if (color === "contrast") return { black: [...besideCards, ...inMargin], white: [...white.values()], colored: [] };
-  // Light green is hard to see on white paper, so its lines in the margin stay black.
+  // Light green is hard to see on white paper, so only marks on the bleed print in it.
+  if (color === "green" && !settings.printBleed) return { black: [...besideCards, ...inMargin], white: [], colored: [] };
   if (color === "green") return { black: inMargin, white: [], colored: besideCards };
   return { black: [], white: [], colored: [...besideCards, ...inMargin] };
 }

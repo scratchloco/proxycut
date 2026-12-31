@@ -96,6 +96,18 @@ describe("marks for cutting by hand", () => {
     }
   });
 
+  it("stay in place without bleed, and never print light green on white paper", () => {
+    const sheet: SheetSettings = { ...HAND_SHEET, printBleed: false };
+    const plain = layOutSheet(sheet);
+    expect(plain.bleeds).toEqual(layout.slots);
+    // The same cut file fits either way.
+    expect(cutFileDxf(plain)).toBe(cutFileDxf(layout));
+    const besideCards = (marks: Rect[]) => marks.filter((m) => !inMargin(m));
+    expect(besideCards(cutMarks(plain, all, sheet).black)).toEqual(besideCards(cutMarks(layout, all, HAND_SHEET).black));
+    const green = cutMarks(plain, all, { ...sheet, cutMarkLook: { ...sheet.cutMarkLook, color: "green" } });
+    expect([green.black.length > 0, green.white, green.colored]).toEqual([true, [], []]);
+  });
+
   it("line up with all 12 cuts from both ends", () => {
     expect(cutMarks(layout, all, HAND_SHEET).black.filter(inMargin)).toHaveLength(24);
   });

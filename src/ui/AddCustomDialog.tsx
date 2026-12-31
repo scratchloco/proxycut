@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { cardName, type DeckCard } from "../core/cards";
 import { customCard, pictureWarnings, type Picture } from "../core/customCard";
 import { MAX_COPIES } from "../core/deck";
 import type { SheetSettings } from "../core/sheet";
 import { CardImage } from "./CardImage";
 import { readPicture } from "./readPicture";
+import { Modal } from "./Modal";
 
 interface AddCustomDialogProps {
   sheet: SheetSettings;
@@ -28,10 +29,8 @@ export function AddCustomDialog({ sheet, card, canKeep, onAdd, onClose }: AddCus
   const [name, setName] = useState(card ? cardName(card) : "");
   const [hasBleed, setHasBleed] = useState(false);
   const [bleedSize, setBleedSize] = useState(USUAL_BLEED);
+  const [edited, setEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   const { width, height, cornerRadius } = sheet.card;
   const bleed = hasBleed && Number.isFinite(bleedSize) ? bleedSize : 0;
@@ -47,11 +46,13 @@ export function AddCustomDialog({ sheet, card, canKeep, onAdd, onClose }: AddCus
   };
 
   return (
-    <dialog ref={dialog} className="move-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>{card ? `Add a picture of ${cardName(card)}` : "Add a custom card"}</h2>
       {card && <p>Every copy of this card uses it. A re-sync keeps your picture.</p>}
       <form
         className="custom-form"
+        data-keep-open={edited ? "this card is not added yet" : undefined}
+        onChange={() => setEdited(true)}
         onSubmit={(event) => {
           event.preventDefault();
           if (!front) {
@@ -167,6 +168,6 @@ export function AddCustomDialog({ sheet, card, canKeep, onAdd, onClose }: AddCus
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

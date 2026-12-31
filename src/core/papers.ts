@@ -40,14 +40,15 @@ export const withSheet = (papers: Papers, sheet: SheetSettings): Papers => withP
 
 /**
  * Switches between the Cameo and cutting by hand. Each keeps its own settings, except for what depends
- * on the printer alone: the alignment of the backs, and the label in the margin.
+ * on the printer alone, and what prints the same either way: the alignment of the backs, the label in the
+ * margin, and whether there is bleed.
  */
 export function withCutting(papers: Papers, cutting: Cutting): Papers {
   const { sheet, resting } = activePaper(papers);
   if (sheet.cutting === cutting) return papers;
-  const { labels, back, portraitBack } = sheet;
+  const { labels, printBleed, back, portraitBack } = sheet;
   const next = resting ?? withLayout(sheet, { portrait: false, touching: false });
-  return withPaper(papers, { sheet: { ...next, cutting, labels, back, portraitBack }, resting: sheet });
+  return withPaper(papers, { sheet: { ...next, cutting, labels, printBleed, back, portraitBack }, resting: sheet });
 }
 
 /** Copies the paper in use under a new name, and switches to the copy. */

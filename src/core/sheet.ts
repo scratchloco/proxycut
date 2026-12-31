@@ -64,6 +64,8 @@ export interface SheetSettings {
   touching: boolean;
   /** Bleed on the outside of the block of cards. */
   outerBleed: number;
+  /** Prints art past the edges of each card. Without it, the cards and cuts stay where they are. */
+  printBleed: boolean;
   marks: {
     /** From the paper's edge to the outside of each mark. */
     inset: number;
@@ -95,6 +97,7 @@ export const LETTER_SHEET: SheetSettings = {
   gap: 1.25,
   touching: false,
   outerBleed: 0.625,
+  printBleed: true,
   marks: { inset: 10, squareSize: 5, armLength: 8, lineThickness: 1 },
   back: { right: 0, down: 0, clockwiseDegrees: 0 },
   portraitBack: { right: 0, down: 0, clockwiseDegrees: 0 },
@@ -135,7 +138,9 @@ export interface SheetLayout {
   paper: Rect;
   /** Finished cards, left to right and top to bottom. */
   slots: readonly Rect[];
-  /** Each card with its bleed. Neighbours meet halfway across the gap. */
+  /** Each card with the space around it. Neighbours meet halfway across the gap. */
+  cells: readonly Rect[];
+  /** What prints of each card: its whole cell, or only the card when bleed is off. */
   bleeds: readonly Rect[];
   /** Solid black shapes. The two corner marks are made of two bars each. */
   marks: readonly Rect[];
@@ -151,7 +156,7 @@ export function layOutSheet(settings: SheetSettings): SheetLayout {
   const top = (paper.height - rows * card.height - (rows - 1) * gap) / 2;
 
   const slots: Rect[] = [];
-  const bleeds: Rect[] = [];
+  const cells: Rect[] = [];
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       const x = left + column * (card.width + gap);
@@ -161,7 +166,7 @@ export function layOutSheet(settings: SheetSettings): SheetLayout {
       const east = column === columns - 1 ? outerBleed : gap / 2;
       const north = row === 0 ? outerBleed : gap / 2;
       const south = row === rows - 1 ? outerBleed : gap / 2;
-      bleeds.push({
+      cells.push({
         x: x - west,
         y: y - north,
         width: card.width + west + east,
@@ -176,7 +181,8 @@ export function layOutSheet(settings: SheetSettings): SheetLayout {
   return {
     paper: { x: 0, y: 0, width: paper.width, height: paper.height },
     slots,
-    bleeds,
+    cells,
+    bleeds: settings.printBleed ? cells : slots,
     marks: [
       { x: inset, y: inset, width: squareSize, height: squareSize },
       { x: right - armLength, y: inset, width: armLength, height: lineThickness },
@@ -209,11 +215,11 @@ export function sheetProblems(settings: SheetSettings): string[] {
     rect.x + rect.width <= layout.paper.width &&
     rect.y + rect.height <= layout.paper.height;
   const problems: string[] = [];
-  if (!layout.bleeds.every(inside)) problems.push("The cards and their bleed do not fit on the paper.");
+  if (!layout.bleeds.every(inside)) problems.push(`The cards ${settings.printBleed ? "and their bleed " : ""}do not fit on the paper.`);
   if (settings.cutting !== "cameo") return problems;
   if (!layout.marks.every(inside)) problems.push("The registration marks do not fit on the paper.");
   if (layout.marks.some((mark) => layout.bleeds.some((bleed) => overlaps(mark, bleed)))) {
-    problems.push("A card's bleed runs into a registration mark, so the cutter may misread it.");
+    problems.push(`A card${settings.printBleed ? "'s bleed" : ""} runs into a registration mark, so the cutter may misread it.`);
   }
   return problems;
 }

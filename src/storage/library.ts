@@ -1,4 +1,4 @@
-import { countCards, type Deck } from "../core/deck";
+import { countCards, withName, type Deck } from "../core/deck";
 import {
   FORMAT,
   mapOwnPictures,
@@ -47,6 +47,9 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
   const known = new Map<string, { id: string; revision: number; deck: Deck }>();
   /** Saves that failed. An online one may still have arrived, and must not look like another device's change. */
   const failed = new Map<string, { id: string; revision: number; updatedAt: string; separateCopy: boolean }>();
+
+  const notSaved = (): SavedDataError =>
+    new SavedDataError(`That deck is not saved in ${tables.online ? "your account" : "this browser"}.`);
 
   async function savePictures(saved: SavedDeck["deck"]): Promise<void> {
     const wanted = picturesIn(saved);
@@ -123,7 +126,7 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
 
     async open(id: string): Promise<OpenedDeck> {
       const stored = await tables.get("decks", id);
-      if (stored === undefined) throw new SavedDataError(`That deck is not saved in ${tables.online ? "your account" : "this browser"}.`);
+      if (stored === undefined) throw notSaved();
       const saved = readSavedDeck(stored);
       let lostPictures = 0;
       const urls = new Map<string, string>();
@@ -156,6 +159,22 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
       );
       return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     },
+
+    /** Names a saved deck that is not open. */
+    rename: (id: string, name: string): Promise<void> =>
+      tables.alone(async () => {
+        const rename = async (): Promise<void> => {
+          const stored = await tables.get("decks", id);
+          if (stored === undefined) throw notSaved();
+          const saved = readSavedDeck(stored);
+          await tables.put("decks", id, { ...saved, revision: saved.revision + 1, updatedAt: now().toISOString(), deck: withName(saved.deck, name) });
+        };
+        // Another device can change the deck in between. Looking again gets that change too.
+        await rename().catch((problem: unknown) => {
+          if (!(problem instanceof ChangedElsewhereError)) throw problem;
+          return rename();
+        });
+      }),
 
     remove: (id: string): Promise<void> => tables.alone(() => tables.remove("decks", id)),
 
@@ -234,8 +253,8 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
 
 export type Library = ReturnType<typeof createLibrary>;
 
-function withoutId({ name, cards, entries, includeBasicLands, cardBack, notes, source, pageLabels, printed, isList }: Deck): SavedDeck["deck"] {
-  const extras = { ...(pageLabels && { pageLabels }), ...(printed && { printed }), ...(isList && { isList }) };
+function withoutId({ name, cards, entries, includeBasicLands, cardBack, notes, source, pageLabels, printed, isList, named }: Deck): SavedDeck["deck"] {
+  const extras = { ...(pageLabels && { pageLabels }), ...(printed && { printed }), ...(isList && { isList }), ...(named && { named }) };
   return { name, cards, entries, includeBasicLands, cardBack, notes, source, ...extras };
 }
 

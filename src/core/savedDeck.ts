@@ -292,6 +292,7 @@ export function readSavedDeck(value: unknown): SavedDeck {
       ...(deck["pageLabels"] !== undefined && { pageLabels: list(deck["pageLabels"], "page name").map(readPageLabel) }),
       ...(deck["printed"] !== undefined && { printed: readPrinted(deck["printed"]) }),
       ...(deck["isList"] === true && { isList: true as const }),
+      ...(deck["named"] === true && { named: true as const }),
     },
   };
 }

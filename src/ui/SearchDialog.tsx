@@ -4,6 +4,7 @@ import { MAX_COPIES } from "../core/deck";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { findByName } from "../import/scryfall";
+import { Modal } from "./Modal";
 
 interface SearchDialogProps {
   /** Adds copies and returns what happened, in words. */
@@ -36,7 +37,6 @@ export function SearchDialog({ onAdd, onClose }: SearchDialogProps) {
   const search = text.trim();
 
   useEffect(() => {
-    dialog.current?.showModal();
     field.current?.focus();
   }, []);
   useEffect(() => {
@@ -80,7 +80,7 @@ export function SearchDialog({ onAdd, onClose }: SearchDialogProps) {
   };
 
   return (
-    <dialog ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog picker versions" aria-labelledby={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>Add a card by name</h2>
       <p>Cards you add go at the end, and a re-sync leaves them alone. You can change their art later.</p>
       <form
@@ -157,6 +157,6 @@ export function SearchDialog({ onAdd, onClose }: SearchDialogProps) {
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

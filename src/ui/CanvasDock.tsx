@@ -12,8 +12,6 @@ export const pageWidth = (zoom: Zoom): string => (zoom === "fit" ? "100%" : `${(
 interface CanvasDockProps {
   zoom: Zoom;
   onZoom: (zoom: Zoom) => void;
-  showBleed: boolean;
-  onShowBleed: (on: boolean) => void;
   /** Each card on the pages has an icon that says whether it is upscaled. */
   showStatus: boolean;
   onShowStatus: (on: boolean) => void;
@@ -23,8 +21,6 @@ interface CanvasDockProps {
 export function CanvasDock({
   zoom,
   onZoom,
-  showBleed,
-  onShowBleed,
   showStatus,
   onShowStatus,
 }: CanvasDockProps) {
@@ -48,9 +44,6 @@ export function CanvasDock({
       {/* Next to the zoom, where a phone has room for it without another line. */}
       <button type="button" aria-pressed={showStatus} title="Shows on each card if it is upscaled. Does not print." onClick={() => onShowStatus(!showStatus)}>
         Upscale icons
-      </button>
-      <button type="button" aria-pressed={showBleed} onClick={() => onShowBleed(!showBleed)}>
-        Bleed
       </button>
     </div>
   );

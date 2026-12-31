@@ -15,7 +15,6 @@ interface PagePreviewProps {
   layout: SheetLayout;
   cardBack: CardFace | null;
   sheet: SheetSettings;
-  showBleed: boolean;
   stateOf: StateOf;
   showStatus: boolean;
   /** Ids of the selected entries. */
@@ -63,7 +62,6 @@ function Sheet({
   layout,
   sheet,
   cardBack,
-  showBleed,
   stateOf,
   showStatus,
   selected,
@@ -119,7 +117,7 @@ function Sheet({
             <rect {...centered(rectAt(layout.slots, 0))} rx={cornerRadius} />
           </clipPath>
         </defs>
-        {showBleed && placed.map(({ slot }) => <rect key={slot} className="bleed" {...rectAt(layout.bleeds, slot)} />)}
+        {placed.map(({ slot }) => <rect key={slot} className="bleed" {...rectAt(layout.bleeds, slot)} />)}
         {layout.slots.map((slot, i) => (
           <rect key={i} className="slot" {...slot} rx={cornerRadius} />
         ))}

@@ -23,12 +23,14 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Add cards.** Search by name, add custom cards, or add the tokens your deck makes.
 - **Keep your own cards.** When you are logged in, custom cards you add are saved to My cards, apart from any deck. Add them to other decks, or print them by themselves.
 - **Group cards by type.** Choose Group, then a kind of card, such as nonbasic lands or full art. All of them move to their own pages, named after the group. "Reset to fewest pages" packs everything together again.
+- **Name your decks.** Give a list a name when you paste it, or rename any deck from the menu under its title. A re-sync keeps a name you chose.
 - **Name your pages.** Choose "Rename page" from a page's menu in the card list. The page number stays beside the name.
 - **Print backs.** Double-faced cards print with each back placed behind its front, or with both faces on one side. You can also add your own card back image.
 - **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
 - **Keep up with your deck.** Re-sync a deck from Archidekt, then choose which changes to accept.
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
 - **Choose how you cut.** Under "Print format" in Settings, pick Silhouette Cameo or Hand cut. Each has its own settings, and switching keeps both. Hand cut sheets can be landscape (8 cards) or portrait (9 cards), with a gap between cards or none.
+- **Print with or without bleed.** The choice is under "Print format" in Settings. The cuts stay in the same place either way, so your Cameo cut file still fits.
 - **Learn what each print setting does.** Tap the "?" beside it in Settings.
 
 ## Cut the cards

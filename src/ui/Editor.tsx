@@ -204,7 +204,6 @@ export function Editor({ library, account, start }: { library: Library; account:
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks or one is deleted, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
-  const [showBleed, setShowBleed] = useState(true);
   const [zoom, setZoom] = useState<Zoom>(100);
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const upscaler = useUpscaler(library.upscaled, sheet.card);
@@ -610,7 +609,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       openId={isEditing ? saving.savedId : null}
       savedCount={saving.count + restores}
       onOpen={openSaved}
-      onRemoved={() => setRestores((n) => n + 1)}
+      onChanged={() => setRestores((n) => n + 1)}
     />
   );
 
@@ -871,8 +870,8 @@ export function Editor({ library, account, start }: { library: Library; account:
             onOpen={openSaved}
             onLoad={load}
             onPaste={() => setDialog("decks")}
+            onRename={(name) => change({ type: "rename", name }, `Renamed to ${name}`)}
             {...(!source && {
-              onRename: (name) => change({ type: "rename", name }, `Renamed to ${name}`),
               onDuplicate: () => load({ ...withPrinted(deck, null), id: crypto.randomUUID(), name: `${deck.name} copy` }),
             })}
           />
@@ -950,6 +949,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             ref={listRef}
             pages={pages}
             capacity={capacity}
+            printBleed={sheet.printBleed}
             selected={selectedIds}
             selecting={selecting}
             onSelecting={switchSelecting}
@@ -1017,8 +1017,10 @@ export function Editor({ library, account, start }: { library: Library; account:
                 const cards = plural(cardKeys.length, "card");
                 change({ type: "check-cards", cardKeys, on }, on ? `${cards} set to print as check cards` : `${cards} set to print two-sided`);
               }}
-              onBleedStyle={(style) =>
-                change({ type: "bleed-style", cardKeys: selectedCards.map((c) => c.key), style }, "Bleed changed")
+              onBleedStyle={
+                sheet.printBleed
+                  ? (style) => change({ type: "bleed-style", cardKeys: selectedCards.map((c) => c.key), style }, "Bleed changed")
+                  : null
               }
               isUpscaled={toUpscale(selectedCards).length === 0}
               onUpscale={() => void upscaleCards(selectedCards)}
@@ -1048,7 +1050,6 @@ export function Editor({ library, account, start }: { library: Library; account:
                 layout={layout}
                 sheet={sheet}
                 cardBack={deck.cardBack}
-                showBleed={showBleed}
                 stateOf={upscaler.stateOf}
                 showStatus={showStatus}
                 upscaleShare={upscaler.share}
@@ -1082,8 +1083,6 @@ export function Editor({ library, account, start }: { library: Library; account:
             <CanvasDock
               zoom={zoom}
               onZoom={setZoom}
-              showBleed={showBleed}
-              onShowBleed={setShowBleed}
               showStatus={showStatus}
               onShowStatus={setShowStatus}
             />

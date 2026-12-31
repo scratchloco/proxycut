@@ -11,6 +11,7 @@ const ICONS = {
   plus: "M6 12h12M12 6v12",
   art: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",
   move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+  rename: "M4 20h4L19 9l-4-4L4 16zM12 8l4 4",
   remove: "M6 6l12 12M18 6L6 18",
   upscale: `${WAND}M20 14v4M18 16h4`,
   settings:

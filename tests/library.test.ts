@@ -125,6 +125,16 @@ describe("saved decks", () => {
   });
 });
 
+it("renames a saved deck without changing anything else in it", async () => {
+  const deck = fromArchidekt(await richDeck());
+  const { id } = await createLibrary(tables).save(deck);
+  await createLibrary(tables).rename(id, "Mine");
+  const { deck: opened } = await createLibrary(tables).open(id);
+  // The mark keeps a re-sync from bringing back the name on Archidekt.
+  expect(opened).toEqual({ ...deck, name: "Mine", named: true });
+  await expect(createLibrary(tables).rename("gone", "Mine")).rejects.toThrow("not saved in this browser");
+});
+
 it("remembers what was printed, pictures of the person's own included, and marks print lists", async () => {
   const deck = await richDeck();
   const printed = addPrinted(undefined, paginate(deck, CAPACITY), "2026-12-29T12:00:00.000Z", null);

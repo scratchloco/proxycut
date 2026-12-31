@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { cardName, printingOf, type DeckCard } from "../core/cards";
 import type { DeckChange } from "../core/refresh";
 import { plural } from "../import/request";
+import { Modal } from "./Modal";
 
 interface RefreshDialogProps {
   changes: readonly DeckChange[];
@@ -11,23 +12,22 @@ interface RefreshDialogProps {
 
 export function RefreshDialog({ changes, onApply, onClose }: RefreshDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [edited, setEdited] = useState(false);
   const [skipped, setSkipped] = useState(() => new Set(changes.filter((c) => c.changedHere).map((c) => c.id)));
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   const toggle = (id: string): void => {
+    setEdited(true);
     const next = new Set(skipped);
     if (!next.delete(id)) next.add(id);
     setSkipped(next);
   };
   const chosen = changes.filter((c) => !skipped.has(c.id));
   return (
-    <dialog ref={dialog} className="move-dialog refresh-dialog" aria-labelledby="refresh-title" onClose={onClose}>
+    <Modal ref={dialog} className="move-dialog refresh-dialog" aria-labelledby="refresh-title" onClose={onClose}>
       <h2 id="refresh-title">{plural(changes.length, "change")} on Archidekt</h2>
       <p>New cards go at the end, and new art goes where the old art was. Everything else keeps its order.</p>
       <p>Untick anything you do not want. It will not be offered again unless it changes on Archidekt.</p>
-      <ul>
+      <ul data-keep-open={edited ? "your choices are not applied yet" : undefined}>
         {changes.map((change) => (
           <li key={change.id}>
             <label className="change">
@@ -57,7 +57,7 @@ export function RefreshDialog({ changes, onApply, onClose }: RefreshDialogProps)
           Cancel
         </button>
       </div>
-    </dialog>
+    </Modal>
   );
 }
 

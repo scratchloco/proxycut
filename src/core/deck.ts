@@ -78,7 +78,13 @@ export interface Deck {
   printed?: Printed;
   /** Made here from picked cards, to print again and again. */
   isList?: true;
+  /** The person named it, so a refresh keeps that name. */
+  named?: true;
 }
+
+/** Only a deck with a source has another name to keep out. */
+export const withName = <T extends Pick<Deck, "name" | "source" | "named">>(deck: T, name: string): T =>
+  name === deck.name ? deck : { ...deck, name, ...(deck.source && { named: true }) };
 
 export const MAX_COPIES = 500;
 
@@ -275,7 +281,7 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
     case "card-back":
       return { ...deck, cardBack: action.face };
     case "rename":
-      return action.name === deck.name ? deck : { ...deck, name: action.name };
+      return withName(deck, action.name);
     case "include-basic-lands":
       return tidy({ ...deck, includeBasicLands: action.include }, capacity);
   }

@@ -96,7 +96,7 @@ export function applyChanges(deck: Deck, latest: Deck, chosen: readonly DeckChan
   );
   let next: Deck = {
     ...deck,
-    name: latest.name,
+    name: deck.named ? deck.name : latest.name,
     notes: latest.notes,
     source: latest.source,
     cards: { ...deck.cards, ...latestCards },

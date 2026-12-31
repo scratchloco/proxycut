@@ -14,8 +14,8 @@ interface DeckSwitcherProps {
   onLoad: (deck: Deck) => void;
   /** Opens the dialog that takes a pasted decklist. */
   onPaste: () => void;
-  /** Only for decks that keep the name they are given here. */
-  onRename?: (name: string) => void;
+  onRename: (name: string) => void;
+  /** Only for decks that did not come from a link. */
   onDuplicate?: () => void;
 }
 
@@ -113,14 +113,16 @@ export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad
               Paste a decklist instead
             </button>
           )}
-          {!adding && onRename && onDuplicate && (
+          {!adding && (
             <DeckNameField
               name={name}
               onRename={onRename}
-              onDuplicate={() => {
-                close();
-                onDuplicate();
-              }}
+              {...(onDuplicate && {
+                onDuplicate: () => {
+                  close();
+                  onDuplicate();
+                },
+              })}
             />
           )}
           <SavedDecks

@@ -28,6 +28,13 @@ describe("refreshing", () => {
     expect(findChanges(refreshed, latest)).toEqual([]);
   });
 
+  it("takes over a new name on Archidekt, unless the person chose one", () => {
+    const there = { ...latest, name: "Their name" };
+    expect(applyAll(deck, there).name).toBe("Their name");
+    const mine = changeDeck(deck, { type: "rename", name: "My name" }, 8);
+    expect(applyAll(applyAll(mine, there), there).name).toBe("My name");
+  });
+
   it("puts extra copies and new cards at the end, and closes gaps without reordering", () => {
     const mine = linked(["a", "b", "c", "d"].map((key) => ({ key, quantity: 1 })));
     // Archidekt lists them in another order, which must not matter.

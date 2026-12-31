@@ -32,7 +32,7 @@ export async function preparePrintArt(art: SlotArt, { sheet, findUpscaled, signa
     const upscaled = art.original ? null : await findUpscaled?.(face);
     return upscaled ? createImageBitmap(upscaled) : loadOriginal(face, signal);
   };
-  const needed = Math.max(gapOf(sheet) / 2, sheet.outerBleed);
+  const needed = sheet.printBleed ? Math.max(gapOf(sheet) / 2, sheet.outerBleed) : 0;
   if (art.kind === "check") {
     const pictures = await Promise.all(art.faces.map((face) => loadPicture(face)));
     return checkCard(art.faces, pictures, needed, sheet.card);

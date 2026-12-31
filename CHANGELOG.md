@@ -10,6 +10,8 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 - **Choose Cameo or Hand cut.** This is in Settings, under "Print format", and replaces the separate switches for marks. Each keeps its own settings. Hand cut can fit 9 cards on a portrait page, or print cards with no gap so that neighbors share one cut. You can also choose where cut marks go, their color, their thickness and their distance from the bleed. ([#44](https://github.com/scratchloco/proxymoxy/pull/44))
 - **Help for every print setting.** Tap the "?" beside a setting to see what it is for. ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
 - **Settings opens one topic at a time.** Choose a topic, such as Print format or Theme, and its page slides in. Back returns to the list. Sheet measurements and the test sheet are now topics of their own. ([#46](https://github.com/scratchloco/proxymoxy/pull/46))
+- **Name your decks.** Give a list a name when you paste it, or rename any saved deck. A re-sync from Archidekt keeps a name you chose. ([#47](https://github.com/scratchloco/proxymoxy/pull/47))
+- **Print with or without bleed.** The choice is in Settings, under "Print format". It replaces the Bleed button by the zoom controls, which only changed the screen. Cuts stay in the same place, so Cameo cut files still fit. ([#47](https://github.com/scratchloco/proxymoxy/pull/47))
 
 ### Small changes and fixes
 
@@ -19,6 +21,7 @@ What changed in ProxyMoxy, newest first. Dates are US Central time, and each num
 - The M in the logo and the browser tab icon is now all one darker teal. ([#41](https://github.com/scratchloco/proxymoxy/pull/41))
 - Every pull request now adds its own line to this changelog. ([#43](https://github.com/scratchloco/proxymoxy/pull/43))
 - Paper presets are no longer in Settings. The one you were using stays in effect, and the others stay saved. The gap, bleed and back alignment are now in "Sheet measurements" under "Print format". ([#46](https://github.com/scratchloco/proxymoxy/pull/46) later made "Sheet measurements" its own topic.) ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
+- On a phone, a card gap that is too big for the paper no longer pushes Settings partly off the screen. Clicking outside a window closes it, unless that would lose something you entered. ([#47](https://github.com/scratchloco/proxymoxy/pull/47))
 
 ## December 29, 2026
 

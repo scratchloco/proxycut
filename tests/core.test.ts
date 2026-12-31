@@ -328,10 +328,10 @@ describe("sheet", () => {
     const byHand = withCutting(measured, "hand");
     expect(activePaper(byHand).sheet).toEqual({ ...activePaper(measured).sheet, cutting: "hand" });
 
-    const portrait = withSheet(byHand, { ...withLayout(activePaper(byHand).sheet, { portrait: true, touching: true }), outerBleed: 1, labels: false });
+    const portrait = withSheet(byHand, { ...withLayout(activePaper(byHand).sheet, { portrait: true, touching: true }), outerBleed: 1, labels: false, printBleed: false });
     const cameo = withCutting(portrait, "cameo");
-    // The label in the margin is the same for both, and the Cameo's sheet is as it was.
-    expect(activePaper(cameo).sheet).toEqual({ ...activePaper(measured).sheet, labels: false });
+    // The label in the margin and the bleed are the same for both, and the Cameo's sheet is as it was.
+    expect(activePaper(cameo).sheet).toEqual({ ...activePaper(measured).sheet, labels: false, printBleed: false });
     expect(activePaper(withCutting(cameo, "hand")).sheet).toEqual(activePaper(portrait).sheet);
     expect(withCutting(cameo, "cameo")).toBe(cameo);
   });

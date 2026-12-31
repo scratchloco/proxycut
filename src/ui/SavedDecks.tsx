@@ -13,12 +13,17 @@ interface SavedDecksProps {
   /** Changes whenever something is saved. */
   savedCount: number;
   onOpen: (id: string) => Promise<void>;
-  /** A deck was deleted, which other lists of decks need to know. */
-  onRemoved?: () => void;
+  /** A deck was deleted or renamed, which other lists of decks need to know. */
+  onChanged?: () => void;
 }
 
 /** The Delete button is replaced by a safer one, which takes over its focus. */
 const takeFocus = (button: HTMLButtonElement | null): void => button?.focus();
+/** The same for the name field, ready to be typed over. */
+const takeSelection = (input: HTMLInputElement | null): void => {
+  input?.focus();
+  input?.select();
+};
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
@@ -32,10 +37,11 @@ const about = (deck: DeckSummary) => (
   </>
 );
 
-export function SavedDecks({ library, openId, savedCount, onOpen, onRemoved }: SavedDecksProps) {
+export function SavedDecks({ library, openId, savedCount, onOpen, onChanged }: SavedDecksProps) {
   const id = useId();
   const [decks, setDecks] = useState<readonly DeckSummary[]>([]);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,9 +78,25 @@ export function SavedDecks({ library, openId, savedCount, onOpen, onRemoved }: S
       await library.remove(deck.id);
       setDeleting(null);
       setChanges((n) => n + 1);
-      onRemoved?.();
+      onChanged?.();
       heading.current?.focus();
       return `${deck.name} deleted`;
+    });
+  };
+
+  const rename = (deck: DeckSummary, wanted: string): void => {
+    const name = wanted.trim();
+    if (!name || name === deck.name) {
+      heading.current?.focus();
+      return setRenaming(null);
+    }
+    void attempt(async () => {
+      await library.rename(deck.id, name);
+      setRenaming(null);
+      setChanges((n) => n + 1);
+      onChanged?.();
+      heading.current?.focus();
+      return `${deck.name} renamed to ${name}`;
     });
   };
 
@@ -87,7 +109,30 @@ export function SavedDecks({ library, openId, savedCount, onOpen, onRemoved }: S
         <p className="hint">Decks you load are saved here as you work.</p>
       ) : (
         <ul>
-          {decks.map((deck) => (
+          {decks.map((deck) => renaming === deck.id && deck.id !== openId ? (
+            <li key={deck.id}>
+              <form
+                className="saved-deck-rename"
+                data-keep-open="the new name is not saved yet"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  rename(deck, String(new FormData(event.currentTarget).get("name")));
+                }}
+              >
+                <label htmlFor={`${id}-name`}>New name for {deck.name}</label>
+                <div className="name-field">
+                  <input ref={takeSelection} id={`${id}-name`} name="name" type="text" autoComplete="off" defaultValue={deck.name} />
+                  <button type="submit">Save</button>
+                  <button type="button" onClick={() => {
+                    heading.current?.focus();
+                    setRenaming(null);
+                  }}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </li>
+          ) : (
             <li key={deck.id}>
               {deck.id === openId || deck.copies === null ? (
                 <div>{about(deck)}</div>
@@ -121,7 +166,12 @@ export function SavedDecks({ library, openId, savedCount, onOpen, onRemoved }: S
                   </button>
                 </div>
               ) : (
-                <IconButton icon="remove" label={`Delete ${deck.name}`} tip="Delete" onClick={() => setDeleting(deck.id)} />
+                <div className="saved-deck-icons">
+                  {deck.copies !== null && (
+                    <IconButton icon="rename" label={`Rename ${deck.name}`} tip="Rename" onClick={() => setRenaming(deck.id)} />
+                  )}
+                  <IconButton icon="remove" label={`Delete ${deck.name}`} tip="Delete" onClick={() => setDeleting(deck.id)} />
+                </div>
               )}
             </li>
           ))}

@@ -16,7 +16,8 @@ interface SelectionBarProps {
   onPickVersion: (card: DeckCard) => void;
   onCheckCards: (on: boolean) => void;
   /** Null lets the app decide. */
-  onBleedStyle: (style: BleedStyle | null) => void;
+  /** Null when bleed is off. */
+  onBleedStyle: ((style: BleedStyle | null) => void) | null;
   /** Null when the card's page has no room for one. */
   onAddBlank: (() => void) | null;
   onCorrect: () => void;
@@ -110,7 +111,7 @@ export function SelectionBar({
               {allCheckCards ? "Print two-sided" : "Print both faces on one side"}
             </button>
           )}
-          {!cards.every(isBlank) && <label className="field-inline">
+          {onBleedStyle && !cards.every(isBlank) && <label className="field-inline">
             Bleed
             <select
               value={styles.size === 1 ? style : "mixed"}
