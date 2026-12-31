@@ -5,6 +5,7 @@ import type { UpscaledStore } from "../storage/upscaled";
 import { canUpscale } from "../upscale/engine";
 import { PanelDialog } from "./PanelDialog";
 import { statusWords, UpscaleMark } from "./UpscaleMark";
+import { UPSCALERS } from "./upscalers";
 import type { Upscaler } from "./useUpscaler";
 
 interface CompareDialogProps {
@@ -19,15 +20,17 @@ interface CompareDialogProps {
 export function CompareDialog({ card, upscaler, store, onKeepOriginal, onClose }: CompareDialogProps) {
   const id = useId();
   const [side, setSide] = useState(0);
-  const { stateOf, start } = upscaler;
+  const { id: chosen, stateOf, artOf, start } = upscaler;
   const faces = facesOf(card) ?? [];
   const face = faces[side];
   const words = statusWords(card, stateOf);
   const left = faces.filter((f) => !isSettled(stateOf(f)));
   const hasUpscaled = faces.some((f) => stateOf(f) === "upscaled");
+  const toRedo = faces.filter((f) => stateOf(f) === "upscaled" && artOf(f).uses !== chosen);
   const isQueued = left.some((f) => ["waiting", "working"].includes(stateOf(f)));
   if (!face) return null;
   const state = stateOf(face);
+  const { uses } = artOf(face);
   return (
     <PanelDialog title={`Art of ${cardName(card)}`} message={words} onClose={onClose}>
       <div className="settings-section">
@@ -35,6 +38,7 @@ export function CompareDialog({ card, upscaler, store, onKeepOriginal, onClose }
           <UpscaleMark status={card.keepOriginal ? "original" : state} />
           {words}
         </p>
+        {state === "upscaled" && <p>This picture was upscaled with {UPSCALERS[uses].name}.</p>}
         {faces.length === 2 && (
           <fieldset className="sides">
             <legend>Side</legend>
@@ -47,19 +51,19 @@ export function CompareDialog({ card, upscaler, store, onKeepOriginal, onClose }
           </fieldset>
         )}
         {state === "upscaled" ? (
-          <Comparison key={face.printUrl} face={face} store={store} />
+          <Comparison key={`${uses} ${face.printUrl}`} face={face} store={store} />
         ) : (
           <img className="only-original" src={face.previewUrl} alt={`${face.name}, original art`} />
         )}
         <div className="downloads">
-          {left.length > 0 && !card.keepOriginal && canUpscale() && (
+          {(left.length > 0 || toRedo.length > 0) && !card.keepOriginal && canUpscale() && (
             <button
               type="button"
-              className="primary"
+              className={left.length > 0 ? "primary" : undefined}
               aria-disabled={isQueued}
-              onClick={() => !isQueued && void start(left.map((f) => ({ face: f, name: f.name })))}
+              onClick={() => !isQueued && void start((left.length > 0 ? left : toRedo).map((f) => ({ face: f, name: f.name })))}
             >
-              {stateOf(face) === "failed" ? "Try again" : "Upscale this card"}
+              {left.length === 0 ? `Redo with ${UPSCALERS[chosen].name}` : stateOf(face) === "failed" ? "Try again" : "Upscale this card"}
             </button>
           )}
         </div>

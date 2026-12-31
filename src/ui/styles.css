@@ -2466,6 +2466,12 @@ button.upscale-status {
   padding-left: 30px;
 }
 
+.start-over {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
 .sheet-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));

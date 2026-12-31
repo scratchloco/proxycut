@@ -96,7 +96,7 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
 
   return {
     online: tables.online,
-    upscaled: { general: createUpscaledStore(tables, "general"), winky: createUpscaledStore(tables, "winky") },
+    upscaled: createUpscaledStore(tables),
 
     /**
      * Saves a deck, and returns the id it was saved under. If another tab or device changed the saved

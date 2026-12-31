@@ -1,20 +1,41 @@
 import { useId } from "react";
-import type { UpscalerId } from "../core/upscale";
+import type { DeckPicture, UpscalerId } from "../core/upscale";
 import { plural } from "../import/request";
 import { UPSCALERS } from "./upscalers";
+import type { Upscaler } from "./useUpscaler";
 
 interface UpscalerFieldProps {
-  chosen: UpscalerId;
-  /** Pictures in the open deck that the chosen upscaler has not done yet. Null without a deck. */
-  left: number | null;
-  /** Pictures are being upscaled now, so the choice has to wait. */
-  busy: boolean;
+  upscaler: Upscaler;
+  /** The open deck and every picture it prints. */
+  deck: { id: string; pictures: readonly DeckPicture[] } | null;
+  onMessage: (message: string) => void;
   onChange: (id: UpscalerId) => void;
 }
 
-/** Picks the model that upscales art. */
-export function UpscalerField({ chosen, left, busy, onChange }: UpscalerFieldProps) {
+/** Picks the model that upscales art from now on, and can start the open deck over with it. */
+export function UpscalerField({ upscaler, deck, onMessage, onChange }: UpscalerFieldProps) {
   const id = useId();
+  const { id: chosen, artOf, stateOf, toStartOver, startOver, undoFor, undoStartOver } = upscaler;
+  const busy = upscaler.progress !== null;
+  const { name } = UPSCALERS[chosen];
+  const affected = deck ? toStartOver(deck.pictures) : [];
+  const upscaled = affected.filter((face) => stateOf(face) === "upscaled");
+  const returning = affected.filter((face) => artOf(face).has.includes(chosen)).length;
+  const lost = affected.length - returning;
+  const [first] = affected;
+  const canUndo = deck !== null && undoFor === deck.id;
+
+  const changeDeck = async (): Promise<void> => {
+    if (!deck || busy) return;
+    if (canUndo) {
+      await undoStartOver();
+      onMessage("The deck has its earlier pictures back");
+    } else {
+      await startOver(deck.id, deck.pictures);
+      onMessage(`The deck starts over with ${name}`);
+    }
+  };
+
   return (
     <>
       <fieldset className="mark-options upscaler-choices" disabled={busy}>
@@ -39,13 +60,28 @@ export function UpscalerField({ chosen, left, busy, onChange }: UpscalerFieldPro
       </fieldset>
       {busy && <p>Pictures are being upscaled. You can change this when they finish, or stop them in Upscale art.</p>}
       <p className="hint">
-        Each upscaler keeps its own pictures, and cards print with the chosen one. Switching deletes nothing, so you can switch back at any
-        time. Pictures from Upscayl stay with the upscaler that was chosen when you added them.
+        This is for cards you upscale from now on. Cards that are already upscaled keep their pictures. Pictures you add from Upscayl count
+        as made by the upscaler chosen here.
       </p>
-      {left !== null && left > 0 && (
-        <p>
-          {plural(left, "picture")} in this deck {left === 1 ? "is" : "are"} not upscaled with {UPSCALERS[chosen].name} yet.
-        </p>
+      {(first || canUndo) && (
+        <div className="start-over">
+          <p id={`${id}-deck`}>
+            {canUndo || !first
+              ? `This deck started over with ${name}. Its earlier pictures are kept.`
+              : [
+                  upscaled.length > 0 && `${plural(upscaled.length, "picture")} in this deck ${upscaled.length === 1 ? "was" : "were"} upscaled with ${UPSCALERS[artOf(first).uses].name}.`,
+                  "If you start over,",
+                  returning > 0 && `${plural(returning, "picture")} that ${name} made before ${returning === 1 ? "comes" : "come"} back${lost > 0 ? ", and" : "."}`,
+                  lost > 0 && `${plural(lost, "picture")} will need upscaling again.`,
+                  "Nothing is deleted. Other decks with the same cards change too.",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+          </p>
+          <button type="button" aria-describedby={`${id}-deck`} aria-disabled={busy} onClick={() => void changeDeck()}>
+            {canUndo ? "Undo starting over" : `Start this deck over with ${name}`}
+          </button>
+        </div>
       )}
     </>
   );

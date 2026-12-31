@@ -12,7 +12,21 @@ interface SavedPicture {
 const SHARP = "sharp ";
 
 /** Put before a key, so that each upscaler keeps its own pictures. The first one came before there was a choice. */
-const OWNER: Readonly<Record<UpscalerId, string>> = { general: "", winky: "winky " };
+const MADE_BY: Readonly<Record<UpscalerId, string>> = { general: "", winky: "winky " };
+
+/** Put before a key to note that the picture by the second upscaler is the one in use. Otherwise it is the first's. */
+const USES_WINKY = "uses winky ";
+
+/** What is saved for one picture. */
+export interface SavedArt {
+  /** The original was already sharp enough. */
+  sharp: boolean;
+  /** Whose picture is in use. If that one is not in `has`, the original prints. */
+  uses: UpscalerId;
+  has: readonly UpscalerId[];
+}
+
+export const NO_ART: SavedArt = { sharp: false, uses: "general", has: [] };
 
 /** The same for a picture in every deck and after a reload. Scryfall's addresses change when the scan does. */
 export const pictureKey = ({ printUrl }: CardFace): string =>
@@ -22,47 +36,70 @@ export const pictureKey = ({ printUrl }: CardFace): string =>
 export const pictureCode = async (face: CardFace): Promise<string> =>
   (await hashOf(new TextEncoder().encode(pictureKey(face)).buffer)).slice(0, 8);
 
-/** Keeps the finished pictures of one upscaler, so that each one is only upscaled once on this device. */
-export function createUpscaledStore(tables: Tables, upscaler: UpscalerId) {
-  const keyOf = (face: CardFace): string => OWNER[upscaler] + pictureKey(face);
+/** Keeps finished pictures, so that each one is only upscaled once on this device. */
+export function createUpscaledStore(tables: Tables) {
   /** Pictures that could not be saved. They last until the page closes. */
   const unsaved = new Map<string, Blob>();
+  /** Whose pictures were put in use since the page opened. */
+  const uses = new Map<string, UpscalerId>();
+
+  const inUse = async (key: string): Promise<UpscalerId> =>
+    uses.get(key) ?? ((await tables.get("upscaled", USES_WINKY + key)) === undefined ? "general" : "winky");
+
+  /** Returns false if the choice could only be kept until the page closes. */
+  const switchTo = async (face: CardFace, upscaler: UpscalerId): Promise<boolean> => {
+    const key = pictureKey(face);
+    uses.set(key, upscaler);
+    try {
+      if (upscaler === "winky") await tables.put("upscaled", USES_WINKY + key, true);
+      else await tables.remove("upscaled", USES_WINKY + key);
+      return true;
+    } catch (problem) {
+      console.error(problem);
+      return false;
+    }
+  };
 
   return {
-    /** Which pictures are finished, and which needed nothing. */
-    async list(): Promise<Map<string, "upscaled" | "sharp">> {
-      const keys = await tables.keys("upscaled");
-      return new Map(
-        keys.flatMap((key): [string, "upscaled" | "sharp"][] => {
-          const picture = pictureOfKey(key);
-          // A sharp original needs no upscaler, so that note is for all of them.
-          if (key === SHARP + picture) return [[picture, "sharp"]];
-          return key === OWNER[upscaler] + picture ? [[picture, "upscaled"]] : [];
-        }),
-      );
+    /** What is saved for each picture. */
+    async list(): Promise<Map<string, SavedArt>> {
+      const found = new Map<string, SavedArt>();
+      for (const key of await tables.keys("upscaled")) {
+        const picture = pictureOfKey(key);
+        const art = found.get(picture) ?? NO_ART;
+        const start = key.slice(0, key.length - picture.length);
+        if (start === SHARP) found.set(picture, { ...art, sharp: true });
+        else if (start === USES_WINKY) found.set(picture, { ...art, uses: "winky" });
+        else found.set(picture, { ...art, has: [...art.has, start === MADE_BY.winky ? "winky" : "general"] });
+      }
+      return found;
     },
 
+    switchTo,
+
     async get(face: CardFace): Promise<Blob | null> {
-      const key = keyOf(face);
+      const picture = pictureKey(face);
+      const key = MADE_BY[await inUse(picture)] + picture;
       const kept = unsaved.get(key);
       if (kept) return kept;
       const saved = await tables.get("upscaled", key);
       return isSaved(saved) ? new Blob([saved.bytes], { type: "image/jpeg" }) : null;
     },
 
-    /** Returns false if the picture could only be kept until the page closes. */
-    async put(face: CardFace, picture: Blob): Promise<boolean> {
-      const key = keyOf(face);
+    /** Saves a picture and puts it in use. Returns false if it could only be kept until the page closes. */
+    async put(face: CardFace, picture: Blob, upscaler: UpscalerId): Promise<boolean> {
+      const key = MADE_BY[upscaler] + pictureKey(face);
       try {
         const saved: SavedPicture = { bytes: await picture.arrayBuffer() };
         await tables.put("upscaled", key, saved);
         unsaved.delete(key);
-        return true;
       } catch (problem) {
         console.error(problem);
         unsaved.set(key, picture);
+        await switchTo(face, upscaler);
         return false;
       }
+      return switchTo(face, upscaler);
     },
 
     async markSharp(face: CardFace): Promise<void> {
@@ -76,7 +113,7 @@ export type UpscaledStore = ReturnType<typeof createUpscaledStore>;
 
 /** The picture a saved key is for. */
 export function pictureOfKey(key: string): string {
-  const start = [SHARP, OWNER.winky].find((words) => key.startsWith(words)) ?? "";
+  const start = [SHARP, MADE_BY.winky, USES_WINKY].find((words) => key.startsWith(words)) ?? "";
   return key.slice(start.length);
 }
 

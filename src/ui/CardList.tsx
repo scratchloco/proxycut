@@ -1,5 +1,5 @@
 import { useId, useState, type Ref } from "react";
-import { cardName, facesOf, hasVersions, isBlank, isBlurry, isCustom, printingOf, staysPut } from "../core/cards";
+import { cardName, facesOf, hasVersions, isBlank, isBlurry, isCustom, printingOf, staysPut, type DeckCard } from "../core/cards";
 import { labelAfter, type Page, type PageRow } from "../core/pagination";
 import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
 import { plural } from "../import/request";
@@ -43,6 +43,8 @@ interface CardListProps {
   canAddBlank: (page: Page) => boolean;
   onAddBlank: (page: Page) => void;
   stateOf: StateOf;
+  /** The upscaler that made a card's art, when it is not the chosen one. */
+  madeByOther: (card: DeckCard) => string | null;
   onCompare: (row: PageRow) => void;
 }
 
@@ -206,7 +208,7 @@ type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "onRenamePage
   free: number;
 };
 
-function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, onCompare, printBleed }: CardRowProps) {
+function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, madeByOther, onCompare, printBleed }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
   const printing = printingOf(card);
@@ -215,6 +217,7 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
   const art = facesOf(card)?.[0].previewUrl;
   const thumbnail = art ? <img src={art} alt="" width={24} height={34} loading="lazy" /> : <span className="no-art" data-blank={isBlank(card)} />;
   const status = mainStatus(cardStatuses(card, stateOf));
+  const upscaledWith = madeByOther(card);
   return (
     <li
       className="card-row"
@@ -271,6 +274,11 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
             >
               <UpscaleMark status={status} />
             </button>
+          )}
+          {upscaledWith && (
+            <span className="tag" title={`Upscaled with ${upscaledWith}`}>
+              {upscaledWith}
+            </span>
           )}
           {isBlurry(card) && <span className="tag blurry">Blurry scan</span>}
           {entry.pinnedPage !== null && !page.ownSheet && !staysPut(card) && <span className="tag">Placed by hand</span>}

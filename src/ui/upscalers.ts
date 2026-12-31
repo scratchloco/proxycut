@@ -1,4 +1,6 @@
+import { facesOf, type DeckCard } from "../core/cards";
 import type { UpscalerId } from "../core/upscale";
+import type { Upscaler } from "./useUpscaler";
 
 interface UpscalerInfo {
   name: string;
@@ -21,6 +23,13 @@ export const UPSCALERS: Readonly<Record<UpscalerId, UpscalerInfo>> = {
     licenseUrl: "/winky-model-license.txt",
   },
 };
+
+/** The name of the upscaler that made a card's art, if it is not the chosen one. */
+export function madeByOther(card: DeckCard, { id, stateOf, artOf }: Pick<Upscaler, "id" | "stateOf" | "artOf">): string | null {
+  if (card.keepOriginal) return null;
+  const other = facesOf(card)?.find((face) => stateOf(face) === "upscaled" && artOf(face).uses !== id);
+  return other ? UPSCALERS[artOf(other).uses].name : null;
+}
 
 /** Kept in this browser, because the upscaled pictures are too. */
 const KEY = "proxymoxy-upscaler";

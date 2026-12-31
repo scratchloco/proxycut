@@ -4,7 +4,7 @@ import type { SheetSettings } from "../core/sheet";
 import type { DeckPicture, PictureState, StateOf, UpscalerId } from "../core/upscale";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
-import { pictureKey, type UpscaledStore } from "../storage/upscaled";
+import { NO_ART, pictureKey, type SavedArt, type UpscaledStore } from "../storage/upscaled";
 import { EngineError, startEngine, type Engine } from "../upscale/engine";
 import { fromOtherApp, loadOriginal, readyToUpscale, toJpeg } from "../upscale/pictures";
 
@@ -18,9 +18,22 @@ export interface UpscaleProgress {
 /** After this many failures in a row, the rest would most likely fail too. */
 const MOST_FAILURES = 3;
 
-/** Upscales pictures one at a time while the person carries on working. */
+/** A deck that was started over, and whose picture each card used before that. */
+interface StartedOver {
+  deckId: string;
+  upscaler: UpscalerId;
+  before: readonly { face: CardFace; uses: UpscalerId }[];
+}
+
+/**
+ * Upscales pictures one at a time while the person carries on working. `id` is the upscaler for new pictures, and
+ * may only change while nothing is running.
+ */
 export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSettings["card"]) {
   const [states, setStates] = useState<ReadonlyMap<string, PictureState>>(new Map());
+  /** Who made which picture. */
+  const [saved, setSaved] = useState<ReadonlyMap<string, SavedArt>>(new Map());
+  const [startedOver, setStartedOver] = useState<StartedOver | null>(null);
   const [progress, setProgress] = useState<UpscaleProgress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** The share of the current picture that is finished, from 0 to 1. */
@@ -30,8 +43,10 @@ export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSet
   useEffect(() => {
     let current = true;
     store.list().then(
-      (saved) => {
-        if (current) setStates((now) => new Map([...saved, ...now]));
+      (found) => {
+        if (!current) return;
+        setSaved((now) => new Map([...found, ...now]));
+        setStates((now) => new Map([...[...found].map(([key, art]): [string, PictureState] => [key, stateOfArt(art)]), ...now]));
       },
       // The app already says when nothing can be saved here.
       (reason: unknown) => console.error(reason),
@@ -47,24 +62,68 @@ export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSet
   const setState = (faces: readonly CardFace[], state: PictureState): void =>
     setStates((now) => new Map([...now, ...faces.map((face): [string, PictureState] => [pictureKey(face), state])]));
 
+  const artOf = useCallback((face: CardFace): SavedArt => saved.get(pictureKey(face)) ?? NO_ART, [saved]);
+
+  const noteArt = (face: CardFace, change: (art: SavedArt) => SavedArt): void =>
+    setSaved((now) => new Map(now).set(pictureKey(face), change(now.get(pictureKey(face)) ?? NO_ART)));
+
+  const sayNotSaved = (): void =>
+    setProblem("There is no room to save upscaled pictures in this browser. They will work until you close this page.");
+
   /** Saves a finished picture. */
   const finish = async (face: CardFace, picture: Blob): Promise<void> => {
-    if (!(await store.put(face, picture))) {
-      setProblem("There is no room to save upscaled pictures in this browser. They will work until you close this page.");
-    }
+    if (!(await store.put(face, picture, id))) sayNotSaved();
+    noteArt(face, (art) => ({ ...art, uses: id, has: [...new Set([...art.has, id])] }));
     setState([face], "upscaled");
   };
 
+  /** Prints another upscaler's picture from now on, or the original if that one has not made any. */
+  const switchTo = async (face: CardFace, upscaler: UpscalerId): Promise<void> => {
+    if (!(await store.switchTo(face, upscaler))) sayNotSaved();
+    const art: SavedArt = { ...artOf(face), uses: upscaler };
+    noteArt(face, (now) => ({ ...now, uses: upscaler }));
+    setState([face], stateOfArt(art));
+  };
+
+  /** The pictures that starting over would change. */
+  const toStartOver = (pictures: readonly DeckPicture[]): CardFace[] =>
+    pictures.map((p) => p.face).filter((face) => {
+      const art = artOf(face);
+      return art.uses !== id && !art.sharp && (stateOf(face) === "upscaled" || art.has.includes(id));
+    });
+
+  /** Lets go of the other upscaler's pictures without deleting them. Ones this upscaler made before come back. */
+  const startOver = async (deckId: string, pictures: readonly DeckPicture[]): Promise<void> => {
+    const faces = toStartOver(pictures);
+    setProblem(null);
+    setStartedOver({ deckId, upscaler: id, before: faces.map((face) => ({ face, uses: artOf(face).uses })) });
+    for (const face of faces) await switchTo(face, id);
+  };
+
+  const undoStartOver = async (): Promise<void> => {
+    for (const { face, uses } of startedOver?.before ?? []) await switchTo(face, uses);
+    // Last, so that the button that did this never goes away and keyboard focus stays on it.
+    setStartedOver(null);
+  };
+
   /** Upscales pictures, after any that are already waiting. Returns how many got finished, or null if they joined the queue. */
-  const start = async (pictures: readonly DeckPicture[]): Promise<number | null> => {
+  const start = async (asked: readonly DeckPicture[]): Promise<number | null> => {
+    setStartedOver(null);
+    // This upscaler may have made some of them before.
+    const kept = asked.filter(({ face }) => artOf(face).uses !== id && artOf(face).has.includes(id));
+    const pictures = asked.filter((picture) => !kept.includes(picture));
     if (running.current) {
       running.current.add(pictures.map((p) => p.face));
+      for (const { face } of kept) await switchTo(face, id);
       return null;
     }
-    if (pictures.length === 0) return 0;
+    if (pictures.length === 0) {
+      for (const { face } of kept) await switchTo(face, id);
+      return kept.length;
+    }
     const controller = new AbortController();
     const { signal } = controller;
-    let finished = 0;
+    let finished = kept.length;
     running.current = {
       controller,
       add: (more) => {
@@ -90,6 +149,7 @@ export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSet
     let awake: WakeLockSentinel | null = null;
     let failures = 0;
     try {
+      for (const { face } of kept) await switchTo(face, id);
       engine = await startEngine(id);
       // A phone that goes to sleep would stop the work. Not every browser can prevent that.
       awake = await navigator.wakeLock?.request("screen").catch(() => null);
@@ -122,7 +182,10 @@ export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSet
         } catch (reason) {
           if (signal.aborted || reason instanceof EngineError) throw reason;
           console.error(reason);
-          setState([face], "failed");
+          // A picture that was only being redone keeps the one it had.
+          const had = before.get(face) === "upscaled";
+          setState([face], had ? "upscaled" : "failed");
+          if (had) setProblem(`Could not upscale ${face.name} again. It keeps the picture it had.`);
           failures += 1;
           if (failures === MOST_FAILURES) {
             throw reason instanceof ImportError
@@ -160,6 +223,7 @@ export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSet
 
   /** Takes pictures back from another app. Each comes with the file it was matched to. */
   const addFinished = async (matched: readonly { face: CardFace; file: File }[]): Promise<number> => {
+    setStartedOver(null);
     let added = 0;
     for (const { face, file } of matched) {
       const original = await loadOriginal(face, new AbortController().signal);
@@ -174,8 +238,26 @@ export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSet
     return added;
   };
 
-  return { stateOf, progress, share, problem, start, stop: () => running.current?.controller.abort(), addFinished };
+  return {
+    /** The upscaler for new pictures. */
+    id,
+    artOf,
+    toStartOver,
+    startOver,
+    /** The deck that can still go back to how it was before it was started over with this upscaler. */
+    undoFor: startedOver?.upscaler === id ? startedOver.deckId : null,
+    undoStartOver,
+    stateOf,
+    progress,
+    share,
+    problem,
+    start,
+    stop: () => running.current?.controller.abort(),
+    addFinished,
+  };
 }
+
+const stateOfArt = ({ sharp, uses, has }: SavedArt): PictureState => (sharp ? "sharp" : has.includes(uses) ? "upscaled" : "none");
 
 export type Upscaler = ReturnType<typeof useUpscaler>;
 
