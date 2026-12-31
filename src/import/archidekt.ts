@@ -112,7 +112,7 @@ function picturePath(url: unknown): string | null {
 }
 
 const unreadable = (): ImportError =>
-  new ImportError("Archidekt sent this deck in a form ProxyMoxy does not recognize. Paste the decklist instead.");
+  new ImportError("Archidekt sent this deck in a form DummyDeck does not recognize. Paste the decklist instead.");
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

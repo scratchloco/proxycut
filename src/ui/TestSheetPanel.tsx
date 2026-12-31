@@ -24,7 +24,7 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
     try {
       // The PDF writer is large, so it only loads when it is needed.
       const { makeTestSheet } = await import("../export/downloadTestSheet");
-      save("proxymoxy-test-sheet.pdf", "application/pdf", await makeTestSheet(sheet));
+      save("dummydeck-test-sheet.pdf", "application/pdf", await makeTestSheet(sheet));
     } catch (problem) {
       if (!(problem instanceof ImportError)) console.error(problem);
       setError(problem instanceof ImportError ? problem.message : "The test sheet could not be made. Try again.");
@@ -49,11 +49,11 @@ export function TestSheetPanel({ sheet }: { sheet: SheetSettings }) {
           <>
             <button
               type="button"
-              onClick={() => save("proxymoxy-cut-lines.dxf", "application/dxf", cutFileDxf(layout))}
+              onClick={() => save("dummydeck-cut-lines.dxf", "application/dxf", cutFileDxf(layout))}
             >
               Cut file (DXF)
             </button>
-            <button type="button" onClick={() => save("proxymoxy-cut-lines.svg", "image/svg+xml", cutFileSvg(layout))}>
+            <button type="button" onClick={() => save("dummydeck-cut-lines.svg", "image/svg+xml", cutFileSvg(layout))}>
               Cut file (SVG, paid Studio)
             </button>
           </>

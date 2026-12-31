@@ -59,7 +59,7 @@ export async function handleAccount(
   storeOf: (email: string) => { fetch(request: Request): Promise<Response> },
   getKey: (team: string) => JWTVerifyGetKey = keysOf,
 ): Promise<Response> {
-  // The page takes this to mean that this copy of ProxyMoxy has no accounts.
+  // The page takes this to mean that this copy of DummyDeck has no accounts.
   if (!team || !audience) return failure(404, "Accounts are not set up here.");
   const email = await emailOf(request, team, audience, getKey(team));
   if (!email) return failure(401, "Log in first.");
@@ -70,7 +70,7 @@ export async function handleAccount(
   }
   // Another website could otherwise use the login of whoever visits it.
   const from = request.headers.get("sec-fetch-site");
-  if (from !== null && from !== "same-origin") return failure(403, "Accounts only work from ProxyMoxy.");
+  if (from !== null && from !== "same-origin") return failure(403, "Accounts only work from DummyDeck.");
   if (pathname === `${PREFIX}me` && request.method === "GET") return json({ email }, 200);
   return storeOf(email).fetch(request);
 }

@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in ProxyMoxy, newest first. Dates are US Central time, and each number links to the pull request with the full details.
+What changed in DummyDeck, newest first. It was first called ProxyMoxy, so older entries use that name. Dates are US Central time, and each number links to the pull request with the full details.
 
 ## December 30, 2026
 

@@ -1,4 +1,4 @@
-ProxyMoxy sharpens card art with the WinkyUpscaler 2 Fast model by Luca Castelli
+DummyDeck sharpens card art with the WinkyUpscaler 2 Fast model by Luca Castelli
 (https://github.com/zyromay/WinkyUpscaler-2), repacked as 16-bit numbers and changed to make pictures
 twice as large.
 

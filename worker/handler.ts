@@ -21,7 +21,7 @@ export async function handleRequest(
   if (!match?.[1] && !picture) return failure(404, "There is nothing at this address.");
   if (request.method !== "GET") return failure(405, "Only GET is supported.");
   if (request.headers.get("sec-fetch-site") === "cross-site") {
-    return failure(403, "This helper only serves ProxyMoxy.");
+    return failure(403, "This helper only serves DummyDeck.");
   }
 
   return picture ? passPicture(picture, fetchDeck) : passDeck(match?.[1] ?? "", fetchDeck);
@@ -31,7 +31,7 @@ async function passPicture(path: string, fetchPicture: typeof fetch): Promise<Re
   let upstream: Response;
   try {
     upstream = await fetchPicture(`https://storage.googleapis.com/topdekt-user/images/uploads/${path}`, {
-      headers: { accept: "image/*", "user-agent": "ProxyMoxy/0.1" },
+      headers: { accept: "image/*", "user-agent": "DummyDeck/0.1" },
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -58,7 +58,7 @@ async function passDeck(id: string, fetchDeck: typeof fetch): Promise<Response> 
   let upstream: Response;
   try {
     upstream = await fetchDeck(`https://archidekt.com/api/decks/${id}/`, {
-      headers: { accept: "application/json", "user-agent": "ProxyMoxy/0.1" },
+      headers: { accept: "application/json", "user-agent": "DummyDeck/0.1" },
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

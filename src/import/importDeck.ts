@@ -117,18 +117,18 @@ const missingKey = ({ name, setCode, collectorNumber }: CardRequest): string =>
 /** An address on its own, with or without https. */
 const looksLikeLink = (text: string): boolean => /^(?:https?:\/\/\S+|[\w-]+(?:\.[\w-]+)+\/\S*)$/i.test(text);
 
-/** Popular sites that ProxyMoxy may not fetch decks from. */
+/** Popular sites that DummyDeck may not fetch decks from. */
 const PASTE_ONLY = [
   { name: "Moxfield", link: /^(?:https?:\/\/)?(?:www\.)?moxfield\.com(?:[/?#]|$)/i },
   { name: "MTGGoldfish", link: /^(?:https?:\/\/)?(?:www\.)?mtggoldfish\.com(?:[/?#]|$)/i },
 ];
 
-/** What to do with a link that ProxyMoxy cannot open, or null when the text is not one. */
+/** What to do with a link that DummyDeck cannot open, or null when the text is not one. */
 export function explainLink(text: string): string | null {
   const input = text.trim();
   if (archidektDeckId(input)) return null;
   const site = PASTE_ONLY.find(({ link }) => link.test(input) && !/\s/.test(input));
-  if (site) return `ProxyMoxy cannot open ${site.name} links. Copy the decklist from ${site.name} and paste that instead.`;
+  if (site) return `DummyDeck cannot open ${site.name} links. Copy the decklist from ${site.name} and paste that instead.`;
   if (!looksLikeLink(input)) return null;
   return "That link is not an Archidekt deck. Paste a link like archidekt.com/decks/123456, or the decklist itself.";
 }

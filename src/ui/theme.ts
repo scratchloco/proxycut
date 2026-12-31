@@ -1,7 +1,7 @@
 export const THEMES = { device: "Same as this device", light: "Light", dark: "Dark" } as const;
 export type Theme = keyof typeof THEMES;
 
-/** Kept apart from the decks so that it can be read before the first screen is drawn. */
+/** Kept apart from the decks so that it can be read before the first screen is drawn. The app's first name stays, so choices are kept. */
 const KEY = "proxymoxy-theme";
 
 export function savedTheme(): Theme {
