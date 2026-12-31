@@ -1,4 +1,7 @@
 import { IconButton } from "./IconButton";
+import { TippedButton } from "./Tipped";
+
+const STATUS_HELP = "Shows on each card if it is upscaled. Does not print.";
 
 /** How wide a page is at 100%, in pixels. */
 const FULL_SIZE = 420;
@@ -56,9 +59,9 @@ export function CanvasDock({
       </div>
       {/* Next to the zoom, where a phone has room for it without another line. */}
       {onShowStatus && (
-        <button type="button" aria-pressed={showStatus} title="Shows on each card if it is upscaled. Does not print." onClick={() => onShowStatus(!showStatus)}>
+        <TippedButton tip={STATUS_HELP} aria-description={STATUS_HELP} aria-pressed={showStatus} onClick={() => onShowStatus(!showStatus)}>
           Upscale icons
-        </button>
+        </TippedButton>
       )}
     </div>
   );

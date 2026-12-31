@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { useTooltip } from "./useTooltip";
 
 interface SidebarToggleProps {
@@ -23,9 +24,7 @@ export function SidebarToggle({ controls, isHidden, onToggle }: SidebarTogglePro
         onToggle();
       }}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d={isHidden ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} />
-      </svg>
+      <Icon name={isHidden ? "forward" : "back"} />
       {tooltip}
     </button>
   );

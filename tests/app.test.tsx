@@ -221,8 +221,8 @@ it("adds a custom card to the list and the pages, marked with an icon", async ()
   });
   URL.createObjectURL = () => "blob:custom";
   const user = await loadDeck();
-  await user.click(screen.getByRole("button", { name: "Add Card" }));
-  await user.click(screen.getByRole("menuitem", { name: "Custom Card" }));
+  await user.click(screen.getByRole("button", { name: "Add card" }));
+  await user.click(screen.getByRole("menuitem", { name: "Custom card" }));
   const dialog = within(screen.getByRole("dialog"));
   await user.type(dialog.getByLabelText("Name"), "Early");
   await user.click(dialog.getByRole("button", { name: "Add card" }));
@@ -414,8 +414,8 @@ it("brings the hidden cards line back after it was dismissed", async () => {
   const user = await loadDeck();
   await user.click(screen.getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByText("1 basic land hidden")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Add Card" }));
-  await user.click(screen.getByRole("menuitem", { name: "Hidden Cards" }));
+  await user.click(screen.getByRole("button", { name: "Add card" }));
+  await user.click(screen.getByRole("menuitem", { name: "Hidden cards" }));
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Manage" }));
   await user.click(screen.getByRole("checkbox", { name: "Show basic lands (1)" }));
   expect(bothViews().list.flat()).toContain("Forest");
@@ -1197,8 +1197,8 @@ it("adds a card found by name, and stays open for the next one", async () => {
   const user = await loadDeck();
   const asked = vi.fn(() => Promise.resolve(Response.json({ data: [scryfallCard("Opt", "xln", "65"), scryfallCard("Opt Out", "xln", "66")] })));
   vi.stubGlobal("fetch", asked);
-  await user.click(screen.getByRole("button", { name: "Add Card" }));
-  await user.click(screen.getByRole("menuitem", { name: "Search by Name" }));
+  await user.click(screen.getByRole("button", { name: "Add card" }));
+  await user.click(screen.getByRole("menuitem", { name: "Search by name" }));
   const dialog = within(screen.getByRole("dialog", { name: "Add a card by name" }));
   const field = dialog.getByLabelText("Card name");
   expect(document.activeElement).toBe(field);
@@ -1229,7 +1229,7 @@ it("opens on one field for a deck link, and explains anything else", async () =>
   render(<App library={createLibrary(tables)} />);
   const field = await screen.findByLabelText(LINK_FIELD);
   await waitFor(() => expect(document.activeElement).toBe(field));
-  expect(field.nextElementSibling).toBe(screen.getByRole("button", { name: "Get Deck" }));
+  expect(field.nextElementSibling).toBe(screen.getByRole("button", { name: "Get deck" }));
   expect(screen.queryByText("Recent decks")).toBeNull();
   expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
   await user.type(field, "not a link{Enter}");
@@ -1246,7 +1246,7 @@ it("opens on one field for a deck link, and explains anything else", async () =>
   );
   await user.clear(field);
   await user.type(field, "archidekt.com/decks/1");
-  await user.click(screen.getByRole("button", { name: "Get Deck" }));
+  await user.click(screen.getByRole("button", { name: "Get deck" }));
   await screen.findByRole("button", { name: "Linked deck, switch decks" });
 });
 
@@ -1268,6 +1268,16 @@ it("loads a decklist pasted into the link field", async () => {
   await user.click(await screen.findByLabelText(LINK_FIELD));
   await user.paste(LIST);
   await screen.findByRole("button", { name: "Pasted decklist, switch decks" });
+});
+
+it("shows the shortcuts of the selection bar to the keyboard, not only to a mouse", async () => {
+  const user = await loadDeck();
+  await user.click(existing(document.querySelectorAll<HTMLElement>("button.card-name")[0]));
+  const bar = within(screen.getByRole("region", { name: "Selected cards" }));
+  bar.getByRole("button", { name: "Remove" }).focus();
+  await user.tab();
+  expect(document.activeElement).toBe(bar.getByRole("button", { name: "Clear" }));
+  expect(bar.getByText("Esc").className).toBe("tooltip");
 });
 
 it("goes back to the opening page from the logo without losing anything", async () => {

@@ -1,6 +1,6 @@
 import type { DeckCard } from "../core/cards";
 import { cardStatuses, type StateOf, type UpscaleStatus } from "../core/upscale";
-import { WAND } from "./IconButton";
+import { WAND } from "./Icon";
 
 export const STATUS_WORDS: Record<UpscaleStatus, string> = {
   none: "Not upscaled",

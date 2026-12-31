@@ -1,0 +1,35 @@
+/** The wand without its lower sparkle, where the upscale marks put a check or an x. */
+export const WAND = "M4 20l9-9M11 9l4 4M17 3v6M14 6h6M7 3v4M5 5h4";
+
+const DOT = "a.75.75 0 1 0 0 1.5.75.75 0 1 0 0-1.5";
+
+/** Every icon in the app, drawn as lines on a 24 by 24 grid. */
+const ICONS = {
+  refresh: "M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5",
+  undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  redo: "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
+  minus: "M6 12h12",
+  plus: "M6 12h12M12 6v12",
+  check: "M6 12l4 4 8-9",
+  art: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01",
+  move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+  rename: "M4 20h4L19 9l-4-4L4 16zM12 8l4 4",
+  remove: "M6 6l12 12M18 6L6 18",
+  upscale: `${WAND}M20 14v4M18 16h4`,
+  person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21a8 8 0 0 1 16 0",
+  more: `M5 11.25${DOT}M12 11.25${DOT}M19 11.25${DOT}`,
+  down: "M7 10l5 5 5-5",
+  back: "M15 5l-7 7 7 7",
+  forward: "M9 5l7 7-7 7",
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+/** Only a picture. The button or text around it has to say what it means. */
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}

@@ -2,7 +2,10 @@ import type { ComponentProps } from "react";
 import { useTooltip } from "./useTooltip";
 
 interface Tipped {
-  /** Shown on hover and keyboard focus. Screen readers skip it, so the label or the content has to say the same. */
+  /**
+   * Shown on hover and keyboard focus. Screen readers skip it, so the label or the content has to say the same.
+   * If it says more, such as why the button is off, pass it as the `aria-description` too.
+   */
   tip: string;
 }
 

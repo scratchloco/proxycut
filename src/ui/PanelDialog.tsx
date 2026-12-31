@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
 interface PanelDialogProps {
@@ -28,9 +29,7 @@ export function PanelDialog({ title, page, message, onClose, children }: PanelDi
       <div className="panel-dialog-title">
         {page && (
           <button type="button" className="panel-dialog-back" aria-label={`Back to ${title}`} onClick={page.onBack}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
+            <Icon name="back" />
             Back
           </button>
         )}
