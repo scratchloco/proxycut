@@ -388,14 +388,16 @@ a {
   display: grid;
   justify-items: center;
   width: 100%;
-  padding: 8px 12px;
-  border: 0;
+  padding: 7px 11px;
+  border-color: transparent;
   background: none;
   overflow-wrap: anywhere;
 }
 
-.recent-decks li button:hover {
-  background: var(--accent-soft);
+/* These have no outline of their own, and the fill alone is too faint on the canvas to show what is pointed at. */
+.recent-decks li button:hover,
+.welcome-corner .icon-button:hover {
+  border-color: var(--control-line);
 }
 
 .account {
