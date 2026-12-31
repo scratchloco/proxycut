@@ -6,6 +6,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 ### Features
 
+- **ProxyCut is now at proxycut.com.** The old address still works. It has a button that copies the decks, images and print settings saved in your browser to the new address. If you log in, your account's decks are at both. ([#57](https://github.com/scratchloco/proxycut/pull/57))
 - **Hide the card list for larger pages.** Use the tab on the edge of the list. The pages grow into the space, and return to their earlier size when you show the list again. You can still select cards and act on them while it is hidden. ([#53](https://github.com/scratchloco/proxymoxy/pull/53))
 
 ### Small changes and fixes
