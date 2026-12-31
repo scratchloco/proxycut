@@ -6,6 +6,7 @@ import { plural } from "../import/request";
 import { IconButton } from "./IconButton";
 import { Menu } from "./Menu";
 import { QuantityMenu } from "./QuantityMenu";
+import { TippedButton, TippedLink } from "./Tipped";
 import { mainStatus, statusWords, UpscaleMark } from "./UpscaleMark";
 
 interface CardListProps {
@@ -236,9 +237,9 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
         <span className="thumbnail">{thumbnail}</span>
       ) : (
         // The same action has a named button beside it, so the keyboard and screen readers skip this one.
-        <button type="button" className="thumbnail" aria-hidden="true" tabIndex={-1} onClick={() => onPickVersion(row)}>
+        <TippedButton tip="Change art" className="thumbnail" aria-hidden="true" tabIndex={-1} onClick={() => onPickVersion(row)}>
           {thumbnail}
-        </button>
+        </TippedButton>
       )}
       <div className="card-row-main">
         {selecting ? (
@@ -252,10 +253,10 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
         )}
         <p className="card-version">
           {printing && (
-            <a href={printing.scryfallUrl} target="_blank" rel="noreferrer" title={printing.setName}>
+            <TippedLink tip="View on Scryfall" href={printing.scryfallUrl} target="_blank" rel="noreferrer">
               {printing.setCode.toUpperCase()} {printing.collectorNumber}
               <span className="visually-hidden">, {name} on Scryfall, opens in a new tab</span>
-            </a>
+            </TippedLink>
           )}
           {isCustom(card) && (
             <span className="custom-icon" role="img" aria-label="Custom card" title="Custom card">
@@ -265,15 +266,14 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
             </span>
           )}
           {status && (
-            <button
-              type="button"
+            <TippedButton
+              tip={statusWords(card, stateOf)}
               className="upscale-status"
-              title={statusWords(card, stateOf)}
               aria-label={`${statusWords(card, stateOf)}, compare art of ${name}`}
               onClick={() => onCompare(row)}
             >
               <UpscaleMark status={status} />
-            </button>
+            </TippedButton>
           )}
           {upscaledWith && (
             <span className="tag" title={`Upscaled with ${upscaledWith}`}>
