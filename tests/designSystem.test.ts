@@ -55,6 +55,12 @@ describe("tokens", () => {
   });
 });
 
+it("outlines what is pointed at on the canvas", () => {
+  // The fill alone is only 1.03:1 there in light mode. The contrast test below checks the outline.
+  const outlined = [...rules.matchAll(/([^{}]+)\{\s*border-color: var\(--control-line\);\s*\}/g)].flatMap(([, names = ""]) => names.split(",").map((name) => name.trim()));
+  expect(outlined).toEqual(expect.arrayContaining([".recent-decks li button:hover", ".welcome-corner .icon-button:hover"]));
+});
+
 it("spaces things by one scale", () => {
   const gaps = ["gap", "row-gap", "column-gap"].flatMap(valuesOf).flatMap((value) => value.split(" "));
   expect(notIn(gaps, /^(0|1px|2px|4px|6px|8px|12px|16px|20px|24px|28px|inherit)$/)).toEqual([]);
