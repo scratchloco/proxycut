@@ -63,6 +63,8 @@ it("asks with the first deck, keeps Hand cut for later decks, and never asks aga
   await pasteDeck(user);
   const { violations } = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
   expect(violations).toEqual([]);
+  const choices = within(screen.getByRole("dialog", { name: QUESTION })).getAllByRole("button");
+  expect(choices.map((choice) => choice.querySelector("strong")?.textContent)).toEqual(["Hand cut", "Silhouette Cameo"]);
   await user.click(within(screen.getByRole("dialog", { name: QUESTION })).getByRole("button", { name: "Hand cut" }));
   expect(question()).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("region", { name: "Cards by page" }));
