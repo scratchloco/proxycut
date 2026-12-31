@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { withTraits } from "../core/cardGroups";
 import { ADDED, cardName, staysPut, type CardTraits, type DeckCard, type Printing } from "../core/cards";
@@ -65,6 +65,7 @@ import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
 import { SettingsDialog, type SettingsTopic, type SettingsTopicId } from "./SettingsDialog";
 import { SheetFields, SheetProblems } from "./SheetFields";
+import { SidebarToggle } from "./SidebarToggle";
 import { testSheetTitle, TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { makeThumb } from "./thumbnail";
@@ -74,6 +75,7 @@ import { useLinkedHover } from "./useLinkedHover";
 import { UpscalePanel } from "./UpscalePanel";
 import { UpscalerField } from "./UpscalerField";
 import { madeByOther, savedUpscaler, saveUpscaler, UPSCALERS } from "./upscalers";
+import { useSidebar } from "./useSidebar";
 import { useUpscaler } from "./useUpscaler";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
@@ -209,6 +211,8 @@ export function Editor({ library, account, start }: { library: Library; account:
   /** Goes up when a backup adds decks or one is deleted, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
   const [zoom, setZoom] = useState<Zoom>(100);
+  const sidebar = useSidebar(zoom, setZoom);
+  const sidebarId = useId();
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const [upscalerId, setUpscalerId] = useState(savedUpscaler);
   const upscaler = useUpscaler(upscalerId, library.upscaled, sheet.card);
@@ -218,6 +222,12 @@ export function Editor({ library, account, start }: { library: Library; account:
   /** What the person did with the line about hidden cards. It starts over with another deck. */
   const [hiddenLine, setHiddenLine] = useState<{ deckId: string; is: "open" | "closed" | "dismissed" } | null>(null);
   const listRef = useRef<HTMLElement>(null);
+  const canvasRef = useRef<HTMLElement>(null);
+  /** The list cannot take focus while it is hidden, so then the pages do. */
+  const focusList = (options?: FocusOptions): void => {
+    listRef.current?.focus(options);
+    if (document.activeElement !== listRef.current) canvasRef.current?.focus({ preventScroll: true });
+  };
   const workspace = useRef<HTMLDivElement>(null);
   useLinkedHover(workspace, isEditing);
   /** The deck as it is now, for work that waits on a deck site. */
@@ -249,19 +259,32 @@ export function Editor({ library, account, start }: { library: Library; account:
     focusNext.current = null;
     changedCard.current = null;
     changedSlot.current = null;
-    if (wanted && wanted !== "list" && "slot" in wanted) (findSlot(wanted) ?? listRef.current)?.focus();
-    else if (wanted && wanted !== "list") {
-      (findRow(wanted) ?? listRef.current)?.focus();
+    /** Focuses a card's row, or its first copy on the page while the list is hidden. */
+    const focusRow = (spot: Spot): void => {
+      const row = findRow(spot);
+      row?.focus();
+      if (row && document.activeElement === row) return;
+      const slot = pages.find((p) => p.number === spot.page)?.slots.findIndex((r) => r.card.key === spot.cardKey) ?? -1;
+      const preview = row && slot >= 0 ? findSlot({ slot, page: spot.page }) : undefined;
+      if (preview) preview.focus();
+      else focusList();
+    };
+    if (wanted && wanted !== "list" && "slot" in wanted) {
+      const slot = findSlot(wanted);
+      if (slot) slot.focus();
+      else focusList();
+    } else if (wanted && wanted !== "list") {
+      focusRow(wanted);
       reveal(findPage(wanted.page));
     }
-    else if (wanted) listRef.current?.focus({ preventScroll: true });
+    else if (wanted) focusList({ preventScroll: true });
     else if (changed && document.activeElement === document.body) {
       const page = pages.find((p) => p.rows.some((r) => r.card.key === changed));
-      if (page) findRow({ cardKey: changed, page: page.number })?.focus();
+      if (page) focusRow({ cardKey: changed, page: page.number });
     } else if (slot && document.activeElement === document.body) {
       const next = findSlot(slot);
       if (next) next.focus();
-      else listRef.current?.focus({ preventScroll: true });
+      else focusList({ preventScroll: true });
     }
   }, [pages, isEditing]);
 
@@ -296,7 +319,7 @@ export function Editor({ library, account, start }: { library: Library; account:
 
   const clearSelection = (): void => {
     // The button that did this is about to go, so focus needs somewhere to be.
-    if (document.activeElement?.closest(".selection-bar")) listRef.current?.focus({ preventScroll: true });
+    if (document.activeElement?.closest(".selection-bar")) focusList({ preventScroll: true });
     setSelectedIds(new Set());
   };
 
@@ -955,8 +978,8 @@ export function Editor({ library, account, start }: { library: Library; account:
         {accountMenu}
       </header>
 
-      <div ref={workspace} className="workspace">
-        <aside className="sidebar" aria-label="Deck">
+      <div ref={workspace} className="workspace" data-list-hidden={sidebar.isHidden}>
+        <aside id={sidebarId} className="sidebar" aria-label="Deck">
           {saveProblem}
           <p role="alert" className="error">
             {refresh.status === "failed" && refresh.reason}
@@ -1081,7 +1104,8 @@ export function Editor({ library, account, start }: { library: Library; account:
           )}
         </aside>
 
-        <main className="canvas" aria-label="Print pages">
+        <main ref={canvasRef} className="canvas" aria-label="Print pages" tabIndex={-1}>
+          <SidebarToggle controls={sidebarId} isHidden={sidebar.isHidden} onToggle={sidebar.toggle} />
           <div className="pages" style={{ "--page-width": pageWidth(zoom) }}>
             {pages.length === 0 && <p>There are no cards to print. Undo, or load another deck.</p>}
             {pages.map((page) => (
