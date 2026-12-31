@@ -17,6 +17,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - The page preview now starts at "Fit width" instead of 100%, so a page fills the space beside the card list. "Zoom in" is off at that size, because a page cannot get any wider. ([#56](https://github.com/scratchloco/proxymoxy/pull/56))
 - The old address, proxymoxy.recasper.workers.dev, is off. proxycut.com is the only address. ([#58](https://github.com/scratchloco/proxycut/pull/58))
 - On the opening page, the deck link field is larger and rounder, and Get Deck is now inside it. The "Archidekt deck link" text above it is gone, and screen readers still read it. ([#59](https://github.com/scratchloco/proxycut/pull/59))
+- Some older cards, such as Diminishing Returns, Brainstorm and Portent from the Masters Edition sets, no longer print with white streaks in the corners of their bleed. ([#61](https://github.com/scratchloco/proxycut/pull/61))
 
 ## December 30, 2026
 

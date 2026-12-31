@@ -60,6 +60,33 @@ describe("bleed", () => {
       expect(Math.min(x, 19 - x) + Math.min(y, 19 - y)).toBeGreaterThanOrEqual(6);
     }
   });
+
+  /** A black card, 40 x 40, with solid white left outside its rounded corners, as on Masters Edition scans. */
+  function whiteCorners(): Pixels {
+    const data = new Uint8ClampedArray(40 * 40 * 4);
+    for (let i = 0; i < 40 * 40; i += 1) {
+      const [x, y] = [i % 40, Math.floor(i / 40)];
+      const fromCorner = Math.min(x, 39 - x) + Math.min(y, 39 - y);
+      const shade = fromCorner < 8 ? 255 : 0;
+      data.set([shade, shade, shade, fromCorner < 5 ? 0 : 255], i * 4);
+    }
+    return { width: 40, height: 40, data };
+  }
+
+  it.each(["extend", "mirror"] as const)("never carries a scan's white corners into the bleed (%s)", (style) => {
+    const { data } = addBleed(whiteCorners(), { style, pad: 4, radius: 12, trim: 1 });
+    expect(data.filter((value, i) => i % 4 !== 3 && value > 0)).toHaveLength(0);
+  });
+
+  it("leaves art near the corner of a thin border alone", () => {
+    const card = whiteCorners();
+    for (let i = 0; i < 40 * 40; i += 1) {
+      const isArt = Math.min(i % 40, 39 - (i % 40), Math.floor(i / 40), 39 - Math.floor(i / 40)) > 5;
+      card.data.set(isArt ? [250, 120, 30, 255] : [0, 0, 0, 255], i * 4);
+    }
+    const result = addBleed(card, { style: "extend", pad: 4, radius: 12, trim: 1 });
+    for (let y = 0; y < 40; y += 1) for (let x = 0; x < 40; x += 1) expect(at(result, x + 4, y + 4)).toEqual(at(card, x, y));
+  });
 });
 
 describe("marks for cutting by hand", () => {
