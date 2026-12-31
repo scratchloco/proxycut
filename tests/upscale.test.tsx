@@ -17,7 +17,7 @@ import { UpscaleMark } from "../src/ui/UpscaleMark";
 import { readFileSync } from "node:fs";
 import { winky } from "../src/upscale/winky";
 import { EngineError, halvesToFloats, looksAlike, startEngine } from "../src/upscale/engine";
-import { memoryTables, scryfallCard, testDeck } from "./helpers";
+import { chooseInMenu, memoryTables, scryfallCard, testDeck } from "./helpers";
 
 vi.mock("../src/upscale/engine", async (original) => ({
   ...(await original<typeof import("../src/upscale/engine")>()),
@@ -185,7 +185,7 @@ describe("upscaling a deck", () => {
 
 describe("choosing an upscaler", () => {
   const openChoice = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await chooseInMenu(user, "Settings");
     await user.click(screen.getByRole("button", { name: /^Upscaler/ }));
   };
 

@@ -9,7 +9,7 @@ import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
 import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
 import { savedView, saveView } from "../src/ui/view";
-import { memoryTables, scryfallCard, testDeck } from "./helpers";
+import { chooseInMenu, memoryTables, scryfallCard, testDeck } from "./helpers";
 
 const CARDS = [
   scryfallCard("Card 1", "tst", "1"),
@@ -58,11 +58,16 @@ async function pasteDeck(user: User): Promise<void> {
 }
 
 async function choose(user: User, view: "Simple" | "Advanced"): Promise<void> {
-  await user.click(screen.getByRole("button", { name: "Settings" }));
-  const settings = within(screen.getByRole("dialog", { name: "Settings" }));
-  await user.click(settings.getByRole("button", { name: /^View/ }));
-  await user.click(settings.getByRole("radio", { name: view }));
-  await user.click(settings.getByRole("button", { name: "Close Settings" }));
+  await user.click(screen.getByRole("button", { name: "Menu" }));
+  const toggle = screen.getByRole("menuitemcheckbox", { name: /^Advanced view/ });
+  expect(toggle.getAttribute("aria-checked")).toBe(String(view === "Simple"));
+  await user.click(toggle);
+  // It stays open, to show what changed.
+  expect(toggle.getAttribute("aria-checked")).toBe(String(view === "Advanced"));
+  expect(document.activeElement).toBe(toggle);
+  expect(await problems()).toEqual([]);
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
 }
 
 const isSimple = (): boolean => screen.queryByRole("button", { name: "Add Card" }) === null;
@@ -85,7 +90,7 @@ it("starts new people in Simple, and keeps it once they have a deck", async () =
   await pasteDeck(user);
   for (const name of ADVANCED_ONLY) expect(screen.queryByRole("button", { name }), name).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
-  for (const name of ["Undo", "Upscale art", "Help", "Settings", "Print / Export PDF", "Change art of Card 1", "Remove Card 1 from page 1"]) {
+  for (const name of ["Undo", "Upscale art", "Menu", "Print / Export PDF", "Change art of Card 1", "Remove Card 1 from page 1"]) {
     expect(screen.getAllByRole("button", { name }).length, name).toBeGreaterThan(0);
   }
   expect(await problems()).toEqual([]);
@@ -121,7 +126,7 @@ it("does not settle on Simple before a deck is open, because a login can bring d
   expect(isSimple()).toBe(false);
 });
 
-it("switches in Settings, and remembers the choice", async () => {
+it("switches in the menu, and remembers the choice", async () => {
   const user = await openApp();
   await choose(user, "Advanced");
   await pasteDeck(user);
@@ -186,11 +191,19 @@ it("always shows the line about hidden cards in Simple, which has no other way t
   expect(inList("Forest")).toBeTruthy();
 });
 
-it("goes from Help to the choice of view", async () => {
+it("reaches the switch with the arrow keys, and says in Help where it is", async () => {
   const user = await openApp();
-  await user.click(screen.getByRole("button", { name: "Help" }));
+  screen.getByRole("button", { name: "Menu" }).focus();
+  await user.keyboard("{Enter}{ArrowDown}{ArrowDown}{ArrowDown}");
+  const toggle = screen.getByRole("menuitemcheckbox", { name: /^Advanced view/, checked: false });
+  expect(document.activeElement).toBe(toggle);
+  await user.keyboard(" ");
+  expect(savedView()).toBe("advanced");
+  await user.keyboard(" {Escape}");
+  expect(savedView()).toBe("simple");
+
+  await chooseInMenu(user, "Help");
   await user.click(screen.getByRole("button", { name: "Change and arrange cards" }));
-  await user.click(screen.getByRole("button", { name: "Choose a view" }));
-  expect(screen.getByRole("radio", { name: "Simple", checked: true })).toBeTruthy();
+  expect(screen.getByText(/open the menu at the top right and turn on Advanced view/)).toBeTruthy();
   expect(await problems()).toEqual([]);
 });

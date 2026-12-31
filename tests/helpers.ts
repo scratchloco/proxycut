@@ -1,3 +1,5 @@
+import { screen } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import type { Tables } from "../src/storage/tables";
 import type { CardTraits, DeckCard } from "../src/core/cards";
 import type { Deck, Entry } from "../src/core/deck";
@@ -90,4 +92,10 @@ export function testDeck(cards: TestCard[]): Deck {
 export function fromArchidekt(deck: Deck): Deck {
   const copies = Object.fromEntries(deck.entries.map((e) => [e.cardKey, e.quantity]));
   return { ...deck, source: { archidektId: "1", copies } };
+}
+
+/** Chooses something in the menu at the top right, which is the account menu for someone who is logged in. */
+export async function chooseInMenu(user: UserEvent, name: "Settings" | "Help"): Promise<void> {
+  await user.click(await screen.findByRole("button", { name: /^(Menu|Account)$/ }));
+  await user.click(screen.getByRole("menuitem", { name }));
 }

@@ -5,6 +5,8 @@ export interface TourStep {
   target: string;
   title: string;
   text: string;
+  /** What it says in the Simple view, where that differs. */
+  simpleText?: string;
 }
 
 export const OPENING_STEPS: readonly TourStep[] = [
@@ -20,7 +22,7 @@ export const OPENING_STEPS: readonly TourStep[] = [
   },
 ];
 
-const ADVANCED_STEPS: readonly TourStep[] = [
+const DECK_STEPS: readonly TourStep[] = [
   {
     target: ".card-list",
     title: "Your cards",
@@ -30,6 +32,7 @@ const ADVANCED_STEPS: readonly TourStep[] = [
     target: ".page",
     title: "Your pages",
     text: "These are the sheets that will print. Drag a card to move it to another spot or page. On a touch screen, hold it first.",
+    simpleText: "These are the sheets that will print. Choose a card on a page to change or remove it.",
   },
   {
     target: '.toolbar [data-icon="upscale"]',
@@ -37,9 +40,11 @@ const ADVANCED_STEPS: readonly TourStep[] = [
     text: "Upscaling doubles the detail of the card pictures, on your own device. This step is optional.",
   },
   {
-    target: '.toolbar [data-icon="settings"]',
+    target: '.toolbar [data-icon="menu"]',
     title: "Set up printing and cutting",
-    text: "Choose Silhouette Cameo or Hand cut under Print format. Before your first deck, print the test sheet to check your printer.",
+    text: "Settings is in this menu. Choose Silhouette Cameo or Hand cut under Print format. Before your first deck, print the test sheet to check your printer.",
+    simpleText:
+      "Settings is in this menu. Choose Silhouette Cameo or Hand cut under Print format, and print the test sheet before your first deck. To add, move or group cards, turn on Advanced view here.",
   },
   {
     target: '.toolbar [data-icon="print"]',
@@ -47,22 +52,15 @@ const ADVANCED_STEPS: readonly TourStep[] = [
     text: "This makes the file to print. Print it at 100% with borderless off, then cut.",
   },
   {
-    target: '.toolbar [data-icon="help"]',
+    target: '.toolbar [data-icon="menu"]',
     title: "Help is always here",
-    text: "Find steps for printing and cutting, fixes for common problems, and this tour.",
+    text: "Choose Help in the same menu for steps for printing and cutting, fixes for common problems, and this tour.",
   },
 ];
 
-/** What the steps say in the Simple view, where it differs. */
-const SIMPLE_TEXTS: Readonly<Record<string, string>> = {
-  ".page": "These are the sheets that will print. Choose a card on a page to change or remove it.",
-  '.toolbar [data-icon="settings"]':
-    "Choose Silhouette Cameo or Hand cut under Print format, and print the test sheet before your first deck. To add, move or group cards, switch to the Advanced view here.",
-};
-
 /** The steps once a deck is open. Both views have everything that these point at. */
 export const deckSteps = (view: View): readonly TourStep[] =>
-  view === "advanced" ? ADVANCED_STEPS : ADVANCED_STEPS.map((step) => ({ ...step, text: SIMPLE_TEXTS[step.target] ?? step.text }));
+  view === "advanced" ? DECK_STEPS : DECK_STEPS.map((step) => ({ ...step, text: step.simpleText ?? step.text }));
 
 /** Kept in this browser. Someone who took or skipped the tour is not offered it again. */
 const KEY = "proxycut-tour";

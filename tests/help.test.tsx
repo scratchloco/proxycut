@@ -7,7 +7,7 @@ import { App } from "../src/ui/App";
 import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
 import { deckSteps, hasSeenTour, placeText } from "../src/ui/tourSteps";
 import { saveView, type View } from "../src/ui/view";
-import { memoryTables, scryfallCard } from "./helpers";
+import { chooseInMenu, memoryTables, scryfallCard } from "./helpers";
 
 beforeEach(() => {
   localStorage.clear();
@@ -74,7 +74,7 @@ it.each<View>(["simple", "advanced"])("starts the tour on the opening page, and 
     await click(user, i === steps.length - 1 ? "Got it" : "Next");
   }
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Help" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menu" }));
   expect(hasSeenTour()).toBe(true);
   expect(screen.queryByRole("button", { name: "Take the tour" })).toBeNull();
 });
@@ -108,7 +108,7 @@ it.each<View>(["simple", "advanced"])("opens every help topic, and plays the tou
   await pasteDeck(user);
   await user.click(screen.getByRole("button", { name: "Dismiss the tour" }));
   await user.click(screen.getByRole("button", { name: "Hide card list" }));
-  await user.click(screen.getByRole("button", { name: "Help" }));
+  await chooseInMenu(user, "Help");
   const help = within(screen.getByRole("dialog", { name: "Help" }));
   expect(await problems()).toEqual([]);
   const topics = help.getAllByRole("listitem").map((item) => item.textContent.trim());
@@ -127,7 +127,7 @@ it.each<View>(["simple", "advanced"])("opens every help topic, and plays the tou
 
 it("goes from a help topic to the setting it is about", async () => {
   const user = await openApp();
-  await user.click(screen.getByRole("button", { name: "Help" }));
+  await chooseInMenu(user, "Help");
   await click(user, "Make art sharper");
   // There is no art to upscale yet.
   expect(screen.queryByRole("button", { name: "Open Upscale art" })).toBeNull();

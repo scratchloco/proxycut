@@ -5,9 +5,10 @@ import { plural } from "../import/request";
 import { LOG_IN, logOutAddress, type Account } from "../storage/account";
 import type { Library } from "../storage/library";
 import type { DeckSummary } from "../storage/tables";
-import { Menu } from "./Menu";
+import { Menu, type MenuItem } from "./Menu";
 import { details } from "./SavedDecks";
 import { saveProblem } from "./useAutosave";
+import type { View } from "./view";
 
 interface AccountMenuProps {
   account: Account;
@@ -22,12 +23,32 @@ interface AccountMenuProps {
   /** Shows every deck, where they can also be deleted. */
   onAll: () => void;
   onMyCards: () => void;
+  view: View;
+  onView: (view: View) => void;
+  onSettings: () => void;
+  onHelp: () => void;
 }
 
 const MOST_SHOWN = 4;
 
-/** A login button, or a menu with the decks and choices of someone who is logged in. */
-export function AccountMenu({ account, library, openId, changes, onCopied, onOpen, onAll, onMyCards }: AccountMenuProps) {
+/**
+ * The menu in the top right corner, with the view, Settings and Help. For someone who is logged in, it also has
+ * their decks and account. For anyone else, the login button is beside it.
+ */
+export function AccountMenu({
+  account,
+  library,
+  openId,
+  changes,
+  onCopied,
+  onOpen,
+  onAll,
+  onMyCards,
+  view,
+  onView,
+  onSettings,
+  onHelp,
+}: AccountMenuProps) {
   const [decks, setDecks] = useState<readonly DeckSummary[]>([]);
   const [toCopy, setToCopy] = useState(0);
   const [isCopying, setIsCopying] = useState(false);
@@ -46,8 +67,6 @@ export function AccountMenu({ account, library, openId, changes, onCopied, onOpe
     );
   }, [account, library]);
   useEffect(look, [look, changes]);
-
-  if (account.status === "off") return null;
 
   const open = async (id: string): Promise<void> => {
     setMessage("");
@@ -84,15 +103,36 @@ export function AccountMenu({ account, library, openId, changes, onCopied, onOpe
     }
   };
 
+  const appItems: MenuItem[] = [
+    {
+      label: "Advanced view",
+      detail: "Add, group and move cards",
+      checked: view === "advanced",
+      onSelect: () => onView(view === "advanced" ? "simple" : "advanced"),
+    },
+    { label: "Settings", onSelect: onSettings },
+    { label: "Help", onSelect: onHelp },
+  ];
+
   return (
     <div className="account">
-      {account.status === "out" ? (
+      {account.status === "out" && (
         <a className="log-in" href={LOG_IN}>
           Log in
         </a>
+      )}
+      {account.status !== "in" ? (
+        <Menu label="Menu" tip="Menu" icon="menu" className="icon-button" items={appItems}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r=".75" />
+            <circle cx="12" cy="12" r=".75" />
+            <circle cx="19" cy="12" r=".75" />
+          </svg>
+        </Menu>
       ) : (
         <Menu
           label="Account"
+          icon="menu"
           heading={account.email}
           // Another device may have changed the list since it was last read.
           onOpen={look}
@@ -119,7 +159,8 @@ export function AccountMenu({ account, library, openId, changes, onCopied, onOpe
               disabled: isCopying,
               onSelect: () => void copy(),
             },
-            { label: "Log out", href: logOutAddress() },
+            ...appItems.map((item, i) => ({ ...item, startsSection: i === 0 })),
+            { label: "Log out", href: logOutAddress(), startsSection: true },
           ]}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">

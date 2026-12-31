@@ -57,7 +57,7 @@ export function Tour({ steps, onSkip, onDone }: TourProps) {
   /** Focus would otherwise return to whatever started the tour, which may be gone. */
   const leave = (then: () => void): void => {
     dialog.current?.close();
-    document.querySelector<HTMLElement>('[data-icon="help"]')?.focus({ preventScroll: true });
+    document.querySelector<HTMLElement>('[data-icon="menu"]')?.focus({ preventScroll: true });
     then();
   };
 

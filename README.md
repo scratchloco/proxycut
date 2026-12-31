@@ -15,7 +15,7 @@ It runs in your browser. There is nothing to install, and you do not need an acc
 4. **Choose Print / Export PDF.** You get one file for one-sided sheets and one for two-sided sheets, depending on what the deck needs.
 5. **Print at 100% with borderless off,** then cut with a Silhouette Cameo or by hand.
 
-Before your first deck, print and cut the test sheet. It is in Settings, under "Test sheet and cut files", with step-by-step instructions.
+Before your first deck, print and cut the test sheet. It is in Settings, under "Test sheet and cut files", with step-by-step instructions. Settings is in the menu at the top right.
 
 ## What it can do
 
@@ -32,8 +32,8 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
 - **Choose how you cut.** Under "Print format" in Settings, pick Silhouette Cameo or Hand cut. The app also asks with your first deck. Each has its own settings, and switching keeps both. Hand cut sheets can be landscape (8 cards) or portrait (9 cards), with a gap between cards or none.
 - **Print with or without bleed.** The choice is under "Print format" in Settings. The cuts stay in the same place either way, so your Cameo cut file still fits.
-- **Choose a Simple or Advanced view.** Simple shows only the basics: quantities, art, removing cards, upscaling and printing. Advanced adds the tools to add, filter, group, move and select several cards. New people start in Simple. Switch in Settings, under "View".
-- **Get help.** The "?" at the top right has steps for printing and cutting, fixes for common problems, and a short tour of the app. In Settings, tap the "?" beside a print setting to see what it does.
+- **Choose a Simple or Advanced view.** Simple shows only the basics: quantities, art, removing cards, upscaling and printing. Advanced adds the tools to add, filter, group, move and select several cards. New people start in Simple. Switch with "Advanced view" in the menu at the top right.
+- **Get help.** Help, in the menu at the top right, has steps for printing and cutting, fixes for common problems, and a short tour of the app. In Settings, tap the "?" beside a print setting to see what it does.
 
 ## Cut the cards
 
