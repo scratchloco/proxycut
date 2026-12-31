@@ -1,6 +1,9 @@
 import type { Pixels } from "../core/bleed";
-import modelUrl from "./model.bin?url";
-import { layerShader, type Precision } from "./shader";
+import type { UpscalerId } from "../core/upscale";
+import { general } from "./general";
+import type { Network } from "./network";
+import type { Precision } from "./shader";
+import { winky } from "./winky";
 
 // TypeScript describes WebGPU but leaves out these two global values.
 declare const GPUBufferUsage: Record<"MAP_READ" | "COPY_SRC" | "COPY_DST" | "UNIFORM" | "STORAGE", number>;
@@ -13,12 +16,6 @@ export class EngineError extends Error {
 
 /** How much larger the finished picture is. Scryfall's art goes from about 300 to 600 dots per inch. */
 export const SCALE = 2;
-/** The largest piece worked on at once, which keeps memory low enough for a phone. */
-const MAX_PIECE = 448;
-/** Extra pixels around each piece, so that the seams do not show. */
-const OVERLAP = 16;
-const MIDDLE_LAYERS = 32;
-const CHANNEL_GROUPS = 16;
 /** Layers sent at once. Short batches keep the screen responsive. */
 const BATCH = 8;
 
@@ -30,11 +27,10 @@ export interface Engine {
 
 export const canUpscale = (): boolean => "gpu" in navigator;
 
-const layerSize = (inputs: number, outputs: number, hasSlope: boolean): number =>
-  outputs * 9 * inputs * 4 + outputs * (hasSlope ? 2 : 1);
+const NETWORKS: Readonly<Record<UpscalerId, Network>> = { general, winky };
 
 /** Gets the graphics chip and the model ready. */
-export async function startEngine(allowed: readonly Precision[] = ["f16", "f32"]): Promise<Engine> {
+export async function startEngine(id: UpscalerId, allowed: readonly Precision[] = ["f16", "f32"]): Promise<Engine> {
   const adapter = canUpscale() ? await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }) : null;
   if (!adapter) throw new EngineError("This browser cannot upscale. Use Chrome on a Mac, or Safari on macOS 26 or iOS 26 or later.");
   const precision: Precision = allowed.includes("f16") && adapter.features.has("shader-f16") ? "f16" : "f32";
@@ -43,31 +39,24 @@ export async function startEngine(allowed: readonly Precision[] = ["f16", "f32"]
   void device.lost.then(() => (lost = true));
 
   try {
-    return await build(device, precision, () => lost);
+    return await build(device, NETWORKS[id], precision, () => lost);
   } catch (problem) {
     device.destroy();
     throw problem;
   }
 }
 
-async function build(device: GPUDevice, precision: Precision, isLost: () => boolean): Promise<Engine> {
-  const response = await fetch(modelUrl);
+async function build(device: GPUDevice, network: Network, precision: Precision, isLost: () => boolean): Promise<Engine> {
+  const response = await fetch(network.modelUrl);
   if (!response.ok) throw new EngineError("The upscaler did not download. Check your connection and try again.");
   const packed = await response.arrayBuffer();
   const numbers = precision === "f16" ? new Uint8Array(packed) : halvesToFloats(new Uint16Array(packed));
   const model = device.createBuffer({ size: numbers.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(model, 0, numbers);
 
-  const pipeline = (shape: Parameters<typeof layerShader>[0]): Promise<GPUComputePipeline> =>
-    device.createComputePipelineAsync({
-      layout: "auto",
-      compute: { module: device.createShaderModule({ code: layerShader(shape, precision) }) },
-    });
-  const [first, middle, last] = await Promise.all([
-    pipeline({ inputs: 1, outputs: CHANNEL_GROUPS, kind: "image" }),
-    pipeline({ inputs: CHANNEL_GROUPS, outputs: CHANNEL_GROUPS, kind: "middle" }),
-    pipeline({ inputs: CHANNEL_GROUPS, outputs: 3, kind: "pixels" }),
-  ]);
+  const makePipeline = (code: string): Promise<GPUComputePipeline> =>
+    device.createComputePipelineAsync({ layout: "auto", compute: { module: device.createShaderModule({ code }) } });
+  const planFor = await network.prepare(makePipeline, precision);
 
   /** Upscales one piece, given as packed colors. */
   const runPiece = async (colors: Uint32Array<ArrayBuffer>, width: number, height: number): Promise<Uint32Array> => {
@@ -81,41 +70,42 @@ async function build(device: GPUDevice, precision: Precision, isLost: () => bool
     const work = async (): Promise<Uint32Array> => {
       const image = buffer(colors.byteLength, STORAGE | COPY_DST);
       device.queue.writeBuffer(image, 0, colors);
-      const between = width * height * CHANNEL_GROUPS * (precision === "f16" ? 8 : 16);
-      let source = buffer(between, STORAGE);
-      let target = buffer(between, STORAGE);
       const finished = buffer(colors.byteLength * SCALE * SCALE, STORAGE | COPY_SRC);
       const readable = buffer(finished.size, COPY_DST | MAP_READ);
+      const { buffers: sizes, steps } = planFor(width, height);
+      const named = new Map([["image", image], ["finished", finished]]);
+      for (const [name, size] of Object.entries(sizes)) named.set(name, buffer(size, STORAGE));
+      const find = (name: string): GPUBuffer => {
+        const found = named.get(name);
+        if (!found) throw new Error(`The model has no buffer ${name}`);
+        return found;
+      };
 
-      let start = 0;
       let encoder = device.createCommandEncoder();
-      const layers = MIDDLE_LAYERS + 2;
-      for (let i = 0; i < layers; i += 1) {
-        const isFirst = i === 0;
-        const isLast = i === layers - 1;
+      steps.forEach((step, i) => {
+        const [source, ...others] = step.from.map(find);
+        if (!source) throw new Error("A layer needs a source");
         const settings = buffer(16, UNIFORM | COPY_DST);
-        device.queue.writeBuffer(settings, 0, new Uint32Array([width, height, start]));
-        const chosen = isFirst ? first : isLast ? last : middle;
-        const used = [settings, model, isFirst ? image : source, isLast ? finished : target, ...(isLast ? [image] : [])];
+        device.queue.writeBuffer(settings, 0, new Uint32Array([step.width, step.height, step.start]));
+        const used = [settings, model, source, find(step.to), ...others];
         const pass = encoder.beginComputePass();
-        pass.setPipeline(chosen);
+        pass.setPipeline(step.pipeline);
         pass.setBindGroup(
           0,
           device.createBindGroup({
-            layout: chosen.getBindGroupLayout(0),
+            layout: step.pipeline.getBindGroupLayout(0),
             entries: used.map((item, binding) => ({ binding, resource: { buffer: item } })),
           }),
         );
-        pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8), isLast ? 1 : CHANNEL_GROUPS);
+        pass.dispatchWorkgroups(Math.ceil(step.width / 8), Math.ceil(step.height / 8), step.outputs);
         pass.end();
-        start += layerSize(isFirst ? 1 : CHANNEL_GROUPS, isLast ? 3 : CHANNEL_GROUPS, !isLast);
-        [source, target] = [target, source];
+        const isLast = i === steps.length - 1;
         if (isLast) encoder.copyBufferToBuffer(finished, 0, readable, 0, finished.size);
         if (isLast || i % BATCH === BATCH - 1) {
           device.queue.submit([encoder.finish()]);
           encoder = device.createCommandEncoder();
         }
-      }
+      });
       await readable.mapAsync(GPUMapMode.READ);
       return new Uint32Array(readable.getMappedRange().slice(0));
     };
@@ -139,28 +129,31 @@ async function build(device: GPUDevice, precision: Precision, isLost: () => bool
       const { width, height } = picture;
       const colors = new Uint32Array(picture.data.buffer, picture.data.byteOffset, width * height);
       const result = new Uint32Array(width * SCALE * height * SCALE);
-      const across = Math.ceil(width / Math.ceil(width / (MAX_PIECE - 2 * OVERLAP)));
-      const down = Math.ceil(height / Math.ceil(height / (MAX_PIECE - 2 * OVERLAP)));
+      const { maxPiece, overlap, multiple } = network;
+      const room = maxPiece - 2 * overlap;
+      const cut = (length: number): number => Math.ceil(length / Math.ceil(length / room) / multiple) * multiple;
+      const across = cut(width);
+      const down = cut(height);
       const pieces = Math.ceil(height / down) * Math.ceil(width / across);
       let finishedPieces = 0;
       for (let top = 0; top < height; top += down) {
         for (let left = 0; left < width; left += across) {
           signal.throwIfAborted();
           if (isLost()) throw new Error("The graphics chip stopped");
-          const pieceWidth = across + 2 * OVERLAP;
-          const pieceHeight = down + 2 * OVERLAP;
+          const pieceWidth = across + 2 * overlap;
+          const pieceHeight = down + 2 * overlap;
           const piece = new Uint32Array(pieceWidth * pieceHeight);
           for (let y = 0; y < pieceHeight; y += 1) {
-            const fromY = mirrored(top - OVERLAP + y, height);
+            const fromY = mirrored(top - overlap + y, height);
             for (let x = 0; x < pieceWidth; x += 1) {
-              piece[y * pieceWidth + x] = colors[fromY * width + mirrored(left - OVERLAP + x, width)] ?? 0;
+              piece[y * pieceWidth + x] = colors[fromY * width + mirrored(left - overlap + x, width)] ?? 0;
             }
           }
           const larger = await runPiece(piece, pieceWidth, pieceHeight);
           const columns = Math.min(across, width - left) * SCALE;
           const rows = Math.min(down, height - top) * SCALE;
           for (let y = 0; y < rows; y += 1) {
-            const from = (y + OVERLAP * SCALE) * pieceWidth * SCALE + OVERLAP * SCALE;
+            const from = (y + overlap * SCALE) * pieceWidth * SCALE + overlap * SCALE;
             result.set(larger.subarray(from, from + columns), (top * SCALE + y) * width * SCALE + left * SCALE);
           }
           finishedPieces += 1;

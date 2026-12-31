@@ -26,7 +26,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Name your decks.** Give a list a name when you paste it, or rename any deck from the menu under its title. A re-sync keeps a name you chose.
 - **Name your pages.** Choose "Rename page" from a page's menu in the card list. The page number stays beside the name.
 - **Print backs.** Double-faced cards print with each back placed behind its front, or with both faces on one side. You can also add your own card back image.
-- **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
+- **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. Settings has two upscalers: "Smooth art" (Real-ESRGAN) and "Crisp text" (WinkyUpscaler 2). You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
 - **Keep up with your deck.** Re-sync a deck from Archidekt, then choose which changes to accept.
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
 - **Choose how you cut.** Under "Print format" in Settings, pick Silhouette Cameo or Hand cut. Each has its own settings, and switching keeps both. Hand cut sheets can be landscape (8 cards) or portrait (9 cards), with a gap between cards or none.
@@ -88,7 +88,7 @@ Each person's decks and cards are in a Durable Object of their own. Someone you 
 | `src/import` | Reads Archidekt decks and pasted lists, and finds each version on Scryfall |
 | `src/core` | Decides what goes on each page and where everything sits on the sheet, in millimetres |
 | `src/export` | Prepares card art and writes PDFs |
-| `src/upscale` | Runs the upscaling model with WebGPU. `tools/pack-upscale-model.py` makes `model.bin` |
+| `src/upscale` | Runs the upscaling models with WebGPU. `tools/pack-upscale-model.py` makes `model.bin`, and `tools/pack-winky-model.py` makes `winky.bin` |
 | `src/storage` | Saves decks in the browser or an account, and makes and restores backup files |
 | `src/ui` | The screen |
 | `worker` | The helper that fetches Archidekt decks and their custom card pictures, and saves the decks and cards of people who log in |

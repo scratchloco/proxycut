@@ -70,6 +70,8 @@ import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
 import { lostPicturesNotice, saveProblem as problemText, useAutosave } from "./useAutosave";
 import { useLinkedHover } from "./useLinkedHover";
 import { UpscalePanel } from "./UpscalePanel";
+import { UpscalerField } from "./UpscalerField";
+import { savedUpscaler, saveUpscaler, UPSCALERS } from "./upscalers";
 import { useUpscaler } from "./useUpscaler";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
@@ -206,7 +208,13 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [restores, setRestores] = useState(0);
   const [zoom, setZoom] = useState<Zoom>(100);
   const [theme, setTheme] = useState<Theme>(savedTheme);
-  const upscaler = useUpscaler(library.upscaled, sheet.card);
+  const [upscalerId, setUpscalerId] = useState(savedUpscaler);
+  /** Each knows only its own pictures, so a switch never mixes the two. */
+  const upscalers = {
+    general: useUpscaler("general", library.upscaled.general, sheet.card),
+    winky: useUpscaler("winky", library.upscaled.winky, sheet.card),
+  };
+  const upscaler = upscalers[upscalerId];
   const [comparing, setComparing] = useState<string | null>(null);
   /** Off at first, because the icons cover part of the art. */
   const [showStatus, setShowStatus] = useState(false);
@@ -657,6 +665,9 @@ export function Editor({ library, account, start }: { library: Library; account:
     />
   );
 
+  const notUpscaledOn = (shown: readonly Page[]): number =>
+    picturesToUpscale(shown, deck?.cardBack ?? null).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length;
+
   const settingsTopics: SettingsTopic[] = [
     {
       id: "format",
@@ -695,6 +706,23 @@ export function Editor({ library, account, start }: { library: Library; account:
           },
         ]
       : []),
+    {
+      id: "upscaler",
+      title: "Upscaler",
+      value: UPSCALERS[upscalerId].name,
+      content: (
+        <UpscalerField
+          chosen={upscalerId}
+          left={isEditing ? notUpscaledOn(pages) : null}
+          busy={upscaler.progress !== null}
+          onChange={(next) => {
+            setUpscalerId(next);
+            saveUpscaler(next);
+            setMessage(`Upscaler: ${UPSCALERS[next].name}`);
+          }}
+        />
+      ),
+    },
     {
       id: "theme",
       title: "Theme",
@@ -770,15 +798,13 @@ export function Editor({ library, account, start }: { library: Library; account:
         pages={pages}
         sheet={sheet}
         hasProblems={problems.length > 0}
-        notUpscaledOn={(shown) =>
-          picturesToUpscale(shown, deck.cardBack).filter(({ face }) => !isSettled(upscaler.stateOf(face))).length
-        }
+        notUpscaledOn={notUpscaledOn}
         onPrinted={(printed) => dispatch({ type: "printed", deckId: deck.id, printed })}
         onCorrect={() => {
           setDialog(null);
           setPicks({ kind: "correction", entryIds: new Set(), fromPrint: true });
         }}
-        findUpscaled={library.upscaled.get}
+        findUpscaled={library.upscaled[upscalerId].get}
         onSettings={() => {
           setSettingsStart("format");
           openFromPrint("settings");
@@ -789,7 +815,16 @@ export function Editor({ library, account, start }: { library: Library; account:
   );
   const upscaleDialog = deck && (
     <PanelDialog key="upscale" title="Upscale art" message={message} onClose={closeDialog}>
-      <UpscalePanel deck={deck} pages={pages} upscaler={upscaler} />
+      <UpscalePanel
+        deck={deck}
+        pages={pages}
+        upscaler={upscaler}
+        info={UPSCALERS[upscalerId]}
+        onChangeUpscaler={() => {
+          setSettingsStart("upscaler");
+          setDialog("settings");
+        }}
+      />
     </PanelDialog>
   );
   const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
@@ -1130,7 +1165,7 @@ export function Editor({ library, account, start }: { library: Library; account:
         <CompareDialog
           card={comparedCard}
           upscaler={upscaler}
-          store={library.upscaled}
+          store={library.upscaled[upscalerId]}
           onKeepOriginal={(on) => {
             const name = cardName(comparedCard);
             change(

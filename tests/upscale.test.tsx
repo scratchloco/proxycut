@@ -12,6 +12,8 @@ import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
 import { UpscaleMark } from "../src/ui/UpscaleMark";
+import { readFileSync } from "node:fs";
+import { winky } from "../src/upscale/winky";
 import { EngineError, halvesToFloats, looksAlike, startEngine } from "../src/upscale/engine";
 import { memoryTables, scryfallCard, testDeck } from "./helpers";
 
@@ -35,6 +37,7 @@ let tables: Tables;
 
 beforeEach(() => {
   tables = memoryTables();
+  localStorage.clear();
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: CARDS })));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -155,7 +158,7 @@ describe("upscaling a deck", () => {
     await user.click(screen.getByRole("button", { name: "Not upscaled, compare art of Card 1" }));
     await user.click(screen.getByRole("button", { name: "Upscale this card" }));
     expect(await screen.findByAltText("Upscaled art on the right")).toBeTruthy();
-    expect(vi.mocked(startEngine)).toHaveBeenLastCalledWith(["f32"]);
+    expect(vi.mocked(startEngine)).toHaveBeenLastCalledWith("general", ["f32"]);
   });
 
   it("matches pictures from Upscayl by the code in their names", async () => {
@@ -174,6 +177,82 @@ describe("upscaling a deck", () => {
   });
 });
 
+describe("choosing an upscaler", () => {
+  const openChoice = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: /^Upscaler/ }));
+  };
+
+  it("keeps the pictures of each one apart, and remembers the choice", async () => {
+    const user = await loadDeck();
+    await user.click(screen.getByRole("button", { name: "Upscale Card 1" }));
+    await screen.findByText("3/8 slots, 1 upscaled");
+
+    await openChoice(user);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Smooth art" }).checked).toBe(true);
+    expect(screen.getByText("2 pictures in this deck are not upscaled with Smooth art yet.")).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: "Crisp text" }));
+    expect(screen.getByText("3 pictures in this deck are not upscaled with Crisp text yet.")).toBeTruthy();
+    expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+    await closeDialog();
+    expect(screen.getByText("3/8 slots")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Upscale Card 1" }));
+    await screen.findByText("3/8 slots, 1 upscaled");
+    expect(vi.mocked(startEngine)).toHaveBeenLastCalledWith("winky");
+    expect((await tables.keys("upscaled")).sort()).toEqual([
+      "https://cards.scryfall.io/tst-1.png",
+      "winky https://cards.scryfall.io/tst-1.png",
+    ]);
+
+    await screen.findByText("Saved");
+    cleanup();
+    render(<App library={createLibrary(tables)} />);
+    await screen.findByRole("button", { name: "Upscaled, compare art of Card 1" });
+    await openChoice(user);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Crisp text" }).checked).toBe(true);
+    expect(await tables.keys("upscaled")).toHaveLength(2);
+  });
+
+  it("waits until upscaling is finished", async () => {
+    let finish = (): void => undefined;
+    vi.mocked(startEngine).mockResolvedValue({
+      upscale: (picture) => new Promise((resolve) => (finish = () => resolve(picture))),
+      close: () => undefined,
+    });
+    const user = await loadDeck();
+    await user.click(screen.getByRole("button", { name: "Upscale Card 1" }));
+    await openChoice(user);
+    await user.click(screen.getByRole("radio", { name: "Crisp text" }));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Smooth art" }).checked).toBe(true);
+    expect(screen.getByText(/^Pictures are being upscaled/)).toBeTruthy();
+    finish();
+    await waitFor(() => expect(screen.queryByText(/^Pictures are being upscaled/)).toBeNull());
+    await user.click(screen.getByRole("radio", { name: "Crisp text" }));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Crisp text" }).checked).toBe(true);
+  });
+
+  it("can be reached from the upscaling window, which names the model in use", async () => {
+    const user = await loadDeck();
+    await user.click(screen.getByRole("button", { name: "Upscale art" }));
+    expect(screen.getByText(/Real-ESRGAN/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change upscaler" }));
+    await user.click(screen.getByRole("radio", { name: "Crisp text" }));
+    await closeDialog();
+    await user.click(screen.getByRole("button", { name: "Upscale art" }));
+    expect(screen.getByText(/WinkyUpscaler 2/).querySelector("a")?.getAttribute("href")).toBe("/winky-model-license.txt");
+  });
+
+  it("shares the note that an original is already sharp", async () => {
+    const { upscaled } = createLibrary(tables);
+    const face = { name: "a", previewUrl: "", printUrl: "https://cards.scryfall.io/a.png" };
+    await upscaled.general.markSharp(face);
+    expect(await upscaled.winky.list()).toEqual(new Map([[face.printUrl, "sharp"]]));
+    await upscaled.winky.put(face, new Blob(["w"]));
+    expect(await upscaled.general.get(face)).toBeNull();
+  });
+});
+
 describe("finished pictures", () => {
   const face = (n: string) => ({ name: n, previewUrl: "", printUrl: `https://cards.scryfall.io/${n}.png` });
 
@@ -183,18 +262,20 @@ describe("finished pictures", () => {
     await library.save(deck);
     const [used] = picturesToUpscale(paginate(deck, 8), null);
     if (!used) throw new Error("The deck has no pictures");
-    await library.upscaled.put(used.face, new Blob(["a"]));
-    await library.upscaled.put(face("gone"), new Blob(["b"]));
-    await library.upscaled.markSharp(face("gone-too"));
+    await library.upscaled.general.put(used.face, new Blob(["a"]));
+    await library.upscaled.winky.put(used.face, new Blob(["a"]));
+    await library.upscaled.general.put(face("gone"), new Blob(["b"]));
+    await library.upscaled.winky.put(face("gone"), new Blob(["b"]));
+    await library.upscaled.general.markSharp(face("gone-too"));
     await library.tidy();
-    expect([...(await library.upscaled.list()).keys()]).toEqual([used.face.printUrl]);
+    expect(await tables.keys("upscaled")).toEqual([used.face.printUrl, `winky ${used.face.printUrl}`]);
   });
 
   it("still work until the page closes when there is no room to save them", async () => {
     tables.put = () => Promise.reject(new DOMException("", "QuotaExceededError"));
     const { upscaled } = createLibrary(tables);
-    expect(await upscaled.put(face("a"), new Blob(["abc"]))).toBe(false);
-    expect((await upscaled.get(face("a")))?.size).toBe(3);
+    expect(await upscaled.general.put(face("a"), new Blob(["abc"]))).toBe(false);
+    expect((await upscaled.general.get(face("a")))?.size).toBe(3);
   });
 });
 
@@ -231,6 +312,17 @@ it("marks art with a wand and a check or an x, and keeps the wand off a failure"
 });
 
 describe("engine checks", () => {
+  it("read every weight in the second model's file, and no more", async () => {
+    const planFor = await winky.prepare(() => Promise.resolve({} as GPUComputePipeline), "f16");
+    const { steps, buffers } = planFor(304, 304);
+    const last = steps.at(-1);
+    const bytes = readFileSync("src/upscale/winky.bin").byteLength;
+    // The last layer has 4 x 4 positions, two groups in, one group out, and a bias.
+    expect(((last?.start ?? 0) + 16 * 2 * 4 + 1) * 8).toBe(bytes);
+    // Phones only allow so much in one buffer.
+    expect(Math.max(...Object.values(buffers))).toBeLessThan(128 * 2 ** 20);
+  });
+
   const picture = (size: number, value: (x: number, y: number) => number): Pixels => ({
     width: size,
     height: size,

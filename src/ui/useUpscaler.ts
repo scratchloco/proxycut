@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CardFace } from "../core/cards";
 import type { SheetSettings } from "../core/sheet";
-import type { DeckPicture, PictureState, StateOf } from "../core/upscale";
+import type { DeckPicture, PictureState, StateOf, UpscalerId } from "../core/upscale";
 import { ImportError } from "../import/errors";
 import { plural } from "../import/request";
 import { pictureKey, type UpscaledStore } from "../storage/upscaled";
@@ -19,7 +19,7 @@ export interface UpscaleProgress {
 const MOST_FAILURES = 3;
 
 /** Upscales pictures one at a time while the person carries on working. */
-export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
+export function useUpscaler(id: UpscalerId, store: UpscaledStore, card: SheetSettings["card"]) {
   const [states, setStates] = useState<ReadonlyMap<string, PictureState>>(new Map());
   const [progress, setProgress] = useState<UpscaleProgress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -90,7 +90,7 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
     let awake: WakeLockSentinel | null = null;
     let failures = 0;
     try {
-      engine = await startEngine();
+      engine = await startEngine(id);
       // A phone that goes to sleep would stop the work. Not every browser can prevent that.
       awake = await navigator.wakeLock?.request("screen").catch(() => null);
       const started = performance.now();
@@ -107,7 +107,7 @@ export function useUpscaler(store: UpscaledStore, card: SheetSettings["card"]) {
               // Some graphics drivers only manage the slower, simpler numbers.
               console.error(reason);
               engine?.close();
-              engine = await startEngine(["f32"]);
+              engine = await startEngine(id, ["f32"]);
               setShare(0);
               return engine.upscale(pixels, signal, setShare);
             });

@@ -2,6 +2,9 @@ import { cardName, facesOf, type CardFace, type DeckCard } from "./cards";
 import type { Deck } from "./deck";
 import type { Page } from "./pagination";
 
+/** The models that can upscale art. */
+export type UpscalerId = "general" | "winky";
+
 /** Where one picture stands. `sharp` means it was already good enough to print. */
 export type PictureState = "none" | "waiting" | "working" | "upscaled" | "sharp" | "failed";
 
