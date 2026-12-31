@@ -6,7 +6,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 ### Features
 
-- **Simple and Advanced views.** Simple shows only the basics: adding and removing cards, quantities, art, upscaling and printing. Advanced also has the tools to filter, group, move and select several cards. New people start in Simple. If you already have a saved deck or changed your print settings, you start in Advanced. Switch in Settings, under "View". ([#64](https://github.com/scratchloco/proxycut/pull/64))
+- **Simple and Advanced views.** Simple shows only the basics: adding and removing cards, quantities, art, upscaling and printing. Advanced also has the tools to filter, group, move and select several cards. New people start in Simple. If you already have a saved deck or changed your print settings, you start in Advanced. Switch in Settings, under "View". ([#65](https://github.com/scratchloco/proxycut/pull/65) later removed Add Card from Simple.) ([#64](https://github.com/scratchloco/proxycut/pull/64))
 - **ProxyCut asks how you cut.** With your first deck, choose Hand cut or Silhouette Cameo. Your choice applies to every deck, and you can change it in Settings, under "Print format". You are not asked if you already have a saved deck or changed your print settings. ([#62](https://github.com/scratchloco/proxycut/pull/62))
 - **Help and a tour.** The "?" beside Settings has steps for printing and cutting, and fixes for common problems. A short tour points out the main parts of the app. It is offered on the opening page and with your first deck, and you can play it again from Help. ([#60](https://github.com/scratchloco/proxycut/pull/60))
 - **ProxyCut is now at proxycut.com.** The old address still works. It has a button that copies the decks, images and print settings saved in your browser to the new address. If you log in, your account's decks are at both. ([#58](https://github.com/scratchloco/proxycut/pull/58) later turned off the old address and removed the button.) ([#57](https://github.com/scratchloco/proxycut/pull/57))
@@ -21,6 +21,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - On the opening page, the deck link field is larger and rounder, and Get Deck is now inside it. The "Archidekt deck link" text above it is gone, and screen readers still read it. ([#59](https://github.com/scratchloco/proxycut/pull/59))
 - Some older cards, such as Diminishing Returns, Brainstorm and Portent from the Masters Edition sets, no longer print with white streaks in the corners of their bleed. ([#61](https://github.com/scratchloco/proxycut/pull/61))
 - The menu under the deck title shows the deck's name, and the pencil button beside it opens the field to rename it. My decks now starts with your saved decks, and "Add new deck" shows the form for a new one. ([#63](https://github.com/scratchloco/proxycut/pull/63))
+- The Simple view no longer has Add Card. To add cards or tokens, switch to Advanced in Settings, under "View". ([#65](https://github.com/scratchloco/proxycut/pull/65))
 
 ## December 30, 2026
 

@@ -65,12 +65,13 @@ async function choose(user: User, view: "Simple" | "Advanced"): Promise<void> {
   await user.click(settings.getByRole("button", { name: "Close Settings" }));
 }
 
-const isSimple = (): boolean => screen.queryByRole("button", { name: "Group cards" }) === null;
+const isSimple = (): boolean => screen.queryByRole("button", { name: "Add Card" }) === null;
 const inList = (name: string): HTMLElement => within(screen.getByRole("region", { name: "Cards by page" })).getByRole("button", { name });
 const problems = async (): Promise<unknown[]> =>
   (await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations;
 
 const ADVANCED_ONLY = [
+  "Add Card",
   "Group cards",
   "Select several cards",
   "Upscale icons",
@@ -84,7 +85,7 @@ it("starts new people in Simple, and keeps it once they have a deck", async () =
   await pasteDeck(user);
   for (const name of ADVANCED_ONLY) expect(screen.queryByRole("button", { name }), name).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
-  for (const name of ["Add Card", "Undo", "Upscale art", "Help", "Settings", "Print / Export PDF", "Change art of Card 1", "Remove Card 1 from page 1"]) {
+  for (const name of ["Undo", "Upscale art", "Help", "Settings", "Print / Export PDF", "Change art of Card 1", "Remove Card 1 from page 1"]) {
     expect(screen.getAllByRole("button", { name }).length, name).toBeGreaterThan(0);
   }
   expect(await problems()).toEqual([]);
@@ -171,20 +172,18 @@ it("has no shortcut to regroup and no dragging in Simple, but still removes a ch
   expect(screen.queryByRole("button", { name: "Remove Card 1 from page 1" })).toBeNull();
 });
 
-it("adds tokens and brings back the line about hidden cards from Add Card in Simple", async () => {
+it("always shows the line about hidden cards in Simple, which has no other way to bring it back", async () => {
+  saveView("advanced");
   const user = await openApp();
   await pasteDeck(user);
   await user.click(screen.getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByRole("region", { name: "Hidden cards" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Add Card" }));
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Search by Name", "Custom Card", "Token", "Hidden Cards"]);
-  await user.click(screen.getByRole("menuitem", { name: "Hidden Cards" }));
+  await choose(user, "Simple");
   const line = within(screen.getByRole("region", { name: "Hidden cards" }));
+  expect(line.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  await user.click(line.getByRole("button", { name: "Manage" }));
   await user.click(line.getByRole("checkbox", { name: "Show basic lands (1)" }));
   expect(inList("Forest")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Add Card" }));
-  await user.click(screen.getByRole("menuitem", { name: "Token" }));
-  expect(screen.getByRole("dialog")).toBeTruthy();
 });
 
 it("goes from Help to the choice of view", async () => {
