@@ -1,5 +1,5 @@
-import { sidesOf, type DeckCard, type Sides } from "./cards";
-import { cardFor, printedEntries, type Deck, type Entry } from "./deck";
+import { isBlank, sidesOf, type DeckCard, type PageSides } from "./cards";
+import { cardFor, pageKinds, pageSidesOf, printedEntries, twoSidedLast, type Deck, type Entry } from "./deck";
 
 /** The copies of one entry that land on one page. */
 export interface PageRow {
@@ -11,8 +11,8 @@ export interface PageRow {
 export interface Page {
   /** Counted across the whole print job, from 1. */
   number: number;
-  sides: Sides;
-  /** Counted among pages with the same number of sides, from 0. */
+  sides: PageSides;
+  /** Counted among pages that take the same cards, from 0. */
   index: number;
   rows: readonly PageRow[];
   /** One item per filled slot, in slot order. */
@@ -25,18 +25,22 @@ export interface Page {
   group: string | null;
 }
 
+/** Whether a card on this page has a back of its own, so the sheet is fed twice. */
+export const hasOwnBacks = ({ rows }: Page): boolean => rows.some(({ card }) => !isBlank(card) && sidesOf(card) === "two-sided");
+
 /** Follows a page's number wherever the page is named. */
 export const labelAfter = ({ label }: Page): string => (label ? `: ${label}` : "");
 
 /**
  * Puts every copy on a page. The card list and the page previews both read this result, so they
- * cannot disagree. Double-faced cards get their own pages, because only those are fed twice.
+ * cannot disagree. Double-faced cards get their own pages, because only those are fed twice, unless the
+ * person mixes them with the rest.
  */
 export function paginate(deck: Deck, capacity: number, options: { keepEmpty?: boolean } = {}): Page[] {
   const pages: Page[] = [];
-  for (const sides of ["one-sided", "two-sided"] as const) {
-    const entries = printedEntries(deck).filter((e) => sidesOf(cardFor(deck, e)) === sides);
-    fillPages(entries, capacity).forEach((counts, index) => {
+  for (const sides of pageKinds(deck)) {
+    const entries = printedEntries(deck).filter((e) => pageSidesOf(deck, cardFor(deck, e)) === sides);
+    fillPages(entries, twoSidedLast(deck, entries), capacity).forEach((counts, index) => {
       const rows = entries.flatMap((entry): PageRow[] => {
         const quantity = counts.get(entry.id) ?? 0;
         return quantity > 0 ? [{ entry, card: cardFor(deck, entry), quantity }] : [];
@@ -59,8 +63,8 @@ export function paginate(deck: Deck, capacity: number, options: { keepEmpty?: bo
   return pages;
 }
 
-/** Copies of each entry, page by page. */
-function fillPages(entries: readonly Entry[], capacity: number): Map<string, number>[] {
+/** Copies of each entry, page by page. `flow` has the same entries, in the order they fill pages. */
+function fillPages(entries: readonly Entry[], flow: readonly Entry[], capacity: number): Map<string, number>[] {
   const pages: Map<string, number>[] = [];
   const used: number[] = [];
   const place = (page: number, entry: Entry, wanted: number): number => {
@@ -83,7 +87,7 @@ function fillPages(entries: readonly Entry[], capacity: number): Map<string, num
   }
   const reserved = new Set(entries.filter((e) => e.ownSheet).map((e) => e.pinnedPage));
   let page = 0;
-  for (const entry of entries) {
+  for (const entry of flow) {
     let left = entry.pinnedPage === null ? entry.quantity : (overflow.get(entry.id) ?? 0);
     while (left > 0) {
       while (reserved.has(page)) page += 1;

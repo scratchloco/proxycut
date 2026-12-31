@@ -65,6 +65,16 @@ describe("what prints where", () => {
     expect(printFiles(pages, BACK).map((f) => [f.sides, f.pages.length])).toEqual([["two-sided", 3]]);
   });
 
+  it("leaves the paper blank behind a regular card on a mixed sheet, and only feeds that sheet twice", () => {
+    const pages = paginate(change(mixedDeck(), { type: "mix-sides", on: true }), CAPACITY);
+    expect(printFiles(pages, null).map((f) => [f.sides, f.pages.map((p) => p.number)])).toEqual([
+      ["one-sided", [1]],
+      ["two-sided", [2]],
+    ]);
+    const back = pages.slice(1).flatMap((p) => placeCards(p, "back", 4, null).map(({ slot, art }) => [slot, art && artKey(art)]));
+    expect(back).toEqual([[3, null], [2, "auto a-back"], [1, "auto b-back"], [0, "auto c-back"]]);
+  });
+
   it("uses the card back only behind cards with no back of their own", () => {
     const pages = paginate(mixedDeck(), CAPACITY);
     const backs = pages.flatMap((p) => placeCards(p, "back", 4, BACK).map(({ row, art }) => [row.card.key, art && artKey(art)]));

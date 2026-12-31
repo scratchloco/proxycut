@@ -82,6 +82,7 @@ export function makePrintList(deck: Deck, picked: ReadonlyMap<string, number>, i
     entries,
     includeBasicLands: true,
     cardBack: deck.cardBack,
+    ...(deck.mixSides && { mixSides: true }),
     notes: [],
     source: null,
     isList: true,

@@ -354,7 +354,11 @@ it("keeps only what has no other home in Settings, and deck actions on the main 
     checkboxes.push(...settings.queryAllByRole("checkbox").map((box) => (box as HTMLInputElement).labels?.[0]?.textContent ?? ""));
     await noProblems();
   }
-  expect(checkboxes).toEqual(["Print bleed around the cards", "Print the deck name and page number in the margin"]);
+  expect(checkboxes).toEqual([
+    "Print bleed around the cards",
+    "Print the deck name and page number in the margin",
+    "Mix two-sided cards with the rest",
+  ]);
   await openTopic(user, "Print format");
   await user.click(settings.getByRole("checkbox", { name: /^Print the deck name/ }));
   // The page behind an open dialog is silent to screen readers.
@@ -501,6 +505,28 @@ it("prints a double-faced card on one side, and changes the bleed of a selection
   await user.click(screen.getByRole("button", { name: "Undo" }));
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
+});
+
+it("mixes two-sided cards with the rest from the print window, keeps that after a reload, and undoes it", async () => {
+  const user = await loadDeck();
+  expect(bothViews().list).toHaveLength(3);
+  await user.click(screen.getByRole("button", { name: "Print / Export PDF" }));
+  await user.click(screen.getByRole("button", { name: "Change print format in settings" }));
+  await user.click(screen.getByRole("checkbox", { name: "Mix two-sided cards with the rest" }));
+  await user.click(screen.getByRole("button", { name: "Close Settings" }));
+  expect(screen.getByRole("button", { name: "One-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Two-sided sheets (PDF, 1 sheet)" })).toBeTruthy();
+  const mixed = bothViews();
+  expect(mixed.list).toHaveLength(2);
+  await screen.findByText("Saved");
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(bothViews().list).toHaveLength(3);
+  await user.click(screen.getByRole("button", { name: "Redo" }));
+  await waitFor(async () => expect(JSON.stringify(await tables.all("decks"))).toContain('"mixSides":true'));
+  cleanup();
+  render(<App library={createLibrary(tables)} />);
+  await screen.findByRole("heading", { name: "Cards by page" });
+  expect(bothViews()).toEqual(mixed);
 });
 
 it("says which art could not be loaded instead of making a PDF with gaps", async () => {
@@ -653,7 +679,7 @@ it("explains every print setting behind a help button", async () => {
     await openTopic(user, "Print format");
     await user.click(settings.getByRole("radio", { name: method }));
     expect(settingLabels().length).toBeGreaterThan(0);
-    expect(helpFor().sort()).toEqual([...settingLabels(), "Bleed", "Cutting method", "Deck name and page number"].sort());
+    expect(helpFor().sort()).toEqual([...settingLabels(), "Bleed", "Cutting method", "Deck name and page number", "Mix two-sided cards"].sort());
     await openTopic(user, "Sheet measurements");
     expect(settingLabels()).toContain("Gap between cards");
     expect(helpFor().sort()).toEqual(settingLabels().sort());

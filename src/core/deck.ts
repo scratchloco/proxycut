@@ -12,8 +12,8 @@ import {
   type CardFace,
   type DeckCard,
   type Faces,
+  type PageSides,
   type Printing,
-  type Sides,
 } from "./cards";
 import { paginate } from "./pagination";
 import { placeCopies, type Placing, type Spot } from "./place";
@@ -24,7 +24,7 @@ export interface Entry {
   id: string;
   cardKey: string;
   quantity: number;
-  /** Position among the pages with the same number of sides, or null to flow automatically. */
+  /** Position among the pages that take the same cards, or null to flow automatically. */
   pinnedPage: number | null;
   /** Keeps the pinned page to itself: cards that flow automatically do not fill its spare slots. */
   ownSheet?: boolean;
@@ -32,8 +32,8 @@ export interface Entry {
 
 /** What a page is called, beside its number. */
 export interface PageLabel {
-  sides: Sides;
-  /** Position among the pages with the same number of sides. */
+  sides: PageSides;
+  /** Position among the pages that take the same cards. */
   page: number;
   /** Typed by the person. It wins over the group's name. */
   name?: string;
@@ -68,6 +68,8 @@ export interface Deck {
   includeBasicLands: boolean;
   /** Printed behind every card that has no back of its own. Null leaves those backs blank. */
   cardBack: CardFace | null;
+  /** Double-faced cards share pages with the others. Left out, they get their own. */
+  mixSides?: true;
   /** Things the person should know, such as cards that were left out on purpose. */
   notes: readonly string[];
   /** Null for a pasted list, which has nowhere to refresh from. */
@@ -95,6 +97,12 @@ export function cardByKey(deck: Deck, key: string): DeckCard {
 }
 
 export const cardFor = (deck: Deck, entry: Entry): DeckCard => cardByKey(deck, entry.cardKey);
+
+/** The kinds of pages a deck has, in print order. */
+export const pageKinds = (deck: Deck): readonly PageSides[] => (deck.mixSides ? ["mixed"] : ["one-sided", "two-sided"]);
+
+/** The kind of page a card goes on. */
+export const pageSidesOf = (deck: Deck, card: DeckCard): PageSides => (deck.mixSides ? "mixed" : sidesOf(card));
 
 const isBasicLand = (deck: Deck, entry: Entry): boolean =>
   // One that was added by name was asked for, so it always prints.
@@ -136,14 +144,14 @@ export type DeckAction =
   /** Adds copies of a card that was looked up by name. */
   | { type: "add-card"; card: DeckCard; quantity: number }
   /** Leaves one slot of a page empty. The cards after it shift along. */
-  | { type: "add-blank"; sides: Sides; toPage: number; spot: Spot }
+  | { type: "add-blank"; sides: PageSides; toPage: number; spot: Spot }
   /** Prints the person's own picture for a card that has none. */
   | { type: "use-pictures"; cardKey: string; faces: Faces }
   | { type: "remove-entries"; entryIds: readonly string[] }
   /** Puts cards on new pages that nothing else flows into, called after the group if it has a name. */
   | { type: "regroup"; entryIds: readonly string[]; group?: string }
   /** Without a name, the page goes back to its group's name or just its number. */
-  | { type: "name-page"; sides: Sides; page: number; name: string }
+  | { type: "name-page"; sides: PageSides; page: number; name: string }
   /** Lets go of every group, page name, blank slot and card placed by hand, so the deck fills the fewest pages. */
   | { type: "pack" }
   /** Accepts Scryfall's pick for one card, or for every card that still needs a yes. */
@@ -158,6 +166,8 @@ export type DeckAction =
   /** Prints a card's standard art instead of the upscaled picture. */
   | { type: "keep-original"; cardKey: string; on: boolean }
   | { type: "card-back"; face: CardFace | null }
+  /** Lets double-faced cards share pages with the others, or gives them their own again. */
+  | { type: "mix-sides"; on: boolean }
   | { type: "rename"; name: string }
   | { type: "include-basic-lands"; include: boolean };
 
@@ -221,7 +231,7 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
       const card = cardByKey(deck, action.cardKey);
       const pictured: DeckCard = { ...card, version: { status: "custom", faces: action.faces }, picked: true };
       const next = { ...deck, cards: { ...deck.cards, [card.key]: pictured } };
-      return tidy(sidesOf(card) === sidesOf(pictured) ? next : placeAfresh(next, card.key), capacity);
+      return tidy(pageSidesOf(deck, card) === pageSidesOf(deck, pictured) ? next : placeAfresh(next, card.key), capacity);
     }
     case "remove-entries":
       return tidy({ ...deck, entries: deck.entries.filter((e) => !action.entryIds.includes(e.id)) }, capacity);
@@ -280,6 +290,9 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
     }
     case "card-back":
       return { ...deck, cardBack: action.face };
+    case "mix-sides":
+      if ((deck.mixSides ?? false) === action.on) return deck;
+      return tidy(action.on ? mixSides(deck, capacity) : separateSides(deck, capacity), capacity);
     case "rename":
       return withName(deck, action.name);
     case "include-basic-lands":
@@ -288,9 +301,9 @@ export function changeDeck(deck: Deck, action: DeckAction, capacity: number): De
 }
 
 /** How many more cards can be pinned to a page. Cards that flow automatically make room. */
-export function roomOnPage(deck: Deck, sides: Sides, page: number, capacity: number): number {
+export function roomOnPage(deck: Deck, sides: PageSides, page: number, capacity: number): number {
   const pinned = printedEntries(deck).filter(
-    (e) => e.pinnedPage === page && sidesOf(cardFor(deck, e)) === sides,
+    (e) => e.pinnedPage === page && pageSidesOf(deck, cardFor(deck, e)) === sides,
   );
   return Math.max(0, capacity - countCopies(pinned));
 }
@@ -309,7 +322,7 @@ function setQuantity(deck: Deck, entryId: string, wanted: number, capacity: numb
   const quantity = Math.min(Math.max(wanted, 0), MAX_COPIES);
   if (entry.pinnedPage === null) return withQuantity(deck, entryId, quantity);
   // A page only holds so many. Copies that do not fit beside the pinned ones flow to other pages.
-  const room = roomOnPage(deck, sidesOf(cardFor(deck, entry)), entry.pinnedPage, capacity);
+  const room = roomOnPage(deck, pageSidesOf(deck, cardFor(deck, entry)), entry.pinnedPage, capacity);
   const pinned = Math.min(quantity, entry.quantity + room);
   const next = withQuantity(deck, entryId, pinned);
   return staysPut(cardFor(deck, entry))
@@ -322,7 +335,7 @@ function setQuantity(deck: Deck, entryId: string, wanted: number, capacity: numb
  * the deck, such as a refresh, then flow around it.
  */
 function placeCustom(deck: Deck, cardKey: string, count: number, capacity: number): Deck {
-  const sides = sidesOf(cardByKey(deck, cardKey));
+  const sides = pageSidesOf(deck, cardByKey(deck, cardKey));
   let next = deck;
   let left = count;
   while (left > 0) {
@@ -335,8 +348,8 @@ function placeCustom(deck: Deck, cardKey: string, count: number, capacity: numbe
   return next;
 }
 
-function addBlank(deck: Deck, { sides, toPage, spot }: { sides: Sides; toPage: number; spot: Spot }, capacity: number): Deck {
-  const card = blankCard(sides);
+function addBlank(deck: Deck, { sides, toPage, spot }: { sides: PageSides; toPage: number; spot: Spot }, capacity: number): Deck {
+  const card = blankCard(sides === "mixed" ? "one-sided" : sides);
   const entry: Entry = { id: freshId(deck, card.key), cardKey: card.key, quantity: 1, pinnedPage: null };
   const added = { ...deck, cards: { ...deck.cards, [card.key]: card }, entries: [...deck.entries, entry] };
   return placeCopies(added, { entryId: entry.id, count: 1, toPage, spot }, capacity)?.deck ?? deck;
@@ -365,17 +378,18 @@ function moveCopies(deck: Deck, entryId: string, count: number, toPage: number, 
   if (!entry || entry.pinnedPage === toPage || toPage < 0) return deck;
   const moving = Math.min(count, entry.quantity);
   if (moving <= 0) return deck;
-  if (moving > roomOnPage(deck, sidesOf(cardFor(deck, entry)), toPage, capacity)) return deck;
+  if (moving > roomOnPage(deck, pageSidesOf(deck, cardFor(deck, entry)), toPage, capacity)) return deck;
   // Added before the old copies go, so a card that moves completely keeps its place in the order.
   const added = addCopies(deck, entry.cardKey, toPage, moving);
   return withQuantity(added, entry.id, entry.quantity - moving);
 }
 
-/** One-sided and two-sided cards use different pages, so a card that switches is placed afresh. */
+/** A card that now goes on another kind of page is placed afresh. */
 function setCheckCard(deck: Deck, cardKey: string, on: boolean, capacity: number): Deck {
   const card = cardByKey(deck, cardKey);
   if (facesOf(card)?.length !== 2 || (card.asCheckCard ?? false) === on) return deck;
   const next = { ...deck, cards: { ...deck.cards, [cardKey]: { ...card, asCheckCard: on } } };
+  if (pageSidesOf(next, card) === pageSidesOf(next, cardByKey(next, cardKey))) return next;
   const copies = countCopies(deck.entries.filter((e) => e.cardKey === cardKey));
   if (staysPut(card)) {
     const others = next.entries.filter((e) => e.cardKey !== cardKey);
@@ -404,7 +418,7 @@ function pickVersion(deck: Deck, cardKey: string, printing: Printing): Deck {
   const version = { status: "exact", printing } as const;
   const picked = keepChoices(card, { key: cardKey, request: card.request, version, picked: true });
   const next = { ...deck, cards: { ...deck.cards, [cardKey]: picked } };
-  return sidesOf(card) === sidesOf(picked) ? next : placeAfresh(next, cardKey);
+  return pageSidesOf(deck, card) === pageSidesOf(deck, picked) ? next : placeAfresh(next, cardKey);
 }
 
 export function withPageLabels(deck: Deck, labels: readonly PageLabel[]): Deck {
@@ -421,8 +435,10 @@ function regroup(deck: Deck, entryIds: readonly string[], group: string | undefi
   const isOld = (label: PageLabel): boolean => group !== undefined && label.group === group;
   // The pages this group had are about to go, or are left with other cards.
   const labels = before.filter((label) => !isOld(label));
-  for (const sides of ["one-sided", "two-sided"] as const) {
-    const keys = new Set(chosen.map((e) => e.cardKey).filter((key) => sidesOf(cardByKey(deck, key)) === sides));
+  for (const sides of pageKinds(deck)) {
+    const keys = new Set(
+      twoSidedLast(deck, chosen).map((e) => e.cardKey).filter((key) => pageSidesOf(deck, cardByKey(deck, key)) === sides),
+    );
     let page = paginate(deck, capacity, { keepEmpty: true }).filter((p) => p.sides === sides).length;
     let room = capacity;
     if (group !== undefined && keys.size > 0) {
@@ -458,6 +474,44 @@ function regroup(deck: Deck, entryIds: readonly string[], group: string | undefi
     return own;
   });
   return withPageLabels({ ...deck, entries }, labels);
+}
+
+/** Double-faced cards after the others, so as few sheets as possible need a second side. */
+export const twoSidedLast = (deck: Deck, entries: readonly Entry[]): Entry[] =>
+  [...entries].sort((a, b) => Number(sidesOf(cardFor(deck, a)) === "two-sided") - Number(sidesOf(cardFor(deck, b)) === "two-sided"));
+
+/** Two-sided pages with cards placed by hand go after the one-sided ones. The other cards fill up pages. */
+function mixSides(deck: Deck, capacity: number): Deck {
+  const oneSided = paginate(deck, capacity, { keepEmpty: true }).filter((p) => p.sides === "one-sided").length;
+  // Custom cards are always pinned, so they would keep a page to themselves that nobody asked for.
+  const fills = (e: Entry): boolean => {
+    const card = cardFor(deck, e);
+    return staysPut(card) && !isBlank(card) && !e.ownSheet && sidesOf(card) === "two-sided";
+  };
+  const entries = deck.entries.filter((e) => !fills(e)).map((e): Entry => {
+    if (e.pinnedPage === null || sidesOf(cardFor(deck, e)) === "one-sided") return e;
+    return { ...e, pinnedPage: oneSided + e.pinnedPage };
+  });
+  const labels = (deck.pageLabels ?? []).map((label): PageLabel => ({
+    ...label,
+    sides: "mixed",
+    page: label.sides === "two-sided" ? oneSided + label.page : label.page,
+  }));
+  return deck.entries
+    .filter(fills)
+    .reduce((next, e) => placeCustom(next, e.cardKey, e.quantity, capacity), withPageLabels({ ...deck, mixSides: true, entries }, labels));
+}
+
+/** Splits each page in two. Pages that end up empty close, and names go wherever the page's cards went. */
+function separateSides(deck: Deck, capacity: number): Deck {
+  const pages = paginate(deck, capacity, { keepEmpty: true });
+  const labels = (deck.pageLabels ?? []).flatMap((label) => {
+    const kinds = new Set(pages.find((p) => p.index === label.page)?.rows.map((row) => sidesOf(row.card)));
+    return [...kinds].map((sides): PageLabel => ({ ...label, sides }));
+  });
+  const next = withPageLabels(deck, labels);
+  delete next.mixSides;
+  return next;
 }
 
 function pack(deck: Deck, capacity: number): Deck {
@@ -540,7 +594,7 @@ export function tidy(deck: Deck, capacity: number): Deck {
   }
   const entries = deck.entries.filter((e) => !blanks.has(e.id)).map((entry) => {
     if (entry.pinnedPage === null) return entry;
-    const pinnedPage = newIndex.get(`${sidesOf(cardFor(deck, entry))}:${entry.pinnedPage}`) ?? null;
+    const pinnedPage = newIndex.get(`${pageSidesOf(deck, cardFor(deck, entry))}:${entry.pinnedPage}`) ?? null;
     return pinnedPage === entry.pinnedPage ? entry : { ...entry, pinnedPage };
   });
   const labels = (deck.pageLabels ?? []).flatMap((label): PageLabel[] => {

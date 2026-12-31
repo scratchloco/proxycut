@@ -1,5 +1,5 @@
-import { printingOf, type CardTraits, type DeckCard, type Printing, type Sides, sidesOf } from "./cards";
-import { cardFor, countCopies, printedEntries, type Deck, type Entry } from "./deck";
+import { printingOf, type CardTraits, type DeckCard, type PageSides, type Printing } from "./cards";
+import { cardFor, countCopies, pageKinds, pageSidesOf, printedEntries, type Deck, type Entry } from "./deck";
 
 /** Cards of one kind, which can be put on pages of their own. */
 export interface CardGroup {
@@ -42,8 +42,8 @@ export function cardGroups(deck: Deck, capacity: number): { types: CardGroup[]; 
   const printed = printedEntries(deck);
   const group = (name: string, belongs: (card: DeckCard) => boolean): CardGroup[] => {
     const entries = printed.filter((e) => belongs(cardFor(deck, e)));
-    const on = (sides: Sides): number => countCopies(entries.filter((e) => sidesOf(cardFor(deck, e)) === sides));
-    const pages = Math.ceil(on("one-sided") / capacity) + Math.ceil(on("two-sided") / capacity);
+    const on = (sides: PageSides): number => countCopies(entries.filter((e) => pageSidesOf(deck, cardFor(deck, e)) === sides));
+    const pages = pageKinds(deck).reduce((sum, sides) => sum + Math.ceil(on(sides) / capacity), 0);
     return entries.length > 0 ? [{ name, entries, copies: countCopies(entries), pages }] : [];
   };
   return {

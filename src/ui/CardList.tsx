@@ -1,6 +1,6 @@
 import { useId, useState, type Ref } from "react";
 import { cardName, facesOf, hasVersions, isBlank, isBlurry, isCustom, printingOf, staysPut, type DeckCard } from "../core/cards";
-import { labelAfter, type Page, type PageRow } from "../core/pagination";
+import { hasOwnBacks, labelAfter, type Page, type PageRow } from "../core/pagination";
 import { cardStatuses, isCardSettled, type StateOf } from "../core/upscale";
 import { plural } from "../import/request";
 import { IconButton } from "./IconButton";
@@ -167,7 +167,7 @@ function PageSection({ page, rows, capacity, isFiltered, onSelectPage, onClearPa
               <path d="M7 10l5 5 5-5" />
             </svg>
             Page {page.number}
-            {page.sides === "two-sided" && ", two-sided"}
+            {hasOwnBacks(page) && ", two-sided"}
             {labelAfter(page) || (page.ownSheet && ", own sheet")}
           </button>
         </h3>

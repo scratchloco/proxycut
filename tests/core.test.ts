@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { customCard } from "../src/core/customCard";
-import { canPack, cardFor, changeDeck, countCards, countCopies, printedEntries, roomOnPage, type Deck, type DeckAction } from "../src/core/deck";
-import { sidesOf } from "../src/core/cards";
+import { canPack, cardFor, changeDeck, countCards, countCopies, pageKinds, pageSidesOf, printedEntries, roomOnPage, type Deck, type DeckAction } from "../src/core/deck";
 import { record, redo, startHistory, undo } from "../src/core/history";
-import { paginate } from "../src/core/pagination";
+import { hasOwnBacks, paginate } from "../src/core/pagination";
 import { placeCopies, type Spot } from "../src/core/place";
 import { activePaper, STARTING_PAPERS, withCutting, withPaper, withSheet } from "../src/core/papers";
 import { backSlot, cardsPerPage, layOutSheet, LETTER_SHEET, sheetProblems, withLayout } from "../src/core/sheet";
@@ -216,12 +215,13 @@ describe("deck changes", () => {
     expect(show(changeDeck(three, { type: "remove-entries", entryIds: ["a/e0", "c/e2"] }, 8))).toEqual(["3b"]);
   });
 
-  it("never loses, adds or overfills across many random changes", { timeout: 30_000 }, () => {
+  it.each([false, true])("never loses, adds or overfills across many random changes (mixed: %s)", { timeout: 30_000 }, (mixed) => {
     let seed = 7;
     const random = (n: number): number => (seed = (seed * 16807) % 2147483647) % n;
     let current = testDeck(
       Array.from({ length: 30 }, (_, i) => ({ key: `c${i}`, quantity: 1 + (i % 4), twoSided: i % 7 === 0 })),
     );
+    current = changeDeck(current, { type: "mix-sides", on: mixed }, 8);
     for (let i = 0; i < 2000; i += 1) {
       const entry = current.entries[random(current.entries.length)];
       if (!entry) break;
@@ -235,7 +235,7 @@ describe("deck changes", () => {
       } else if (roll === 1) {
         current = changeDeck(current, { type: "unpin", entryId: entry.id }, 8);
       } else if (roll === 2) {
-        const pages = paginate(current, 8).filter((p) => p.sides === sidesOf(cardFor(current, entry)));
+        const pages = paginate(current, 8).filter((p) => p.sides === pageSidesOf(current, cardFor(current, entry)));
         const page = pages[random(pages.length)];
         const spot = random(8);
         const count = 1 + random(entry.quantity);
@@ -273,7 +273,7 @@ describe("deck changes", () => {
       expect(guests).toEqual([]);
       const packed = changeDeck(current, { type: "pack" }, 8);
       const sorted = (d: Deck) => copiesByCard(d.entries.map((e) => `${e.cardKey} ${e.quantity} -`));
-      const sides = (["one-sided", "two-sided"] as const).map((s) => countCopies(current.entries.filter((e) => sidesOf(cardFor(current, e)) === s)));
+      const sides = pageKinds(current).map((s) => countCopies(current.entries.filter((e) => pageSidesOf(current, cardFor(current, e)) === s)));
       if (paginate(packed, 8).length !== sides.reduce((n, copies) => n + Math.ceil(copies / 8), 0)) throw new Error("Not the fewest pages");
       expect(sorted(packed)).toEqual(sorted(current));
     }
@@ -287,6 +287,60 @@ describe("history", () => {
     expect(redo(undo(two)).present).toBe(3);
     expect(redo(record(undo(two), 9)).present).toBe(9);
     expect(undo(startHistory(1)).present).toBe(1);
+  });
+});
+
+describe("mixing two-sided cards with the rest", () => {
+  const mix = (deck: Deck, on = true): Deck => changeDeck(deck, { type: "mix-sides", on }, 8);
+  const deck = testDeck([
+    { key: "d", quantity: 2, twoSided: true },
+    { key: "a", quantity: 11 },
+    { key: "e", quantity: 2, twoSided: true },
+  ]);
+
+  it("saves the page, and keeps two-sided cards together so that fewer sheets need a second side", () => {
+    expect(show(deck)).toEqual(["8a", "3a", "2d 2e"]);
+    const mixed = mix(deck);
+    expect(show(mixed)).toEqual(["8a", "2d 3a 2e"]);
+    expect(paginate(mixed, 8).map(hasOwnBacks)).toEqual([false, true]);
+    expect(mix(mixed)).toBe(mixed);
+    expect(mix(mixed, false)).toEqual(deck);
+  });
+
+  it("keeps groups, names and cards placed by hand in both directions", () => {
+    const grouped = changeDeck(deck, { type: "regroup", entryIds: ["e/e2"], group: "Lands" }, 8);
+    const named = changeDeck(grouped, { type: "name-page", sides: "one-sided", page: 1, name: "Rest" }, 8);
+    const labelled = (d: Deck) => paginate(d, 8).map((p) => `${p.label}: ${p.rows.map((r) => `${r.quantity}${r.card.key}`).join(" ")}`);
+    expect(labelled(named)).toEqual(["null: 8a", "Rest: 3a", "null: 2d", "Lands: 2e"]);
+    const mixed = mix(named);
+    expect(labelled(mixed)).toEqual(["null: 8a", "Rest: 2d 3a", "Lands: 2e"]);
+
+    const moved = changeDeck(mixed, { type: "move-copies", entryId: "d/e0", count: 1, toPage: 0 }, 8);
+    expect(show(moved)).toEqual(["1d 7a", "1d 4a", "2e"]);
+    expect(show(mix(moved, false))).toEqual(["8a", "3a", "1d 1d", "2e"]);
+  });
+
+  it("groups cards of both kinds onto the same pages", () => {
+    const grouped = changeDeck(mix(deck), { type: "regroup", entryIds: ["d/e0", "a/e1"], group: "Lands" }, 8);
+    expect(show(grouped)).toEqual(["2e", "8a", "2d 3a"]);
+  });
+
+  it("moves custom two-sided cards in with the rest, and leaves a card where it is when it prints on one side", () => {
+    const picture = { url: "blob:x", width: 1, height: 1 };
+    const own = customCard("mine", "Mine", picture, picture, 3);
+    const added = changeDeck(testDeck([{ key: "a", quantity: 11 }]), { type: "add-custom", card: own, quantity: 2 }, 8);
+    expect(show(added)).toEqual(["8a", "3a", `2${own.key}`]);
+    const mixed = mix(added);
+    expect(show(mixed)).toEqual(["8a", `3a 2${own.key}`]);
+    const checked = changeDeck(mixed, { type: "check-cards", cardKeys: [own.key], on: true }, 8);
+    expect(show(checked)).toEqual(show(mixed));
+    expect(paginate(checked, 8).some(hasOwnBacks)).toBe(false);
+  });
+
+  it("does not print a back for a blank slot", () => {
+    const blank = changeDeck(deck, { type: "add-blank", sides: "two-sided", toPage: 0, spot: 0 }, 8);
+    const mixed = mix(changeDeck(blank, { type: "remove-entries", entryIds: ["d/e0", "e/e2"] }, 8));
+    expect(paginate(mixed, 8).some(hasOwnBacks)).toBe(false);
   });
 });
 

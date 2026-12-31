@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { withTraits } from "../core/cardGroups";
-import { ADDED, cardName, sidesOf, staysPut, type CardTraits, type DeckCard, type Printing } from "../core/cards";
+import { ADDED, cardName, staysPut, type CardTraits, type DeckCard, type Printing } from "../core/cards";
 import {
   changeDeck,
   countBasicLands,
   countCards,
   countCopies,
+  pageSidesOf,
   printedEntries,
   roomOnPage,
   MAX_COPIES,
@@ -49,6 +50,7 @@ import { Logo } from "./Logo";
 import { RecentDecks } from "./RecentDecks";
 import { ImportForm } from "./ImportForm";
 import { PrintFormat } from "./PrintFormat";
+import { MixSidesField } from "./MixSidesField";
 import { MoveDialog } from "./MoveDialog";
 import { MyCardsPanel } from "./MyCardsPanel";
 import { PagePreview } from "./PagePreview";
@@ -667,7 +669,16 @@ export function Editor({ library, account, start }: { library: Library; account:
       value: CUTTING[sheet.cutting],
       // The marks for the Cameo are measured on this page.
       needsFixing: problems.length > 0 && sheet.cutting === "cameo",
-      content: <PrintFormat papers={papers} problems={problems} onChange={changePapers} />,
+      content: (
+        <PrintFormat papers={papers} problems={problems} onChange={changePapers}>
+          {isEditing && (
+            <MixSidesField
+              mixed={deck.mixSides ?? false}
+              onChange={(on) => change({ type: "mix-sides", on }, on ? "Two-sided cards mixed with the rest" : "Two-sided cards on their own pages")}
+            />
+          )}
+        </PrintFormat>
+      ),
     },
     {
       id: "measurements",
@@ -867,7 +878,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     focusNext.current = page ? { cardKey, page: page.number } : "list";
   };
 
-  const selectedSides = new Set(selectedCards.map(sidesOf));
+  const selectedSides = new Set(selectedCards.map((card) => pageSidesOf(deck, card)));
   const [firstSide] = selectedSides;
   const comparedCard = comparing && deck.cards[comparing];
   const pickingCard = picking && deck.cards[picking.cardKey];
