@@ -9,6 +9,17 @@ export type Zoom = number | "fit";
 
 export const pageWidth = (zoom: Zoom): string => (zoom === "fit" ? "100%" : `${(FULL_SIZE * zoom) / 100}px`);
 
+/** The space between two pages, as in the stylesheet. */
+const PAGE_GAP = 28;
+
+/** The largest step that still fits as many pages side by side after the canvas gets wider. Never smaller than now. */
+export function zoomToFill(zoom: Zoom, widthBefore: number, widthAfter: number): Zoom {
+  if (zoom === "fit") return zoom;
+  const across = Math.max(1, Math.floor((widthBefore + PAGE_GAP) / ((FULL_SIZE * zoom) / 100 + PAGE_GAP)));
+  const room = (widthAfter - PAGE_GAP * (across - 1)) / across;
+  return Math.max(zoom, STEPS.findLast((step) => (FULL_SIZE * step) / 100 <= room) ?? zoom);
+}
+
 interface CanvasDockProps {
   zoom: Zoom;
   onZoom: (zoom: Zoom) => void;

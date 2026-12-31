@@ -8,6 +8,7 @@ import { LETTER_SHEET } from "../src/core/sheet";
 import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
+import { zoomToFill } from "../src/ui/CanvasDock";
 import { savedTheme } from "../src/ui/theme";
 import { memoryTables, scryfallCard, testDeck, twoFacedCard } from "./helpers";
 
@@ -754,6 +755,36 @@ it("changes how the pages look from the dock, without changing the deck", async 
   await user.click(dock.getByRole("button", { name: "Zoom in" }));
   expect(dock.getByLabelText("Zoom").textContent).toBe("125%");
   expect(bothViews()).toEqual(before);
+});
+
+it("hides the card list for larger pages, and still offers the actions for selected cards", async () => {
+  const user = await loadDeck();
+  const before = bothViews();
+  const toggle = screen.getByRole("button", { name: "Hide card list" });
+  const workspace = toggle.closest(".workspace");
+  await user.type(screen.getByLabelText("Filter cards"), "Card 1");
+
+  await user.click(toggle);
+  expect(toggle.getAttribute("aria-label")).toBe("Show card list");
+  expect(document.activeElement).toBe(toggle);
+  expect(workspace?.getAttribute("data-list-hidden")).toBe("true");
+  await user.click(existing(within(screen.getByRole("group", { name: "Cards on page 1" })).getAllByRole("button", { name: /^Card 1/ })[0]));
+  expect(screen.getByRole("region", { name: "Selected cards" })).toBeTruthy();
+
+  await user.click(toggle);
+  expect(workspace?.getAttribute("data-list-hidden")).toBe("false");
+  expect(screen.getByLabelText<HTMLInputElement>("Filter cards").value).toBe("Card 1");
+  await user.clear(screen.getByLabelText("Filter cards"));
+  expect(bothViews()).toEqual(before);
+});
+
+it("grows the pages into the space the card list leaves, with as many side by side", () => {
+  expect(zoomToFill(100, 912, 1352)).toBe(150);
+  // One page across.
+  expect(zoomToFill(100, 500, 940)).toBe(200);
+  expect(zoomToFill("fit", 912, 1352)).toBe("fit");
+  // Already wider than the space, so it stays as it is.
+  expect(zoomToFill(300, 500, 940)).toBe(300);
 });
 
 it("turns bleed off in Settings, for the pages and what prints", async () => {

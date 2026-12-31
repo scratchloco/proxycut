@@ -647,6 +647,7 @@ input[type="checkbox"] {
 }
 
 .workspace {
+  position: relative;
   display: grid;
   grid-template-columns: 440px minmax(0, 1fr);
   min-height: 0;
@@ -1162,7 +1163,7 @@ select {
 }
 
 /* Focus lands here after a load or removal, only to give the next Tab press a starting point. */
-.card-list:focus-visible {
+:is(.card-list, .canvas):focus-visible {
   outline: none;
 }
 
@@ -1269,6 +1270,7 @@ select {
 .custom-icon svg,
 .dismiss svg,
 .page-heading svg,
+.sidebar-toggle svg,
 .icon-button svg {
   display: block;
   width: 18px;
@@ -1772,6 +1774,79 @@ legend.help-area {
   height: 100%;
   padding: 20px 64px 96px 24px;
   overflow-y: auto;
+}
+
+/* In the empty space beside the pages, so it covers none of them. */
+.sidebar-toggle {
+  position: absolute;
+  top: calc(50% - 32px);
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 64px;
+  padding: 0;
+  border-color: var(--control-line);
+  border-left: 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+/* Inside, because the edge of the window would cut it off. */
+.sidebar-toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+.sidebar-toggle svg {
+  width: 16px;
+}
+
+.sidebar-toggle .tooltip {
+  top: 50%;
+  left: calc(100% + 6px);
+  transform: translateY(-50%);
+}
+
+/* With the card list hidden, only problems and the actions for selected cards still show. They float over the pages. */
+@media (min-width: 861px) {
+  .workspace[data-list-hidden="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-list-hidden="true"] > .sidebar {
+    position: absolute;
+    bottom: 20px;
+    left: 32px;
+    z-index: 4;
+    width: 408px;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    pointer-events: none;
+  }
+
+  [data-list-hidden="true"] > .sidebar > * {
+    pointer-events: auto;
+  }
+
+  [data-list-hidden="true"] > .sidebar > :not([role="alert"], .needs-version, .selection-bar) {
+    display: none;
+  }
+
+  [data-list-hidden="true"] > .sidebar > :is([role="alert"], .needs-version):not(:empty) {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+  }
+
+  /* Lets the last page, and a card with keyboard focus, clear the actions for selected cards. */
+  [data-list-hidden="true"]:has(.selection-bar) .pages {
+    padding-bottom: 200px;
+    scroll-padding-bottom: 200px;
+  }
 }
 
 .dock {
@@ -2799,7 +2874,9 @@ button.upscale-status {
     padding-bottom: 124px;
   }
 
-  .page-strip {
+  /* The list is above the pages here, so hiding it would not make them larger. */
+  .page-strip,
+  .sidebar-toggle {
     display: none;
   }
 
