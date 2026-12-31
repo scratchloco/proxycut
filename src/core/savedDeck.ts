@@ -226,7 +226,7 @@ function readEntry(value: unknown, cards: Deck["cards"]): Entry {
 function readPageLabel(value: unknown): PageLabel {
   const label = fields(value, "page name");
   const sides = label["sides"];
-  if (sides !== "one-sided" && sides !== "two-sided") return damaged("page name");
+  if (sides !== "one-sided" && sides !== "two-sided" && sides !== "mixed") return damaged("page name");
   return {
     sides,
     page: whole(label["page"], 0, "page name"),
@@ -289,6 +289,7 @@ export function readSavedDeck(value: unknown): SavedDeck {
       cardBack: deck["cardBack"] === null ? null : readFace(deck["cardBack"], ownUrl),
       notes: list(deck["notes"], "notes").map((note) => text(note, "notes")),
       source: readSource(deck["source"]),
+      ...(deck["mixSides"] === true && { mixSides: true as const }),
       ...(deck["pageLabels"] !== undefined && { pageLabels: list(deck["pageLabels"], "page name").map(readPageLabel) }),
       ...(deck["printed"] !== undefined && { printed: readPrinted(deck["printed"]) }),
       ...(deck["isList"] === true && { isList: true as const }),

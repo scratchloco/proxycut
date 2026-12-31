@@ -1,4 +1,4 @@
-import { isCustom, keepChoices, printingOf, sidesOf, type DeckCard } from "./cards";
+import { isCustom, keepChoices, printingOf, type DeckCard } from "./cards";
 import {
   appendCopies,
   cardByKey,
@@ -6,6 +6,7 @@ import {
   freshId,
   joinNeighbours,
   lastToKeep,
+  pageSidesOf,
   setTotalCopies,
   tidy,
   type Deck,
@@ -130,10 +131,10 @@ function refreshed(here: DeckCard | undefined, latest: DeckCard): DeckCard {
 
 const copiesOf = (deck: Deck, cardKey: string): number => countCopies(deck.entries.filter((e) => e.cardKey === cardKey));
 
-/** Turns copies of one version into another, right where they are if both have the same number of sides. */
+/** Turns copies of one version into another, right where they are if both go on the same kind of page. */
 function swapCopies(deck: Deck, fromKey: string, toKey: string, count: number): Deck {
   if (count <= 0) return deck;
-  const sameSides = sidesOf(cardByKey(deck, fromKey)) === sidesOf(cardByKey(deck, toKey));
+  const sameSides = pageSidesOf(deck, cardByKey(deck, fromKey)) === pageSidesOf(deck, cardByKey(deck, toKey));
   let next = deck;
   let left = count;
   for (const entry of lastToKeep(deck, fromKey)) {

@@ -253,8 +253,8 @@ export function createLibrary(tables: Tables, now: () => Date = () => new Date()
 
 export type Library = ReturnType<typeof createLibrary>;
 
-function withoutId({ name, cards, entries, includeBasicLands, cardBack, notes, source, pageLabels, printed, isList, named }: Deck): SavedDeck["deck"] {
-  const extras = { ...(pageLabels && { pageLabels }), ...(printed && { printed }), ...(isList && { isList }), ...(named && { named }) };
+function withoutId({ name, cards, entries, includeBasicLands, cardBack, mixSides, notes, source, pageLabels, printed, isList, named }: Deck): SavedDeck["deck"] {
+  const extras = { ...(mixSides && { mixSides }), ...(pageLabels && { pageLabels }), ...(printed && { printed }), ...(isList && { isList }), ...(named && { named }) };
   return { name, cards, entries, includeBasicLands, cardBack, notes, source, ...extras };
 }
 

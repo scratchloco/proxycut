@@ -3,7 +3,7 @@ import { facesOf, printingOf, sidesOf, type CardFace, type DeckCard } from "./ca
 import type { Deck } from "./deck";
 import type { Drawing } from "./drawing";
 import { marginLines } from "./cutMarks";
-import type { Page, PageRow } from "./pagination";
+import { hasOwnBacks, type Page, type PageRow } from "./pagination";
 import { backSlot, isPortrait, layOutSheet, printsCutMarks, type Rect, type SheetSettings } from "./sheet";
 
 /**
@@ -76,7 +76,7 @@ export function checkCardPlaces(card: Rect): { x: number; y: number; scale: numb
 /** What follows the number of a page that prints on both sides, so its front and back read as a pair. */
 export const SIDE_LETTERS: Record<Side, string> = { front: "F", back: "B" };
 
-export const hasBack = (page: Page, cardBack: CardFace | null): boolean => cardBack !== null || page.sides === "two-sided";
+export const hasBack = (page: Page, cardBack: CardFace | null): boolean => cardBack !== null || hasOwnBacks(page);
 
 export interface PrintFile {
   sides: "one-sided" | "two-sided";

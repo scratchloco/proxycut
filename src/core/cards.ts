@@ -74,6 +74,9 @@ export interface DeckCard {
 
 export type Sides = "one-sided" | "two-sided";
 
+/** Which cards a page takes. Pages are counted among others of the same kind. */
+export type PageSides = Sides | "mixed";
+
 export function printingOf(card: DeckCard): Printing | null {
   return "printing" in card.version ? card.version.printing : null;
 }

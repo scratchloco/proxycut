@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Sides } from "../core/cards";
+import type { PageSides } from "../core/cards";
 import { labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
 import { Modal } from "./Modal";
@@ -9,7 +9,7 @@ interface MoveDialogProps {
   subject: string;
   count: number;
   /** Left out when the cards are of both kinds, which cannot share a page. */
-  sides: Sides | undefined;
+  sides: PageSides | undefined;
   /** Null when the cards come from several pages. */
   from: Page | null;
   pages: readonly Page[];

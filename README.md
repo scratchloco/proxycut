@@ -26,6 +26,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Name your decks.** Give a list a name when you paste it, or rename any deck from the menu under its title. A re-sync keeps a name you chose.
 - **Name your pages.** Choose "Rename page" from a page's menu in the card list. The page number stays beside the name.
 - **Print backs.** Double-faced cards print with each back placed behind its front, or with both faces on one side. You can also add your own card back image.
+- **Mix two-sided cards with the rest.** Double-faced cards get their own pages unless you turn this on under "Print format" in Settings. It can save a sheet. Each deck has its own choice.
 - **Upscale.** Doubles the detail of card art, to about 600 dots per inch, on your own device. Settings has two upscalers: "Smooth art" (Real-ESRGAN) and "Crisp text" (WinkyUpscaler 2). A switch only affects cards you upscale after it, unless you start the deck over. You can also bring in pictures from [Upscayl](https://github.com/upscayl/upscayl).
 - **Keep up with your deck.** Re-sync a deck from Archidekt, then choose which changes to accept.
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.

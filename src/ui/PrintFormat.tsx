@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { activePaper, withCutting, withSheet, type Papers } from "../core/papers";
 import { CUTTING, type Cutting, type SheetSettings } from "../core/sheet";
 import { CutMarkOptions } from "./CutMarkOptions";
@@ -11,10 +11,12 @@ interface PrintFormatProps {
   /** Why the measurements do not work. */
   problems: readonly string[];
   onChange: (papers: Papers, announcement: string) => void;
+  /** Settings that belong to the open deck. */
+  children?: ReactNode;
 }
 
 /** Picks how the cards get cut, and shows only the settings for that. */
-export function PrintFormat({ papers, problems, onChange }: PrintFormatProps) {
+export function PrintFormat({ papers, problems, onChange, children }: PrintFormatProps) {
   const id = useId();
   const { sheet } = activePaper(papers);
   const changeSheet = (next: SheetSettings, announcement: string): void => onChange(withSheet(papers, next), announcement);
@@ -55,6 +57,7 @@ export function PrintFormat({ papers, problems, onChange }: PrintFormatProps) {
       )}
       <BleedField sheet={sheet} onChange={changeSheet} />
       <MarginLabelField sheet={sheet} onChange={changeSheet} />
+      {children}
       <SheetProblems problems={problems} />
     </>
   );

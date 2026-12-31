@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { cardName, facesOf, isBlank } from "../core/cards";
-import { labelAfter, type Page } from "../core/pagination";
+import { hasOwnBacks, labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
 import { Modal } from "./Modal";
 
@@ -76,7 +76,7 @@ export function PickCopiesDialog({ title, action, deckName, name, pages, columns
                 <div className="pick-heading">
                   <h3>
                     Page {page.number}
-                    {page.sides === "two-sided" && ", two-sided"}
+                    {hasOwnBacks(page) && ", two-sided"}
                     {labelAfter(page)}
                   </h3>
                   <button

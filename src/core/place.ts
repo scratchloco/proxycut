@@ -1,5 +1,5 @@
-import { staysPut, sidesOf } from "./cards";
-import { cardFor, freshId, joinNeighbours, roomOnPage, type Deck, type Entry } from "./deck";
+import { staysPut } from "./cards";
+import { cardFor, freshId, joinNeighbours, pageSidesOf, roomOnPage, type Deck, type Entry } from "./deck";
 import { paginate, type Page } from "./pagination";
 
 /** A spot on a page: a slot counted from 0, or beside the copies of another entry. */
@@ -9,7 +9,7 @@ export interface Placing {
   entryId: string;
   /** How many of its copies move. */
   count: number;
-  /** Position among the pages with the same number of sides. */
+  /** Position among the pages that take the same cards. */
   toPage: number;
   spot: Spot;
 }
@@ -28,7 +28,7 @@ export interface Placed {
 export function placeCopies(deck: Deck, { entryId, count, toPage, spot }: Placing, capacity: number): Placed | null {
   const entry = deck.entries.find((e) => e.id === entryId);
   if (!entry || count < 1 || count > entry.quantity) return null;
-  const sides = sidesOf(cardFor(deck, entry));
+  const sides = pageSidesOf(deck, cardFor(deck, entry));
   const stays = count < entry.quantity;
   const rest: Deck = {
     ...deck,
