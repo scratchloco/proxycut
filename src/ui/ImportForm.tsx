@@ -99,7 +99,9 @@ export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFo
   if (large) {
     return (
       <form className="import get-deck" aria-busy={progress !== null} onSubmit={onSubmit}>
-        <label htmlFor={field.id}>Archidekt deck link</label>
+        <label htmlFor={field.id} className="visually-hidden">
+          Archidekt deck link
+        </label>
         <div className="import-line">
           {link}
           {loadButton}
