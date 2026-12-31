@@ -203,7 +203,7 @@ a {
   display: grid;
   justify-items: center;
   gap: 16px;
-  max-width: 560px;
+  max-width: 720px;
   margin: 0 auto;
   /* Not centered from top to bottom, so nothing moves when the recent decks appear. */
   padding: clamp(40px, 22vh, 240px) 16px 48px;
@@ -224,10 +224,51 @@ a {
   width: 100%;
 }
 
+/* The line looks like the field, so the button sits inside it. */
+.get-deck .import-line {
+  align-items: center;
+  margin-top: 4px;
+  padding-right: 7px;
+  border: 1px solid var(--control-line);
+  border-radius: 30px;
+  background: var(--surface);
+}
+
+.get-deck .import-line:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .get-deck .import-line input {
   width: 100%;
-  min-height: 48px;
-  padding: 4px 10px;
+  min-height: 58px;
+  padding: 4px 0 4px 24px;
+  border: 0;
+  border-radius: 30px 0 0 30px;
+  outline: none;
+  background: none;
+}
+
+.get-deck .import-line button {
+  flex: none;
+  min-height: 44px;
+  padding: 4px 20px;
+  border-radius: 22px;
+}
+
+/* Leaves room for the whole example link on a phone. */
+@media (max-width: 480px) {
+  .get-deck .import-line {
+    gap: 2px;
+  }
+
+  .get-deck .import-line input {
+    padding-left: 16px;
+  }
+
+  .get-deck .import-line button {
+    padding: 4px 14px;
+  }
 }
 
 .get-deck-note {
@@ -236,6 +277,7 @@ a {
 
 .recent-decks {
   width: 100%;
+  max-width: 528px;
   margin-top: 24px;
 }
 
