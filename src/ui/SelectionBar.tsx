@@ -3,6 +3,7 @@ import type { BleedStyle } from "../core/bleed";
 import { facesOf, hasVersions, isBlank, type DeckCard } from "../core/cards";
 import { countCopies, type Entry } from "../core/deck";
 import { plural } from "../import/request";
+import { Select } from "./Select";
 import { TippedButton } from "./Tipped";
 
 const NOTHING_TO_UPSCALE = "Nothing left to upscale";
@@ -117,7 +118,7 @@ export function SelectionBar({
           )}
           {onBleedStyle && !cards.every(isBlank) && <label className="field-inline">
             Bleed
-            <select
+            <Select
               value={styles.size === 1 ? style : "mixed"}
               onChange={({ target: { value } }) => onBleedStyle(value === "extend" || value === "mirror" ? value : null)}
             >
@@ -129,7 +130,7 @@ export function SelectionBar({
               <option value="auto">Automatic</option>
               <option value="extend">Extend border</option>
               <option value="mirror">Mirror art</option>
-            </select>
+            </Select>
           </label>}
         </div>
       )}

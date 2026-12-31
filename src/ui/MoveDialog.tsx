@@ -3,6 +3,7 @@ import type { PageSides } from "../core/cards";
 import { labelAfter, type Page } from "../core/pagination";
 import { plural } from "../import/request";
 import { Modal } from "./Modal";
+import { Select } from "./Select";
 
 interface MoveDialogProps {
   /** What moves, such as a card's name. */
@@ -47,7 +48,7 @@ export function MoveDialog({ subject, count, sides, from, pages, roomOn, onMove,
       {onPlace && (
         <label className="field-inline spot">
           Spot on the page
-          <select
+          <Select
             value={slot ?? ""}
             onChange={({ target }) => setSlot(target.value === "" ? null : Number(target.value))}
           >
@@ -57,7 +58,7 @@ export function MoveDialog({ subject, count, sides, from, pages, roomOn, onMove,
                 {i + 1}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <ul>
