@@ -1125,6 +1125,34 @@ it("selects one card at a time until several are asked for", async () => {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Select several cards" }));
 });
 
+it("selects a card from the empty space of its row, and leaves the controls there alone", async () => {
+  const user = await loadDeck();
+  const row = (name: string) => existing(inList(name).closest<HTMLElement>(".card-row") ?? undefined);
+  const pressed = (name: string) => inList(name).getAttribute("aria-pressed");
+  await user.click(row("Card 1"));
+  expect(pressed("Card 1")).toBe("true");
+  await user.click(existing(row("Card 2").querySelector<HTMLElement>(".card-version") ?? undefined));
+  expect([pressed("Card 1"), pressed("Card 2")]).toEqual(["false", "true"]);
+  await user.click(row("Card 2"));
+  expect(pressed("Card 2")).toBe("false");
+
+  await user.click(within(row("Card 1")).getByRole("button", { name: "Card 1, 1 copy" }));
+  await user.click(screen.getByRole("menu"));
+  await user.click(screen.getByRole("menuitem", { name: "Increase" }));
+  await user.keyboard("{Escape}");
+  await user.click(within(row("Card 1")).getByRole("link"));
+  expect(pressed("Card 1")).toBe("false");
+
+  await user.click(screen.getByRole("button", { name: "Select several cards" }));
+  const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+  const boxRow = (name: string) => existing(box(name).closest<HTMLElement>(".card-row") ?? undefined);
+  await user.click(boxRow("Card 1"));
+  await user.click(boxRow("Card 2"));
+  await user.click(box("Card 3"));
+  await user.click(within(boxRow("Card 4")).getByText("Card 4"));
+  expect(["Card 1", "Card 2", "Card 3", "Card 4"].map((name) => box(name).checked)).toEqual([true, true, true, true]);
+});
+
 it("adds a card found by name, and stays open for the next one", async () => {
   const user = await loadDeck();
   const asked = vi.fn(() => Promise.resolve(Response.json({ data: [scryfallCard("Opt", "xln", "65"), scryfallCard("Opt Out", "xln", "66")] })));

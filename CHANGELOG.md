@@ -11,6 +11,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 ### Small changes and fixes
 
 - Tooltips now show on a card's quantity, in the list and on the page, and on its upscale status, small picture ("Change art") and set name ("View on Scryfall"). ([#54](https://github.com/scratchloco/proxymoxy/pull/54))
+- Click any empty space in a card's row in the list to select it, not just its name. The buttons, art and links in the row work as before. ([#55](https://github.com/scratchloco/proxymoxy/pull/55))
 
 ## December 30, 2026
 

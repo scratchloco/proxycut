@@ -1365,6 +1365,7 @@ select {
   padding: 2px 8px;
   border-radius: var(--radius-control);
   scroll-margin: 60px 0;
+  cursor: pointer;
 }
 
 /* Keeps the first name, and the outline around it, clear of the page heading. */

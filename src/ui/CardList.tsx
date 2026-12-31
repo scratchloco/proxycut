@@ -209,6 +209,9 @@ type CardRowProps = Omit<Actions, "onSelectPage" | "onClearPage" | "onRenamePage
   free: number;
 };
 
+/** Parts of a row that already do something. A click anywhere else selects the card. */
+const HAS_OWN_CLICK = "a, button, label, [role=menu]";
+
 function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, onRemove, onMove, onConfirm, onPickVersion, onSupply, stateOf, madeByOther, onCompare, printBleed }: CardRowProps) {
   const { card, entry, quantity } = row;
   const name = cardName(card);
@@ -220,12 +223,17 @@ function CardRow({ row, page, free, selected, selecting, onToggle, onQuantity, o
   const status = mainStatus(cardStatuses(card, stateOf));
   const upscaledWith = madeByOther(card);
   return (
+    // The name or the checkbox does the same for the keyboard and screen readers.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <li
       className="card-row"
       data-row={`${page.number}:${card.key}`}
       data-spot={`${page.number}:${entry.id}`}
       data-selected={isSelected}
       tabIndex={-1}
+      onClick={({ target }) => {
+        if (target instanceof Element && !target.closest(HAS_OWN_CLICK)) onToggle(row, page);
+      }}
     >
       {selecting ? (
         // The checkbox sits on the art, so the names stay where they are when it appears.
