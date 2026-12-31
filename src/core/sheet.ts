@@ -28,7 +28,7 @@ export const CUT_MARK_WIDTHS = { thin: "Thin (0.2 mm)", medium: "Medium (0.35 mm
 
 /** From the bleed of the outer cards to the lines at the edges of the paper. */
 export const CUT_MARK_DISTANCES = {
-  auto: "Near the paper's edge",
+  edge: "Near the paper's edge",
   "0mm": "0 mm, touching the bleed",
   "1mm": "1 mm",
   "2mm": "2 mm",
@@ -103,7 +103,7 @@ export const LETTER_SHEET: SheetSettings = {
   portraitBack: { right: 0, down: 0, clockwiseDegrees: 0 },
   labels: true,
   cutting: "cameo",
-  cutMarkLook: { style: "both", color: "contrast", width: "thin", distance: "auto" },
+  cutMarkLook: { style: "both", color: "contrast", width: "thin", distance: "3mm" },
 };
 
 export const isPortrait = ({ paper }: Pick<SheetSettings, "paper">): boolean => paper.height > paper.width;

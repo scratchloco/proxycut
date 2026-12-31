@@ -25,6 +25,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - The Simple view no longer has Add Card. To add cards or tokens, switch to Advanced in Settings, under "View". ([#66](https://github.com/scratchloco/proxycut/pull/66) later moved this choice to the menu.) ([#65](https://github.com/scratchloco/proxycut/pull/65))
 - On a phone, the "Saved" label beside the deck name is only a dot while you are logged out, which leaves room for the name. Tap it to see when the deck was last saved. ([#66](https://github.com/scratchloco/proxycut/pull/66))
 - Log in, Print / Export PDF and the other buttons now have fully rounded ends, like Get Deck. The "…" menu button is only its icon, with no box behind it. ([#67](https://github.com/scratchloco/proxycut/pull/67))
+- On Hand cut sheets, the cut marks at the paper's edges now start 3 mm from the bleed on every side, so the top and bottom marks are no longer much further away than the side ones. If your marks were set to "Near the paper's edge", they move to 3 mm once. You can pick it again in Settings, under "Print format". ([#68](https://github.com/scratchloco/proxycut/pull/68))
 
 ## December 30, 2026
 

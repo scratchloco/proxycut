@@ -135,6 +135,16 @@ describe("marks for cutting by hand", () => {
     expect([green.black.length > 0, green.white, green.colored]).toEqual([true, [], []]);
   });
 
+  it("start 3 mm from the bleed on every side", () => {
+    const lines = cutMarks(layout, all, HAND_SHEET).black.filter(inMargin);
+    const [left, top] = [Math.min(...layout.bleeds.map((b) => b.x)), Math.min(...layout.bleeds.map((b) => b.y))];
+    const above = lines.filter((m) => bottom(m) <= top);
+    const beside = lines.filter((m) => right(m) <= left);
+    expect([above.length, beside.length]).toEqual([8, 4]);
+    for (const mark of above) expect(top - bottom(mark)).toBeCloseTo(3);
+    for (const mark of beside) expect(left - right(mark)).toBeCloseTo(3);
+  });
+
   it("line up with all 12 cuts from both ends", () => {
     expect(cutMarks(layout, all, HAND_SHEET).black.filter(inMargin)).toHaveLength(24);
   });
@@ -164,7 +174,7 @@ describe("marks for cutting by hand", () => {
 
     it.each(styles)("keep to the cuts and to the printable part of the paper (%s)", (style) => {
       for (const width of ["thin", "thick"] as const) {
-        const { black, white } = cutMarks(placed, every, { ...sheet, cutMarkLook: { style, width, color: "contrast", distance: "auto" } });
+        const { black, white } = cutMarks(placed, every, { ...sheet, cutMarkLook: { style, width, color: "contrast", distance: "edge" } });
         expect(black.length).toBeGreaterThan(0);
         for (const mark of [...black, ...white]) {
           expect(Math.min(mark.x, mark.y, placed.paper.width - right(mark), placed.paper.height - bottom(mark))).toBeGreaterThanOrEqual(3 - 1e-6);

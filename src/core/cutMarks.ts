@@ -48,7 +48,7 @@ const roomAround = ({ bleeds }: SheetLayout): { sides: number; ends: number } =>
 
 /** Where a line in the margin starts, measured from the paper's edge, and how long it is. */
 function lineIn(room: number, distance: CutMarkLook["distance"]): Band {
-  if (distance === "auto") {
+  if (distance === "edge") {
     const at = room < MARGIN.to ? NARROW_FROM : MARGIN.from;
     return { at, size: Math.min(MARGIN.to, room) - at };
   }

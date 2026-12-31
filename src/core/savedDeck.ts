@@ -318,7 +318,7 @@ export function readMyCard(value: unknown): MyCard {
 
 /** Reads sheet measurements, using the starting value for any that did not exist when they were saved. */
 export function readSheet(value: unknown, starting: SheetSettings): SheetSettings {
-  const sheet = withSavedMarks(fields(value, "measurements"), fillIn(value, starting) as SheetSettings);
+  const sheet = withSavedDistance(withSavedMarks(fields(value, "measurements"), fillIn(value, starting) as SheetSettings), starting);
   if (!Object.hasOwn(CUTTING, sheet.cutting)) damaged("cutting");
   const { style, color, width, distance } = sheet.cutMarkLook;
   const known =
@@ -333,6 +333,15 @@ export function readSheet(value: unknown, starting: SheetSettings): SheetSetting
 function withSavedMarks({ cutting, cameoMarks, cutMarks }: Fields, sheet: SheetSettings): SheetSettings {
   if (cutting !== undefined || cameoMarks !== false) return sheet;
   return { ...sheet, cutting: "hand", cutMarkLook: { ...sheet.cutMarkLook, ...(cutMarks !== true && { style: "none" }) } };
+}
+
+/**
+ * "Near the paper's edge" used to be the starting distance, saved as "auto" whether or not the person picked it.
+ * Those sheets move to the starting distance of today. Anyone who picks it now has "edge" saved, which stays.
+ */
+function withSavedDistance(sheet: SheetSettings, starting: SheetSettings): SheetSettings {
+  const saved: string = sheet.cutMarkLook.distance;
+  return saved === "auto" ? { ...sheet, cutMarkLook: { ...sheet.cutMarkLook, distance: starting.cutMarkLook.distance } } : sheet;
 }
 
 function fillIn(value: unknown, starting: unknown): unknown {
