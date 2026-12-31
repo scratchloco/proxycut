@@ -227,7 +227,6 @@ a {
 /* The line looks like the field, so the button sits inside it. */
 .get-deck .import-line {
   align-items: center;
-  margin-top: 4px;
   padding-right: 7px;
   border: 1px solid var(--control-line);
   border-radius: 30px;
