@@ -1,3 +1,5 @@
+import type { View } from "./view";
+
 export interface TourStep {
   /** A selector for what this step is about. */
   target: string;
@@ -18,7 +20,7 @@ export const OPENING_STEPS: readonly TourStep[] = [
   },
 ];
 
-export const DECK_STEPS: readonly TourStep[] = [
+const ADVANCED_STEPS: readonly TourStep[] = [
   {
     target: ".card-list",
     title: "Your cards",
@@ -50,6 +52,17 @@ export const DECK_STEPS: readonly TourStep[] = [
     text: "Find steps for printing and cutting, fixes for common problems, and this tour.",
   },
 ];
+
+/** What the steps say in the Simple view, where it differs. */
+const SIMPLE_TEXTS: Readonly<Record<string, string>> = {
+  ".page": "These are the sheets that will print. Choose a card on a page to change or remove it.",
+  '.toolbar [data-icon="settings"]':
+    "Choose Silhouette Cameo or Hand cut under Print format, and print the test sheet before your first deck. To add, move or group cards, switch to the Advanced view here.",
+};
+
+/** The steps once a deck is open. Both views have everything that these point at. */
+export const deckSteps = (view: View): readonly TourStep[] =>
+  view === "advanced" ? ADVANCED_STEPS : ADVANCED_STEPS.map((step) => ({ ...step, text: SIMPLE_TEXTS[step.target] ?? step.text }));
 
 /** Kept in this browser. Someone who took or skipped the tour is not offered it again. */
 const KEY = "proxycut-tour";

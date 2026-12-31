@@ -2222,6 +2222,11 @@ legend.help-area {
   cursor: grab;
 }
 
+/* Cards are not dragged in the Simple view. */
+[data-view="simple"] .slot-button {
+  cursor: pointer;
+}
+
 .slot-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--paper-select) 12%, transparent);
 }
@@ -2606,16 +2611,16 @@ button.upscale-status {
   padding: 12px 16px;
 }
 
-.upscaler-choices {
+.described-choices {
   gap: 10px;
 }
 
-.upscaler-choices input {
+.described-choices input {
   accent-color: var(--accent-core);
 }
 
 /* Lines up with the name above it. */
-.upscaler-choices .hint {
+.described-choices .hint {
   padding-left: 30px;
 }
 

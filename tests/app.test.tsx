@@ -9,6 +9,7 @@ import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
 import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
+import { saveView } from "../src/ui/view";
 import { zoomToFill } from "../src/ui/CanvasDock";
 import { savedTheme } from "../src/ui/theme";
 import { memoryTables, scryfallCard, testDeck, twoFacedCard } from "./helpers";
@@ -27,6 +28,8 @@ beforeEach(() => {
   tables = memoryTables();
   // The question for new people has its own tests, in cuttingQuestion.test.tsx.
   saveCuttingAnswer("answered");
+  // The Simple view, where new people start, has its own tests in view.test.tsx.
+  saveView("advanced");
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: CARDS })));
   // jsdom has no scrolling or modal dialogs. Real browsers are checked separately.
@@ -333,6 +336,7 @@ it("keeps only what has no other home in Settings, and deck actions on the main 
   const noProblems = async (): Promise<void> =>
     expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   expect(settings.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "View Advanced",
     "Print format Silhouette Cameo",
     "Sheet measurements ",
     "Test sheet and cut files ",

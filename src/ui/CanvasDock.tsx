@@ -25,7 +25,8 @@ interface CanvasDockProps {
   onZoom: (zoom: Zoom) => void;
   /** Each card on the pages has an icon that says whether it is upscaled. */
   showStatus: boolean;
-  onShowStatus: (on: boolean) => void;
+  /** Null in the Simple view, which has no button for it. */
+  onShowStatus: ((on: boolean) => void) | null;
 }
 
 /** Controls that float over the pages. They only change what the screen shows, never what prints. */
@@ -54,9 +55,11 @@ export function CanvasDock({
         </button>
       </div>
       {/* Next to the zoom, where a phone has room for it without another line. */}
-      <button type="button" aria-pressed={showStatus} title="Shows on each card if it is upscaled. Does not print." onClick={() => onShowStatus(!showStatus)}>
-        Upscale icons
-      </button>
+      {onShowStatus && (
+        <button type="button" aria-pressed={showStatus} title="Shows on each card if it is upscaled. Does not print." onClick={() => onShowStatus(!showStatus)}>
+          Upscale icons
+        </button>
+      )}
     </div>
   );
 }

@@ -72,7 +72,7 @@ import { testSheetTitle, TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
 import { TopicDialog, type SettingsTopicId, type Topic } from "./TopicDialog";
 import { Tour, TourOffer } from "./Tour";
-import { DECK_STEPS, hasSeenTour, OPENING_STEPS, saveTourSeen } from "./tourSteps";
+import { deckSteps, hasSeenTour, OPENING_STEPS, saveTourSeen } from "./tourSteps";
 import { makeThumb } from "./thumbnail";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
 import { lostPicturesNotice, saveProblem as problemText, useAutosave } from "./useAutosave";
@@ -84,6 +84,8 @@ import { useSidebar } from "./useSidebar";
 import { useUpscaler } from "./useUpscaler";
 import { VersionNotice } from "./VersionNotice";
 import { VersionPicker } from "./VersionPicker";
+import { savedView, saveView, VIEWS, type View } from "./view";
+import { ViewField } from "./ViewField";
 
 /** What was saved, read once when the page opens. */
 export interface Startup {
@@ -223,6 +225,13 @@ export function Editor({ library, account, start }: { library: Library; account:
   });
   /** Someone who already changed their print settings has no need for the question. */
   const isAskingCutting = isEditing && askCutting && papers === STARTING_PAPERS;
+  /** New people start with fewer tools. Anyone who already has decks or print settings keeps them all. */
+  const [view, setView] = useState<View>(() => savedView() ?? (start.isNew ? "simple" : "advanced"));
+  const isSimple = view === "simple";
+  useEffect(() => {
+    // Not before a deck is open, because someone who then logs in may turn out not to be new.
+    if (isEditing) saveView(view);
+  }, [isEditing, view]);
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks or one is deleted, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
@@ -433,7 +442,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     const command = event.metaKey || event.ctrlKey;
     if (!command && event.key === "Escape" && selecting) switchSelecting(false);
     else if (selected.length === 0) return;
-    else if (command && event.key.toLowerCase() === "g") regroup(selected);
+    else if (command && event.key.toLowerCase() === "g" && !isSimple) regroup(selected);
     else if (!command && event.key === "Delete") removeSelected();
     else if (!command && event.key === "Escape") {
       clearSelection();
@@ -713,7 +722,19 @@ export function Editor({ library, account, start }: { library: Library; account:
     saveTourSeen();
   };
 
+  const changeView = (next: View): void => {
+    setView(next);
+    saveView(next);
+    // The Simple view has no way to act on several cards, or to let go of them.
+    if (next === "simple") {
+      setSelecting(false);
+      setSelectedIds(new Set());
+    }
+    setMessage(`View: ${VIEWS[next]}`);
+  };
+
   const settingsTopics: Topic<SettingsTopicId>[] = [
+    { id: "view", title: "View", value: VIEWS[view], content: <ViewField view={view} onChange={changeView} /> },
     {
       id: "format",
       title: "Print format",
@@ -827,6 +848,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       title="Help"
       topics={helpTopics({
         account: account.status,
+        isSimple,
         onSettings: (topic) => {
           setSettingsStart(topic);
           setDialog("settings");
@@ -982,7 +1004,9 @@ export function Editor({ library, account, start }: { library: Library; account:
   const hasRoom = (page: Page): boolean => roomOnPage(deck, page.sides, page.index, capacity) > 0;
   const copies = countCards(deck);
   const { source } = deck;
-  const hiddenIs = hiddenLine?.deckId === deck.id ? hiddenLine.is : "closed";
+  const hiddenChoice = hiddenLine?.deckId === deck.id ? hiddenLine.is : "closed";
+  // A dismissed line comes back through Add Card, which the Simple view does not have.
+  const hiddenIs = isSimple && hiddenChoice === "dismissed" ? "closed" : hiddenChoice;
   const latest = refresh.status === "found" ? refresh.latest : null;
   const changes = latest ? findChanges(deck, latest) : [];
   const refreshNote = {
@@ -992,7 +1016,7 @@ export function Editor({ library, account, start }: { library: Library; account:
     failed: "",
   }[refresh.status];
   return (
-    <div className="app">
+    <div className="app" data-view={view}>
       <header className="toolbar">
         <div className="toolbar-title">
           <Logo onHome={goHome} />
@@ -1069,6 +1093,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             basics={basics}
             busy={refresh.status === "checking"}
             line={hiddenIs}
+            canDismiss={!isSimple}
             onLine={(is) => setHiddenLine({ deckId: deck.id, is })}
             onBasics={showBasics}
             onLeftOut={(group, show) => source && void checkArchidekt(source, { group, show })}
@@ -1085,6 +1110,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             ref={listRef}
             pages={pages}
             capacity={capacity}
+            isSimple={isSimple}
             printBleed={sheet.printBleed}
             selected={selectedIds}
             selecting={selecting}
@@ -1145,7 +1171,8 @@ export function Editor({ library, account, start }: { library: Library; account:
               );
             }}
           />
-          {selected.length > 0 && (
+          {/* In the Simple view, a chosen card has its actions in its row and on its page. */}
+          {selected.length > 0 && !isSimple && (
             <SelectionBar
               entries={selected}
               cards={selectedCards}
@@ -1189,12 +1216,12 @@ export function Editor({ library, account, start }: { library: Library; account:
                 sheet={sheet}
                 cardBack={deck.cardBack}
                 stateOf={upscaler.stateOf}
-                showStatus={showStatus}
+                showStatus={showStatus && !isSimple}
                 upscaleShare={upscaler.share}
                 onUpscale={(row) => void upscaleCards([row.card])}
                 selected={selectedIds}
                 selecting={selecting}
-                onMove={(row, from) => setMoving({ row, page: from, count: 1, from: "preview" })}
+                onMove={isSimple ? null : (row, from) => setMoving({ row, page: from, count: 1, from: "preview" })}
                 onRemove={(row, from, slot) => {
                   changedSlot.current = { slot, page: from.number };
                   const name = cardName(row.card);
@@ -1222,20 +1249,22 @@ export function Editor({ library, account, start }: { library: Library; account:
               zoom={zoom}
               onZoom={setZoom}
               showStatus={showStatus}
-              onShowStatus={setShowStatus}
+              onShowStatus={isSimple ? null : setShowStatus}
             />
           )}
         </main>
       </div>
 
-      <DragLayer
-        root={workspace}
-        pages={pages}
-        layout={layout}
-        plan={planDrop}
-        onDrop={(dragged, page, spot) => place(dragged.row, dragged.count, page, spot)}
-        onRefused={setMessage}
-      />
+      {!isSimple && (
+        <DragLayer
+          root={workspace}
+          pages={pages}
+          layout={layout}
+          plan={planDrop}
+          onDrop={(dragged, page, spot) => place(dragged.row, dragged.count, page, spot)}
+          onRefused={setMessage}
+        />
+      )}
       {isAskingCutting ? (
         <CuttingQuestion
           onAnswer={(cutting) => {
@@ -1248,7 +1277,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       ) : (
         dialogs
       )}
-      {!isAskingCutting && !dialog && (tour === "deck" || tour === "waiting") && <Tour steps={DECK_STEPS} onSkip={endTour} onDone={endTour} />}
+      {!isAskingCutting && !dialog && (tour === "deck" || tour === "waiting") && <Tour steps={deckSteps(view)} onSkip={endTour} onDone={endTour} />}
       {latest && changes.length > 0 && (
         <RefreshDialog
           changes={changes}
@@ -1266,6 +1295,7 @@ export function Editor({ library, account, start }: { library: Library; account:
           key={pickingCard.key}
           card={pickingCard}
           sharpOnly={picking?.sharpOnly ?? false}
+          isSimple={isSimple}
           onClose={() => setPicking(null)}
           onPick={(printing) => {
             setPicking(null);

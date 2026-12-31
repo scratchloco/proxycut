@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLibrary } from "../src/storage/library";
 import { App } from "../src/ui/App";
 import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
-import { DECK_STEPS, hasSeenTour, placeText } from "../src/ui/tourSteps";
+import { deckSteps, hasSeenTour, placeText } from "../src/ui/tourSteps";
+import { saveView, type View } from "../src/ui/view";
 import { memoryTables, scryfallCard } from "./helpers";
 
 beforeEach(() => {
@@ -49,7 +50,9 @@ const problems = async (): Promise<unknown[]> =>
 const click = (user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> =>
   user.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
 
-it("starts the tour on the opening page, and goes on once a deck is open", async () => {
+it.each<View>(["simple", "advanced"])("starts the tour on the opening page, and goes on once a deck is open, in the %s view", async (view) => {
+  saveView(view);
+  const steps = deckSteps(view);
   const user = await openApp();
   await user.click(screen.getByRole("button", { name: "Take the tour" }));
   expect(screen.getByRole("dialog", { name: "Start with a deck" })).toBeTruthy();
@@ -61,13 +64,14 @@ it("starts the tour on the opening page, and goes on once a deck is open", async
   expect(hasSeenTour()).toBe(false);
 
   await pasteDeck(user);
-  for (const [i, { title, target }] of DECK_STEPS.entries()) {
+  for (const [i, { title, target, text }] of steps.entries()) {
     const heading = screen.getByRole("heading", { name: title });
+    expect(screen.getByText(text)).toBeTruthy();
     // Each step has something to point at.
     expect(document.querySelector(target), title).toBeTruthy();
     if (i > 0) expect(document.activeElement).toBe(heading);
     expect(await problems()).toEqual([]);
-    await click(user, i === DECK_STEPS.length - 1 ? "Got it" : "Next");
+    await click(user, i === steps.length - 1 ? "Got it" : "Next");
   }
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Help" }));
@@ -98,7 +102,8 @@ it("offers the tour with the first deck, until it is dismissed or skipped", asyn
   expect(hasSeenTour()).toBe(true);
 });
 
-it("opens every help topic, and plays the tour again from there", async () => {
+it.each<View>(["simple", "advanced"])("opens every help topic, and plays the tour again from there, in the %s view", async (view) => {
+  saveView(view);
   const user = await openApp();
   await pasteDeck(user);
   await user.click(screen.getByRole("button", { name: "Dismiss the tour" }));

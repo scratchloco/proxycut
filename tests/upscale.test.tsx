@@ -12,6 +12,7 @@ import { createLibrary } from "../src/storage/library";
 import type { Tables } from "../src/storage/tables";
 import { App } from "../src/ui/App";
 import { saveCuttingAnswer } from "../src/ui/cuttingAnswer";
+import { saveView } from "../src/ui/view";
 import { UpscaleMark } from "../src/ui/UpscaleMark";
 import { readFileSync } from "node:fs";
 import { winky } from "../src/upscale/winky";
@@ -41,6 +42,8 @@ beforeEach(() => {
   localStorage.clear();
   // The question for new people has its own tests, in cuttingQuestion.test.tsx.
   saveCuttingAnswer("answered");
+  // The Simple view, where new people start, has its own tests in view.test.tsx.
+  saveView("advanced");
   history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ data: CARDS })));
   vi.spyOn(console, "error").mockImplementation(() => undefined);

@@ -25,7 +25,8 @@ interface PagePreviewProps {
   onPickVersion: (row: PageRow) => void;
   onUpscale: (row: PageRow) => void;
   /** These act on the one copy in a slot, counted from 0. */
-  onMove: (row: PageRow, page: Page) => void;
+  /** Null in the Simple view, which does not move cards. */
+  onMove: ((row: PageRow, page: Page) => void) | null;
   onRemove: (row: PageRow, page: Page, slot: number) => void;
   onQuantity: (row: PageRow, quantity: number, page: Page, slot: number) => void;
   /** How much of the picture being upscaled now is finished, from 0 to 1. */
@@ -207,13 +208,15 @@ function Sheet({
                   {hasVersions(row.card) && (
                     <IconButton icon="art" label={`Change art of ${name}`} tip="Change art" tabIndex={tabIndex} onClick={() => onPickVersion(row)} />
                   )}
-                  <IconButton
-                    icon="move"
-                    label={quantity > 1 ? `Move one copy of ${name}` : `Move ${name}`}
-                    tip={quantity > 1 ? "Move this copy, or drag it" : "Move, or drag the card"}
-                    tabIndex={tabIndex}
-                    onClick={() => onMove(row, page)}
-                  />
+                  {onMove && (
+                    <IconButton
+                      icon="move"
+                      label={quantity > 1 ? `Move one copy of ${name}` : `Move ${name}`}
+                      tip={quantity > 1 ? "Move this copy, or drag it" : "Move, or drag the card"}
+                      tabIndex={tabIndex}
+                      onClick={() => onMove(row, page)}
+                    />
+                  )}
                   <IconButton
                     icon="remove"
                     label={quantity > 1 ? `Remove one copy of ${name}` : `Remove ${name}`}

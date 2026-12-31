@@ -8,12 +8,14 @@ interface HiddenCardsProps {
   busy: boolean;
   line: "open" | "closed" | "dismissed";
   onLine: (line: "open" | "closed" | "dismissed") => void;
+  /** Only when something else on the screen can bring the line back. */
+  canDismiss: boolean;
   onBasics: (show: boolean) => void;
   onLeftOut: (group: LeftOut, show: boolean) => void;
 }
 
 /** One slim line about what is not on the pages, with switches to bring it back. */
-export function HiddenCards({ deck, basics, busy, line, onLine, onBasics, onLeftOut }: HiddenCardsProps) {
+export function HiddenCards({ deck, basics, busy, line, onLine, canDismiss, onBasics, onLeftOut }: HiddenCardsProps) {
   const open = line === "open";
   const groups = deck.source?.leftOut ?? [];
   const hidden = groups.filter((group) => !group.included).map(({ name, count }) => `${count} ${name.toLowerCase()}`);
@@ -36,20 +38,22 @@ export function HiddenCards({ deck, basics, busy, line, onLine, onBasics, onLeft
           Manage
         </button>
       </p>
-      <button
-        type="button"
-        className="dismiss"
-        aria-label="Dismiss"
-        onClick={(event) => {
-          // This button is about to go, so focus needs somewhere to be.
-          event.currentTarget.closest(".sidebar")?.querySelector<HTMLElement>(".card-list")?.focus();
-          onLine("dismissed");
-        }}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 7l10 10M17 7L7 17" />
-        </svg>
-      </button>
+      {canDismiss && (
+        <button
+          type="button"
+          className="dismiss"
+          aria-label="Dismiss"
+          onClick={(event) => {
+            // This button is about to go, so focus needs somewhere to be.
+            event.currentTarget.closest(".sidebar")?.querySelector<HTMLElement>(".card-list")?.focus();
+            onLine("dismissed");
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 7l10 10M17 7L7 17" />
+          </svg>
+        </button>
+      )}
       {open && (
         <div className="hidden-cards-options">
           {groups.map((group) => (
