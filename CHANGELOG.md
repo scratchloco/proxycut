@@ -24,6 +24,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - The menu under the deck title shows the deck's name, and the pencil button beside it opens the field to rename it. My decks now starts with your saved decks, and "Add new deck" shows the form for a new one. ([#63](https://github.com/scratchloco/proxycut/pull/63))
 - The Simple view no longer has Add Card. To add cards or tokens, switch to Advanced in Settings, under "View". ([#66](https://github.com/scratchloco/proxycut/pull/66) later moved this choice to the menu.) ([#65](https://github.com/scratchloco/proxycut/pull/65))
 - On a phone, the "Saved" label beside the deck name is only a dot while you are logged out, which leaves room for the name. Tap it to see when the deck was last saved. ([#66](https://github.com/scratchloco/proxycut/pull/66))
+- Log in, Print / Export PDF and the other buttons now have fully rounded ends, like Get Deck. The "…" menu button is only its icon, with no box behind it. ([#67](https://github.com/scratchloco/proxycut/pull/67))
 
 ## December 30, 2026
 
