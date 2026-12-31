@@ -9,12 +9,16 @@ interface ImportFormProps {
   linkOnly?: boolean;
   /** The opening page has a layout of its own. */
   large?: boolean;
+  /** Puts focus in the box right away. */
+  takesFocus?: boolean;
   onLoad: (deck: Deck) => void;
+  /** Adds a Cancel button to the box that takes a decklist. */
+  onCancel?: () => void;
 }
 
 const isList = (text: string): boolean => text.trim().includes("\n");
 
-export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFormProps) {
+export function ImportForm({ linkOnly = false, large = false, takesFocus = linkOnly, onLoad, onCancel }: ImportFormProps) {
   const id = useId();
   const [text, setText] = useState("");
   const [name, setName] = useState("");
@@ -25,8 +29,8 @@ export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFo
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (linkOnly) input.current?.focus();
-  }, [linkOnly]);
+    if (takesFocus) input.current?.focus();
+  }, [takesFocus]);
 
   const submit = async (pasted: string): Promise<void> => {
     if (request.current) return;
@@ -154,6 +158,11 @@ export function ImportForm({ linkOnly = false, large = false, onLoad }: ImportFo
       {problem}
       <div className="import-actions">
         {loadButton}
+        {onCancel && (
+          <button type="button" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
         <span role="status">{progress}</span>
       </div>
     </form>

@@ -39,7 +39,7 @@ export function DeckSwitcher({ name, library, openId, savedCount, onOpen, onLoad
     const onPointerDown = (event: PointerEvent): void => {
       if (event.target instanceof Node && !element.contains(event.target)) {
         // Closing takes the name field away, so a new name has to be kept first.
-        if (document.activeElement instanceof HTMLInputElement && element.contains(document.activeElement)) document.activeElement.blur();
+        if (document.activeElement instanceof HTMLElement && element.contains(document.activeElement)) document.activeElement.blur();
         close();
       }
     };

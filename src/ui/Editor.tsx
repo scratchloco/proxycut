@@ -44,6 +44,7 @@ import { savedCuttingAnswer } from "./cuttingAnswer";
 import { CuttingQuestion } from "./CuttingQuestion";
 import { DeckPrintPanel } from "./DeckPrintPanel";
 import { DragLayer, type Dragged, type Landing } from "./DragLayer";
+import { DecksPanel } from "./DecksPanel";
 import { DeckSwitcher } from "./DeckSwitcher";
 import { GroupDialog } from "./GroupDialog";
 import { helpTopics } from "./helpTopics";
@@ -59,11 +60,10 @@ import { MyCardsPanel } from "./MyCardsPanel";
 import { PagePreview } from "./PagePreview";
 import { PickCopiesDialog } from "./PickCopiesDialog";
 import { PageStrip } from "./PageStrip";
-import { PanelDialog, SettingsSection } from "./PanelDialog";
+import { PanelDialog } from "./PanelDialog";
 import { RefreshDialog } from "./RefreshDialog";
 import { RenamePageDialog } from "./RenamePageDialog";
 import { SavedPill } from "./SavedPill";
-import { SavedDecks } from "./SavedDecks";
 import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
 import { SheetFields, SheetProblems } from "./SheetFields";
@@ -210,6 +210,8 @@ export function Editor({ library, account, start }: { library: Library; account:
   const isEditing = deck !== null && !atHome;
   const saving = useAutosave(library, history.present, start, atHome);
   const [dialog, setDialog] = useState<MenuDialog | null>(null);
+  /** The list of decks opens with the form for a new one. */
+  const [addingDeck, setAddingDeck] = useState(false);
   /** The page that Settings opens on. Null is its list of topics. */
   const [settingsStart, setSettingsStart] = useState<SettingsTopicId | null>(null);
   /** This dialog was opened from the print dialog, so closing it goes back there. */
@@ -647,16 +649,6 @@ export function Editor({ library, account, start }: { library: Library; account:
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [library]);
 
-  const savedDecks = (
-    <SavedDecks
-      library={library}
-      openId={isEditing ? saving.savedId : null}
-      savedCount={saving.count + restores}
-      onOpen={openSaved}
-      onChanged={() => setRestores((n) => n + 1)}
-    />
-  );
-
   const saveProblem = (
     <div role="alert" className="save-problem">
       {[saving.problem, saving.notice, keepProblem].map((text) => text && <p key={text} className="error">{text}</p>)}
@@ -684,6 +676,11 @@ export function Editor({ library, account, start }: { library: Library; account:
     setDialog(next);
   };
 
+  const openDecks = (adding: boolean): void => {
+    setAddingDeck(adding);
+    setDialog("decks");
+  };
+
   const accountMenu = (
     <AccountMenu
       account={account}
@@ -691,7 +688,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       openId={isEditing ? saving.savedId : null}
       changes={restores}
       onOpen={openSaved}
-      onAll={() => setDialog("decks")}
+      onAll={() => openDecks(false)}
       onMyCards={() => setDialog("cards")}
       onCopied={(copied) => {
         const merged = mergePapers(papers, copied);
@@ -846,10 +843,15 @@ export function Editor({ library, account, start }: { library: Library; account:
 
   const decksDialog = (
     <PanelDialog key="decks" title="Decks" message={message} onClose={() => setDialog(null)}>
-      <SettingsSection title="Open a new deck">
-        <ImportForm onLoad={load} />
-      </SettingsSection>
-      {savedDecks}
+      <DecksPanel
+        startAdding={addingDeck}
+        onLoad={load}
+        library={library}
+        openId={isEditing ? saving.savedId : null}
+        savedCount={saving.count + restores}
+        onOpen={openSaved}
+        onChanged={() => setRestores((n) => n + 1)}
+      />
     </PanelDialog>
   );
 
@@ -925,7 +927,7 @@ export function Editor({ library, account, start }: { library: Library; account:
         </div>
         <Logo large />
         <ImportForm linkOnly large onLoad={load} />
-        <button type="button" className="link" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
+        <button type="button" className="link" aria-haspopup="dialog" onClick={() => openDecks(true)}>
           Paste a decklist instead
         </button>
         {!tourSeen && (
@@ -948,7 +950,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             library={library}
             savedCount={saving.count + restores}
             onOpen={openSaved}
-            onAll={() => setDialog("decks")}
+            onAll={() => openDecks(false)}
           />
         )}
         {dialogs}
@@ -1003,7 +1005,7 @@ export function Editor({ library, account, start }: { library: Library; account:
             savedCount={saving.count + restores}
             onOpen={openSaved}
             onLoad={load}
-            onPaste={() => setDialog("decks")}
+            onPaste={() => openDecks(true)}
             onRename={(name) => change({ type: "rename", name }, `Renamed to ${name}`)}
             {...(!source && {
               onDuplicate: () => load({ ...withPrinted(deck, null), id: crypto.randomUUID(), name: `${deck.name} copy` }),

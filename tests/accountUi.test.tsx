@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -113,10 +113,10 @@ it("keeps trying while the account is out of reach, and offers a login when it r
   const { user } = await openApp();
   await user.click(await screen.findByRole("button", { name: "Before, switch decks" }));
   isDown = true;
+  await user.click(screen.getByRole("button", { name: "Rename Before" }));
   const name = screen.getByLabelText("Deck name");
   await user.clear(name);
-  await user.type(name, "After");
-  await user.tab();
+  await user.type(name, "After{Enter}");
   expect(await screen.findByText(/cannot reach your account/)).toBeTruthy();
   expect(screen.getByText("Not saved")).toBeTruthy();
   isDown = false;
@@ -155,7 +155,17 @@ it("keeps the decks of someone who is logged in inside the account menu", async 
   expect(await screen.findByRole("menuitem", { name: /^Second deck/ })).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole("menuitem", { name: /^Test deck/ })).toBeNull());
   await user.click(screen.getByRole("menuitem", { name: "My decks" }));
-  expect(await screen.findByRole("dialog", { name: "Decks" })).toBeTruthy();
+  const dialog = await screen.findByRole("dialog", { name: "Decks" });
+
+  // The saved decks come first, and the form for a new one waits for its button.
+  expect(await within(dialog).findByRole("button", { name: /^Open Second deck/ })).toBeTruthy();
+  const box = () => within(dialog).queryByLabelText("Archidekt link or decklist");
+  expect(box()).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Add new deck" }));
+  expect(document.activeElement).toBe(box());
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(box()).toBeNull();
+  expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Add new deck" }));
 });
 
 async function openWithCards() {
