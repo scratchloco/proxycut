@@ -19,6 +19,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - The old address, proxymoxy.recasper.workers.dev, is off. proxycut.com is the only address. ([#58](https://github.com/scratchloco/proxycut/pull/58))
 - On the opening page, the deck link field is larger and rounder, and Get Deck is now inside it. The "Archidekt deck link" text above it is gone, and screen readers still read it. ([#59](https://github.com/scratchloco/proxycut/pull/59))
 - Some older cards, such as Diminishing Returns, Brainstorm and Portent from the Masters Edition sets, no longer print with white streaks in the corners of their bleed. ([#61](https://github.com/scratchloco/proxycut/pull/61))
+- The menu under the deck title shows the deck's name, and the pencil button beside it opens the field to rename it. My decks now starts with your saved decks, and "Add new deck" shows the form for a new one. ([#63](https://github.com/scratchloco/proxycut/pull/63))
 
 ## December 30, 2026
 
