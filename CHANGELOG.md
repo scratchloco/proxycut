@@ -15,6 +15,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - Click any empty space in a card's row in the list to select it, not just its name. The buttons, art and links in the row work as before. ([#55](https://github.com/scratchloco/proxymoxy/pull/55))
 - The page preview now starts at "Fit width" instead of 100%, so a page fills the space beside the card list. "Zoom in" is off at that size, because a page cannot get any wider. ([#56](https://github.com/scratchloco/proxymoxy/pull/56))
 - The old address, proxymoxy.recasper.workers.dev, is off. proxycut.com is the only address. ([#58](https://github.com/scratchloco/proxycut/pull/58))
+- On the opening page, the deck link field is larger and rounder, and Get Deck is now inside it. ([#59](https://github.com/scratchloco/proxycut/pull/59))
 
 ## December 30, 2026
 
@@ -33,7 +34,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 ### Small changes and fixes
 
-- On the opening page, Settings moved to the top right corner and Get Deck moved to the right of the link field. ([#39](https://github.com/scratchloco/proxymoxy/pull/39))
+- On the opening page, Settings moved to the top right corner and Get Deck moved to the right of the link field. ([#59](https://github.com/scratchloco/proxycut/pull/59) later moved Get Deck inside the field.) ([#39](https://github.com/scratchloco/proxymoxy/pull/39))
 - Menus are wider, so items such as "Search by Name" stay on one line. ([#38](https://github.com/scratchloco/proxymoxy/pull/38))
 - The keyboard focus outline shows on all four sides of every menu item. "All saved decks" is now called "My decks". ([#40](https://github.com/scratchloco/proxymoxy/pull/40))
 - The M in the logo and the browser tab icon is now all one darker teal. ([#51](https://github.com/scratchloco/proxymoxy/pull/51) later replaced it with a new logo.) ([#41](https://github.com/scratchloco/proxymoxy/pull/41))
