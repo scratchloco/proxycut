@@ -7,7 +7,7 @@ import type { DeckSummary, Tables } from "./tables";
 
 /** Decks saved online, for people who log in. Everyone else keeps using the browser's own storage. */
 export type Account =
-  /** This copy of ProxyMoxy has no accounts. */
+  /** This copy of DummyDeck has no accounts. */
   | { status: "off" }
   | { status: "out"; problem: string | null }
   | {
@@ -26,7 +26,7 @@ export { LOGGED_OUT };
 export const LOG_IN = `${ACCOUNT}/login`;
 export const logOutAddress = (): string => `/cdn-cgi/access/logout?returnTo=${encodeURIComponent(`${location.origin}/`)}`;
 
-const UNSURE = "ProxyMoxy could not check whether you are logged in, so it shows the decks in this browser. Reload the page to try again.";
+const UNSURE = "DummyDeck could not check whether you are logged in, so it shows the decks in this browser. Reload the page to try again.";
 
 /**
  * Decks and paper presets online, pictures in this browser. The pictures of someone's saved cards are

@@ -21,6 +21,7 @@ export interface SavedDeck {
 }
 
 export interface Backup {
+  /** The app's first name. It stays, so that backups made before the rename still open. */
   kind: "proxymoxy-backup";
   format: typeof FORMAT;
   createdAt: string;
@@ -267,7 +268,7 @@ function readPrinted(value: unknown): Printed {
 
 function checkFormat(value: Fields): void {
   const format = whole(value["format"], 1, "format");
-  if (format > FORMAT) throw new SavedDataError("A newer version of ProxyMoxy saved this. Reload the page and try again.");
+  if (format > FORMAT) throw new SavedDataError("A newer version of DummyDeck saved this. Reload the page and try again.");
 }
 
 export function readSavedDeck(value: unknown): SavedDeck {
@@ -378,7 +379,7 @@ export function readBackup(json: string, starting: SheetSettings): Backup {
     value = null;
   }
   const isBackup = typeof value === "object" && value !== null && "kind" in value && value.kind === "proxymoxy-backup";
-  if (!isBackup) throw new SavedDataError("That file is not a ProxyMoxy backup.");
+  if (!isBackup) throw new SavedDataError("That file is not a DummyDeck backup.");
   const backup = fields(value, "backup");
   checkFormat(backup);
   return {

@@ -4,7 +4,7 @@ import { connect } from "./storage/account";
 import { browserTables } from "./storage/tables";
 import { App, Opening } from "./ui/App";
 import { applyTheme, savedTheme } from "./ui/theme";
-import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/quicksand/wght.css";
 import "./ui/styles.css";
 
 const element = document.getElementById("root");

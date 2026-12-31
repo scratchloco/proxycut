@@ -9,7 +9,7 @@ export const PICTURE_TYPE = "x-picture-type";
 
 export const LOGGED_OUT = "You are logged out, so your latest changes are not saved. Log in again, then come back to this tab.";
 const UNREACHABLE =
-  "ProxyMoxy cannot reach your account, so your latest changes may not be saved. Check your connection, and keep this tab open.";
+  "DummyDeck cannot reach your account, so your latest changes may not be saved. Check your connection, and keep this tab open.";
 const TIMEOUT_MS = 20_000;
 /** A picture can be 20 MB, and a phone can be slow. */
 const PICTURE_TIMEOUT_MS = 180_000;

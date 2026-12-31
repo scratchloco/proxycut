@@ -9,7 +9,7 @@ export async function testSheetPdf(
   art: Record<keyof typeof ART_SLOTS, PrintArt>,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const layout = layOutSheet(withGap(settings));
-  const { pdf, font } = await startPdf("ProxyMoxy test sheet");
+  const { pdf, font } = await startPdf("DummyDeck test sheet");
   const front = addSheet(pdf, layout);
   for (const kind of ["solidBorder", "borderless"] as const) {
     drawCard(front, layout, ART_SLOTS[kind], await pdf.embedJpg(art[kind].jpeg), art[kind].bleed);

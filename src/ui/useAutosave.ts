@@ -111,5 +111,5 @@ export function saveProblem(problem: unknown): string {
   const isFull = problem instanceof DOMException && problem.name === "QuotaExceededError";
   return isFull
     ? "Your latest changes are not saved, because this browser's storage is full. Delete a deck you no longer need, or free up space on this device."
-    : "Your changes are not saved, because this browser is not letting ProxyMoxy store anything. Private browsing can cause this. Keep this tab open until you have your PDFs.";
+    : "Your changes are not saved, because this browser is not letting DummyDeck store anything. Private browsing can cause this. Keep this tab open until you have your PDFs.";
 }

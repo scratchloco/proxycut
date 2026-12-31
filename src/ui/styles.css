@@ -9,19 +9,20 @@
   --line: light-dark(#e5e7eb, #334155);
   /* Outlines that show where a control is need 3:1, which the hairline color does not reach. */
   --control-line: light-dark(#868b95, #7688a1);
-  --accent: light-dark(#0f766e, #2dd4bf);
-  --accent-core: light-dark(#0d9488, #14b8a6);
+  /* The brand color is Jade Emerald, #0fa387. Text needs 4.5:1 and controls need 3:1, but it only reaches 3.18:1 on
+     white and 2.89:1 on the canvas. So everything but the logo and dark mode's controls uses a shade of it that passes. */
+  --accent: light-dark(#0b7561, #31d8b8);
+  --accent-core: light-dark(#0e967c, #0fa387);
   --accent-soft: light-dark(#e6f4f2, #24403f);
-  --primary: #0f766e;
+  --primary: #0b7561;
   --on-primary: #ffffff;
   --saved: #10b981;
-  --logo-moxy: light-dark(#0f766e, #2dd4bf);
   --danger: light-dark(#b42318, #fca5a5);
   /* Art that is upscaled, and art that is not. */
   --good: light-dark(#15803d, #30d158);
   --bad: light-dark(#c4261d, #ff453a);
   --warning-soft: light-dark(#fdf1d7, #3f3a26);
-  --focus: light-dark(#0d9488, #2dd4bf);
+  --focus: light-dark(#0e967c, #31d8b8);
   /* What lies over a whole window, and the progress on top of card art. Both are the same in either mode. */
   --backdrop: rgb(0 0 0 / 45%);
   --overlay: rgb(15 23 42 / 88%);
@@ -31,7 +32,7 @@
   /* The logo files in public/ use these too. Change them together. */
   --logo-card: #ffffff;
   --logo-outline: #111827;
-  --logo-letter: #0f766e;
+  --logo-letter: #0fa387;
   /* Paper is white in both modes, because it shows what prints. So is everything drawn on it. */
   --paper: #ffffff;
   --ink: #000000;
@@ -39,7 +40,7 @@
   --paper-slot: #f1f3f2;
   --paper-text: #4d5a57;
   --paper-cut: #d1137f;
-  --paper-accent: #0f766e;
+  --paper-accent: #0b7561;
   --paper-select: #0b57d0;
   --paper-danger: #a3221b;
   --paper-good: #15803d;
@@ -49,7 +50,7 @@
   --radius-panel: 18px;
   --shadow: 0 4px 20px rgb(0 0 0 / 6%);
   --shadow-float: 0 6px 24px rgb(0 0 0 / 18%);
-  font: 16px/1.5 "Inter Variable", Inter, system-ui, sans-serif;
+  font: 16px/1.5 "Quicksand Variable", Quicksand, system-ui, sans-serif;
   color: var(--text);
   background: var(--canvas);
 }
@@ -419,7 +420,7 @@ a {
   gap: 8px;
   font-size: 1.1875rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
@@ -436,7 +437,7 @@ a {
 }
 
 .logo b {
-  color: var(--logo-moxy);
+  color: var(--logo-letter);
 }
 
 .logo svg {
@@ -444,8 +445,8 @@ a {
 }
 
 .logo[data-large="true"] {
-  gap: 16px;
-  font-size: 2.5rem;
+  gap: 18px;
+  font-size: 2.25rem;
 }
 
 .logo[data-large="true"] svg {

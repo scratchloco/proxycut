@@ -1,4 +1,4 @@
-ProxyMoxy sharpens card art with the realesr-general-x4v3 model from Real-ESRGAN
+DummyDeck sharpens card art with the realesr-general-x4v3 model from Real-ESRGAN
 (https://github.com/xinntao/Real-ESRGAN), repacked and changed to make pictures twice as large.
 
 BSD 3-Clause License

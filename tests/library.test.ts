@@ -265,7 +265,7 @@ describe("backup file", () => {
     const file = await library.backup(null);
     const target = memoryTables();
     const restore = (json: string) => createLibrary(target).restore(json);
-    await expect(restore("not json")).rejects.toThrow("not a ProxyMoxy backup");
+    await expect(restore("not json")).rejects.toThrow("not a DummyDeck backup");
     await expect(restore(JSON.stringify({ ...JSON.parse(file), format: 2 }))).rejects.toThrow("newer version");
     await expect(restore(file.replaceAll("https://cards.scryfall.io", "https://example.com"))).rejects.toThrow("damaged");
     await expect(restore(file.replace(/"data":"..../, '"data":"AAAA'))).rejects.toThrow("damaged");

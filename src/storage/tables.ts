@@ -31,6 +31,7 @@ export interface Tables {
 export type TableName = "decks" | "pictures" | "settings" | "upscaled";
 
 const TABLES: readonly TableName[] = ["decks", "pictures", "settings", "upscaled"];
+/** The app's first name. It stays, because a new name would hide every deck already saved in a browser. */
 const DATABASE = "proxymoxy";
 
 /** The browser's own storage. */

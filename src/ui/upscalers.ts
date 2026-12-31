@@ -31,7 +31,7 @@ export function madeByOther(card: DeckCard, { id, stateOf, artOf }: Pick<Upscale
   return other ? UPSCALERS[artOf(other).uses].name : null;
 }
 
-/** Kept in this browser, because the upscaled pictures are too. */
+/** Kept in this browser, because the upscaled pictures are too. The app's first name stays, so choices are kept. */
 const KEY = "proxymoxy-upscaler";
 
 export function savedUpscaler(): UpscalerId {
