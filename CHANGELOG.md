@@ -6,7 +6,8 @@ What changed in DummyDeck, newest first. It was first called ProxyMoxy, so older
 
 ### Features
 
-- **Teal colors are back.** Light mode, dark mode and the logos return to the original teal, replacing the orange from December 29. ([#37](https://github.com/scratchloco/proxymoxy/pull/37))
+- **ProxyMoxy is now DummyDeck.** The app has a new name, a new logo, Jade Emerald as its color and Quicksand as its font. The web address is the same, and your saved decks, settings and backup files still work. ([#51](https://github.com/scratchloco/proxymoxy/pull/51))
+- **Teal colors are back.** Light mode, dark mode and the logos return to the original teal, replacing the orange from December 29. ([#51](https://github.com/scratchloco/proxymoxy/pull/51) later replaced teal with Jade Emerald.) ([#37](https://github.com/scratchloco/proxymoxy/pull/37))
 - **Choose Cameo or Hand cut.** This is in Settings, under "Print format", and replaces the separate switches for marks. Each keeps its own settings. Hand cut can fit 9 cards on a portrait page, or print cards with no gap so that neighbors share one cut. You can also choose where cut marks go, their color, their thickness and their distance from the bleed. ([#44](https://github.com/scratchloco/proxymoxy/pull/44))
 - **Help for every print setting.** Tap the "?" beside a setting to see what it is for. ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
 - **Settings opens one topic at a time.** Choose a topic, such as Print format or Theme, and its page slides in. Back returns to the list. Sheet measurements and the test sheet are now topics of their own. ([#46](https://github.com/scratchloco/proxymoxy/pull/46))
@@ -20,7 +21,7 @@ What changed in DummyDeck, newest first. It was first called ProxyMoxy, so older
 - On the opening page, Settings moved to the top right corner and Get Deck moved to the right of the link field. ([#39](https://github.com/scratchloco/proxymoxy/pull/39))
 - Menus are wider, so items such as "Search by Name" stay on one line. ([#38](https://github.com/scratchloco/proxymoxy/pull/38))
 - The keyboard focus outline shows on all four sides of every menu item. "All saved decks" is now called "My decks". ([#40](https://github.com/scratchloco/proxymoxy/pull/40))
-- The M in the logo and the browser tab icon is now all one darker teal. ([#41](https://github.com/scratchloco/proxymoxy/pull/41))
+- The M in the logo and the browser tab icon is now all one darker teal. ([#51](https://github.com/scratchloco/proxymoxy/pull/51) later replaced it with a new logo.) ([#41](https://github.com/scratchloco/proxymoxy/pull/41))
 - Every pull request now adds its own line to this changelog. ([#43](https://github.com/scratchloco/proxymoxy/pull/43))
 - Paper presets are no longer in Settings. The one you were using stays in effect, and the others stay saved. The gap, bleed and back alignment are now in "Sheet measurements" under "Print format". ([#46](https://github.com/scratchloco/proxymoxy/pull/46) later made "Sheet measurements" its own topic.) ([#45](https://github.com/scratchloco/proxymoxy/pull/45))
 - On a phone, a card gap that is too big for the paper no longer pushes Settings partly off the screen. Clicking outside a window closes it, unless that would lose something you entered. ([#47](https://github.com/scratchloco/proxymoxy/pull/47))
