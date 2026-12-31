@@ -2,6 +2,12 @@
 
 What changed in ProxyCut, newest first. It was first called ProxyMoxy, and briefly DummyDeck, so older entries use those names. Dates are US Central time, and each number links to the pull request with the full details.
 
+## December 31, 2026
+
+### Features
+
+- **Hide the card list for larger pages.** Use the tab on the edge of the list. The pages grow into the space, and return to their earlier size when you show the list again. You can still select cards and act on them while it is hidden. ([#53](https://github.com/scratchloco/proxymoxy/pull/53))
+
 ## December 30, 2026
 
 ### Features
