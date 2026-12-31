@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useTooltip } from "./useTooltip";
 
 interface MenuAction {
   label: string;
@@ -26,6 +27,8 @@ export interface MenuGroup {
 interface MenuProps {
   /** Read by screen readers. The visible content can be shorter. */
   label: string;
+  /** Shown on hover and keyboard focus while the menu is closed. */
+  tip?: string;
   className?: string;
   /** Shown above the items. */
   heading?: string;
@@ -40,9 +43,10 @@ interface MenuProps {
 }
 
 /** A button with a short list of actions. Arrow keys move through it, and Escape closes it. */
-export function Menu({ label, className, heading, groups = [], items, onOpen, staysOpen = false, tabIndex, children }: MenuProps) {
+export function Menu({ label, tip, className, heading, groups = [], items, onOpen, staysOpen = false, tabIndex, children }: MenuProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const { handlers, tooltip, setShown } = useTooltip(tip ?? "");
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const options = (): HTMLElement[] => [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
@@ -110,12 +114,15 @@ export function Menu({ label, className, heading, groups = [], items, onOpen, st
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        {...(tip && handlers)}
         onClick={() => {
+          setShown(false);
           if (!open) onOpen?.();
           setOpen(!open);
         }}
       >
         {children}
+        {!open && tooltip}
       </button>
       {open && (
         <div id={id} role="menu" tabIndex={-1} aria-label={heading ? `${label}, ${heading}` : label} onKeyDown={onKeyDown}>

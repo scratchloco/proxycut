@@ -449,6 +449,29 @@ it("shows the upscale icons on the pages only when asked, and always in the list
   expect([marks(".pages"), marks(".card-list")]).toEqual([0, inTheList]);
 });
 
+it("names the art, set, upscale status and quantity of a card on hover", async () => {
+  const user = await loadDeck();
+  const tips = () => [...document.querySelectorAll(".tooltip")].map((tip) => tip.textContent);
+  const row = existing(document.querySelectorAll<HTMLElement>(".card-row")[0]);
+  await user.hover(existing(row.querySelectorAll("button.thumbnail")[0]));
+  expect(tips()).toEqual(["Change art"]);
+  await user.hover(within(row).getByRole("link", { name: /on Scryfall/ }));
+  expect(tips()).toEqual(["View on Scryfall"]);
+  await user.hover(within(row).getByRole("button", { name: /^Not upscaled, compare art/ }));
+  expect(tips()).toEqual(["Not upscaled"]);
+
+  const onThePage = within(screen.getByRole("group", { name: "Cards on page 1" })).getAllByRole("button", { name: /^Quantity of/ })[0];
+  for (const quantity of [within(row).getByRole("button", { name: /cop(y|ies)$/ }), existing(onThePage)]) {
+    await user.hover(quantity);
+    expect(tips()).toEqual(["Change quantity"]);
+    // The open menu takes the place of the label.
+    await user.click(quantity);
+    expect(tips()).toEqual([]);
+    await user.keyboard("{Escape}");
+    await user.unhover(quantity);
+  }
+});
+
 it("opens decks, printing and settings from the menu, and names the icons", async () => {
   const user = await loadDeck();
   expect(screen.queryByRole("dialog")).toBeNull();

@@ -17,6 +17,7 @@ export function QuantityMenu({ row: { entry }, label, free, tabIndex, onQuantity
   return (
     <Menu
       label={label}
+      tip="Change quantity"
       className="quantity"
       tabIndex={tabIndex}
       staysOpen

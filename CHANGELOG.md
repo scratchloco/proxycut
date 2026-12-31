@@ -8,6 +8,10 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 - **Hide the card list for larger pages.** Use the tab on the edge of the list. The pages grow into the space, and return to their earlier size when you show the list again. You can still select cards and act on them while it is hidden. ([#53](https://github.com/scratchloco/proxymoxy/pull/53))
 
+### Small changes and fixes
+
+- Tooltips now show on a card's quantity, in the list and on the page, and on its upscale status, small picture ("Change art") and set name ("View on Scryfall"). ([#54](https://github.com/scratchloco/proxymoxy/pull/54))
+
 ## December 30, 2026
 
 ### Features

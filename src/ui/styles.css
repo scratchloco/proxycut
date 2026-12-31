@@ -169,7 +169,7 @@ a {
 }
 
 /* Its label has to show over the bars that stay in view. */
-.icon-button:focus-visible:has(> .tooltip) {
+:focus-visible:has(> .tooltip) {
   z-index: 3;
 }
 
@@ -1428,6 +1428,16 @@ label.thumbnail input {
   object-fit: cover;
 }
 
+/* Leaves room for the label. */
+button.thumbnail {
+  position: relative;
+  overflow: visible;
+}
+
+button.thumbnail img {
+  border-radius: inherit;
+}
+
 button.thumbnail:hover {
   outline: 2px solid var(--accent);
 }
@@ -1472,7 +1482,12 @@ button.card-name {
   gap: 2px 8px;
 }
 
+:is(button.thumbnail, .card-version) .tooltip {
+  left: 0;
+}
+
 .card-version a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 24px;
@@ -1563,13 +1578,17 @@ button.card-name {
   touch-action: none;
 }
 
-.card-row-actions .tooltip {
+.row-cluster .tooltip {
   right: 0;
 }
 
 button.quantity {
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+button.quantity .tooltip {
+  font-weight: 400;
 }
 
 .icon-button {
@@ -1598,7 +1617,8 @@ button.quantity {
 .tooltip {
   position: absolute;
   top: calc(100% + 6px);
-  z-index: 2;
+  /* Over the heading of the next page. */
+  z-index: 3;
   padding: 4px 10px;
   border-radius: 6px;
   background: var(--text);
@@ -2070,7 +2090,7 @@ legend.help-area {
 }
 
 /* Labels sit above the card instead of beside their button, where they would cover the other buttons. */
-.slot-actions .icon-button {
+.slot-actions :is(.icon-button, .menu:has(> button > .tooltip)) {
   position: static;
 }
 
@@ -2376,6 +2396,7 @@ legend.help-area {
 }
 
 .upscale-status {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2437,6 +2458,14 @@ button.upscale-status {
   border-color: transparent;
   background: var(--primary);
   color: var(--on-primary);
+}
+
+/* Wraps when the two sides differ, which would not fit in the list on one line. */
+.upscale-status .tooltip {
+  width: max-content;
+  max-width: 180px;
+  text-align: left;
+  white-space: normal;
 }
 
 .upscale-status svg {
