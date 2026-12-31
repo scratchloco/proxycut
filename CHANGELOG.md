@@ -6,6 +6,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 ### Features
 
+- **Help and a tour.** The "?" beside Settings has steps for printing and cutting, and fixes for common problems. A short tour points out the main parts of the app. It is offered on the opening page and with your first deck, and you can play it again from Help. ([#60](https://github.com/scratchloco/proxycut/pull/60))
 - **ProxyCut is now at proxycut.com.** The old address still works. It has a button that copies the decks, images and print settings saved in your browser to the new address. If you log in, your account's decks are at both. ([#58](https://github.com/scratchloco/proxycut/pull/58) later turned off the old address and removed the button.) ([#57](https://github.com/scratchloco/proxycut/pull/57))
 - **Hide the card list for larger pages.** Use the tab on the edge of the list. The pages grow into the space, and return to their earlier size when you show the list again. You can still select cards and act on them while it is hidden. ([#53](https://github.com/scratchloco/proxymoxy/pull/53))
 

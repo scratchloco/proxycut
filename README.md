@@ -32,7 +32,7 @@ Before your first deck, print and cut the test sheet. It is in Settings, under "
 - **Print again.** Print only what is new or changed, make a correction set of copies that came out badly, or save a print list of cards you pick.
 - **Choose how you cut.** Under "Print format" in Settings, pick Silhouette Cameo or Hand cut. Each has its own settings, and switching keeps both. Hand cut sheets can be landscape (8 cards) or portrait (9 cards), with a gap between cards or none.
 - **Print with or without bleed.** The choice is under "Print format" in Settings. The cuts stay in the same place either way, so your Cameo cut file still fits.
-- **Learn what each print setting does.** Tap the "?" beside it in Settings.
+- **Get help.** The "?" at the top right has steps for printing and cutting, fixes for common problems, and a short tour of the app. In Settings, tap the "?" beside a print setting to see what it does.
 
 ## Cut the cards
 

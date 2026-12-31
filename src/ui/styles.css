@@ -1154,9 +1154,9 @@ select {
   padding-left: 20px;
 }
 
-/* Cards that are not on the pages */
+/* Cards that are not on the pages, and the offer of the tour */
 
-.hidden-cards {
+:is(.hidden-cards, .tour-offer) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1169,7 +1169,7 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.hidden-cards > p {
+:is(.hidden-cards, .tour-offer) > p {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -2786,6 +2786,91 @@ button.upscale-status {
   gap: 8px;
 }
 
+/* Help */
+
+.start-tour {
+  margin-top: 16px;
+}
+
+.settings-section > section {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px 24px;
+  margin: 0;
+}
+
+.shortcuts dt {
+  font-weight: 600;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+/* Covers the whole window, so that what is behind it waits. */
+.tour {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+
+.tour::backdrop {
+  background: none;
+}
+
+/* Its shadow darkens everything around the part that the step is about. */
+.tour-outline {
+  position: absolute;
+  border-radius: var(--radius-control);
+  outline: 3px solid var(--focus);
+  box-shadow: 0 0 0 200vmax var(--backdrop);
+}
+
+.tour-text {
+  position: absolute;
+  display: grid;
+  gap: 8px;
+  width: min(340px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 16px 18px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.tour-text h2 {
+  font-size: 1.125rem;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tour-actions .link {
+  margin-right: auto;
+}
+
 @media (max-width: 860px) {
   /* Keeps the selection bar from covering what has keyboard focus. */
   :root {
@@ -2965,6 +3050,13 @@ button.upscale-status {
   }
 }
 
+/* Room for all the icons beside the print button. */
+@media (max-width: 430px) {
+  .toolbar-actions .icon-button {
+    width: 36px;
+  }
+}
+
 @media (max-width: 360px) {
   .toolbar-actions .icon-button {
     width: 32px;
@@ -2976,5 +3068,11 @@ button.upscale-status {
 
   .card-row:is(:hover, [data-selected="true"], :has(:focus-visible)) .card-name {
     margin-right: 94px;
+  }
+}
+
+@media (max-width: 335px) {
+  .toolbar-actions .icon-button {
+    width: 28px;
   }
 }
