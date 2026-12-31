@@ -29,6 +29,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 - Buttons and fields now share one height, and are larger on a phone, where they are easier to tap. Radio buttons match checkboxes, and labels use the same capitals everywhere, such as "Add card" and "Get deck". ([#69](https://github.com/scratchloco/proxycut/pull/69))
 - The green "Saved" dot is darker, so it is easier to see, and it is a ring while the deck is saving. Shortcut hints on the actions for selected cards now also show when you use the keyboard. ([#69](https://github.com/scratchloco/proxycut/pull/69))
 - The arrow in every dropdown has more space beside it, instead of sitting tight against the edge. ([#70](https://github.com/scratchloco/proxycut/pull/70))
+- On the opening page, a recent deck and the "…" menu button now get an outline when you point at them, so they are easier to see. ([#71](https://github.com/scratchloco/proxycut/pull/71))
 
 ## December 30, 2026
 
