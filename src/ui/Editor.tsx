@@ -44,6 +44,7 @@ import { DeckPrintPanel } from "./DeckPrintPanel";
 import { DragLayer, type Dragged, type Landing } from "./DragLayer";
 import { DeckSwitcher } from "./DeckSwitcher";
 import { GroupDialog } from "./GroupDialog";
+import { helpTopics } from "./helpTopics";
 import { HiddenCards } from "./HiddenCards";
 import { IconButton } from "./IconButton";
 import { Logo } from "./Logo";
@@ -63,11 +64,13 @@ import { SavedPill } from "./SavedPill";
 import { SavedDecks } from "./SavedDecks";
 import { SearchDialog } from "./SearchDialog";
 import { SelectionBar, twoFaced } from "./SelectionBar";
-import { SettingsDialog, type SettingsTopic, type SettingsTopicId } from "./SettingsDialog";
 import { SheetFields, SheetProblems } from "./SheetFields";
 import { SidebarToggle } from "./SidebarToggle";
 import { testSheetTitle, TestSheetPanel } from "./TestSheetPanel";
 import { TokenPicker } from "./TokenPicker";
+import { TopicDialog, type SettingsTopicId, type Topic } from "./TopicDialog";
+import { Tour, TourOffer } from "./Tour";
+import { DECK_STEPS, hasSeenTour, OPENING_STEPS, saveTourSeen } from "./tourSteps";
 import { makeThumb } from "./thumbnail";
 import { saveTheme, savedTheme, THEMES, type Theme } from "./theme";
 import { lostPicturesNotice, saveProblem as problemText, useAutosave } from "./useAutosave";
@@ -164,7 +167,7 @@ interface Moving {
   from: "list" | "preview";
 }
 
-type MenuDialog = "decks" | "cards" | "upscale" | "print" | "settings";
+type MenuDialog = "decks" | "cards" | "upscale" | "print" | "settings" | "help";
 
 type RefreshState =
   | { status: "idle" | "checking" }
@@ -207,6 +210,9 @@ export function Editor({ library, account, start }: { library: Library; account:
   const [settingsStart, setSettingsStart] = useState<SettingsTopicId | null>(null);
   /** This dialog was opened from the print dialog, so closing it goes back there. */
   const [backToPrint, setBackToPrint] = useState(false);
+  /** "waiting" is after the steps on the opening page, until a deck opens. */
+  const [tour, setTour] = useState<"opening" | "waiting" | "deck" | null>(null);
+  const [tourSeen, setTourSeen] = useState(hasSeenTour);
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks or one is deleted, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
@@ -685,7 +691,19 @@ export function Editor({ library, account, start }: { library: Library; account:
     />
   );
 
-  const settingsTopics: SettingsTopic[] = [
+  const startTour = (): void => {
+    setDialog(null);
+    // The first step is about the list.
+    if (isEditing && sidebar.isHidden) sidebar.toggle();
+    setTour(isEditing ? "deck" : "opening");
+  };
+  const endTour = (): void => {
+    setTour(null);
+    setTourSeen(true);
+    saveTourSeen();
+  };
+
+  const settingsTopics: Topic<SettingsTopicId>[] = [
     {
       id: "format",
       title: "Print format",
@@ -790,7 +808,30 @@ export function Editor({ library, account, start }: { library: Library; account:
     },
   ];
   const settings = (
-    <SettingsDialog key="settings" topics={settingsTopics} startAt={settingsStart} message={message} onClose={closeDialog} />
+    <TopicDialog key="settings" title="Settings" topics={settingsTopics} startAt={settingsStart} message={message} onClose={closeDialog} />
+  );
+
+  const helpDialog = (
+    <TopicDialog
+      key="help"
+      title="Help"
+      topics={helpTopics({
+        account: account.status,
+        onSettings: (topic) => {
+          setSettingsStart(topic);
+          setDialog("settings");
+        },
+        onUpscale: isEditing ? () => setDialog("upscale") : null,
+      })}
+      startAt={null}
+      intro={
+        <button type="button" className="primary start-tour" onClick={startTour}>
+          Take the tour
+        </button>
+      }
+      message={message}
+      onClose={() => setDialog(null)}
+    />
   );
 
   const decksDialog = (
@@ -855,18 +896,20 @@ export function Editor({ library, account, start }: { library: Library; account:
       />
     </PanelDialog>
   );
-  const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, upscale: upscaleDialog, print: printDialog, settings }[dialog];
+  const dialogs = dialog && { decks: decksDialog, cards: cardsDialog, upscale: upscaleDialog, print: printDialog, settings, help: helpDialog }[dialog];
 
   const openSettings = (): void => {
     setSettingsStart(null);
     setDialog("settings");
   };
   const settingsButton = <IconButton icon="settings" label="Settings" opensDialog onClick={openSettings} />;
+  const helpButton = <IconButton icon="help" label="Help" opensDialog onClick={() => setDialog("help")} />;
 
   if (!deck || atHome) {
     return (
       <main className="welcome">
         <div className="welcome-corner">
+          {helpButton}
           {settingsButton}
           {accountMenu}
         </div>
@@ -875,6 +918,14 @@ export function Editor({ library, account, start }: { library: Library; account:
         <button type="button" className="link" aria-haspopup="dialog" onClick={() => setDialog("decks")}>
           Paste a decklist instead
         </button>
+        {!tourSeen && (
+          <p>
+            New here?{" "}
+            <button type="button" className="link" aria-haspopup="dialog" onClick={startTour}>
+              Take the tour
+            </button>
+          </p>
+        )}
         {saveProblem}
         {deck && !saving.savedId && (
           <button type="button" onClick={goBack}>
@@ -891,6 +942,16 @@ export function Editor({ library, account, start }: { library: Library; account:
           />
         )}
         {dialogs}
+        {tour === "opening" && (
+          <Tour
+            steps={OPENING_STEPS}
+            onSkip={endTour}
+            onDone={() => {
+              setTour("waiting");
+              document.querySelector<HTMLElement>(".get-deck input")?.focus();
+            }}
+          />
+        )}
       </main>
     );
   }
@@ -964,6 +1025,7 @@ export function Editor({ library, account, start }: { library: Library; account:
           <IconButton icon="undo" label="Undo" disabled={history.past.length === 0} onClick={() => step("undo")} />
           <IconButton icon="redo" label="Redo" disabled={history.future.length === 0} onClick={() => step("redo")} />
           <IconButton icon="upscale" label="Upscale art" opensDialog onClick={() => setDialog("upscale")} />
+          {helpButton}
           {settingsButton}
           <button
             type="button"
@@ -981,6 +1043,7 @@ export function Editor({ library, account, start }: { library: Library; account:
       <div ref={workspace} className="workspace" data-list-hidden={sidebar.isHidden}>
         <aside id={sidebarId} className="sidebar" aria-label="Deck">
           {saveProblem}
+          {!tourSeen && <TourOffer onStart={startTour} onDismiss={endTour} />}
           <p role="alert" className="error">
             {refresh.status === "failed" && refresh.reason}
           </p>
@@ -1164,6 +1227,7 @@ export function Editor({ library, account, start }: { library: Library; account:
         onRefused={setMessage}
       />
       {dialogs}
+      {!dialog && (tour === "deck" || tour === "waiting") && <Tour steps={DECK_STEPS} onSkip={endTour} onDone={endTour} />}
       {latest && changes.length > 0 && (
         <RefreshDialog
           changes={changes}
