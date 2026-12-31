@@ -2,6 +2,12 @@
 
 What changed in ProxyCut, newest first. It was first called ProxyMoxy, and briefly DummyDeck, so older entries use those names. Dates are US Central time, and each number links to the pull request with the full details.
 
+## December 31, 2026
+
+### Small changes and fixes
+
+- Tooltips now show on a card's quantity, in the list and on the page, and on its upscale status, small picture ("Change art") and set name ("View on Scryfall"). ([#54](https://github.com/scratchloco/proxymoxy/pull/54))
+
 ## December 30, 2026
 
 ### Features
