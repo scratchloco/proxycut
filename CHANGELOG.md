@@ -12,6 +12,7 @@ What changed in ProxyCut, newest first. It was first called ProxyMoxy, and brief
 
 - Tooltips now show on a card's quantity, in the list and on the page, and on its upscale status, small picture ("Change art") and set name ("View on Scryfall"). ([#54](https://github.com/scratchloco/proxymoxy/pull/54))
 - Click any empty space in a card's row in the list to select it, not just its name. The buttons, art and links in the row work as before. ([#55](https://github.com/scratchloco/proxymoxy/pull/55))
+- The page preview now starts at "Fit width" instead of 100%, so a page fills the space beside the card list. "Zoom in" is off at that size, because a page cannot get any wider. ([#56](https://github.com/scratchloco/proxymoxy/pull/56))
 
 ## December 30, 2026
 
