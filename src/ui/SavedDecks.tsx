@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { SavedDataError } from "../core/savedDeck";
 import { plural } from "../import/request";
 import type { Library } from "../storage/library";
 import type { DeckSummary } from "../storage/tables";
 import { IconButton } from "./IconButton";
+import { RenameDeckForm } from "./RenameDeckForm";
 import { saveProblem } from "./useAutosave";
 
 interface SavedDecksProps {
@@ -15,15 +16,12 @@ interface SavedDecksProps {
   onOpen: (id: string) => Promise<void>;
   /** A deck was deleted or renamed, which other lists of decks need to know. */
   onChanged?: () => void;
+  /** Shown beside the title. */
+  action?: ReactNode;
 }
 
 /** The Delete button is replaced by a safer one, which takes over its focus. */
 const takeFocus = (button: HTMLButtonElement | null): void => button?.focus();
-/** The same for the name field, ready to be typed over. */
-const takeSelection = (input: HTMLInputElement | null): void => {
-  input?.focus();
-  input?.select();
-};
 
 const WHEN = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
@@ -37,7 +35,7 @@ const about = (deck: DeckSummary) => (
   </>
 );
 
-export function SavedDecks({ library, openId, savedCount, onOpen, onChanged }: SavedDecksProps) {
+export function SavedDecks({ library, openId, savedCount, onOpen, onChanged, action }: SavedDecksProps) {
   const id = useId();
   const [decks, setDecks] = useState<readonly DeckSummary[]>([]);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -102,35 +100,27 @@ export function SavedDecks({ library, openId, savedCount, onOpen, onChanged }: S
 
   return (
     <section className="saved-decks" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>
-        Recent decks
-      </h3>
+      <div className="saved-decks-title">
+        <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>
+          Saved decks
+        </h3>
+        {action}
+      </div>
       {decks.length === 0 ? (
         <p className="hint">Decks you load are saved here as you work.</p>
       ) : (
         <ul>
           {decks.map((deck) => renaming === deck.id && deck.id !== openId ? (
             <li key={deck.id}>
-              <form
-                className="saved-deck-rename"
-                data-keep-open="the new name is not saved yet"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  rename(deck, String(new FormData(event.currentTarget).get("name")));
+              <RenameDeckForm
+                label={`New name for ${deck.name}`}
+                name={deck.name}
+                onSave={(name) => rename(deck, name)}
+                onCancel={() => {
+                  heading.current?.focus();
+                  setRenaming(null);
                 }}
-              >
-                <label htmlFor={`${id}-name`}>New name for {deck.name}</label>
-                <div className="name-field">
-                  <input ref={takeSelection} id={`${id}-name`} name="name" type="text" autoComplete="off" defaultValue={deck.name} />
-                  <button type="submit">Save</button>
-                  <button type="button" onClick={() => {
-                    heading.current?.focus();
-                    setRenaming(null);
-                  }}>
-                    Cancel
-                  </button>
-                </div>
-              </form>
+              />
             </li>
           ) : (
             <li key={deck.id}>

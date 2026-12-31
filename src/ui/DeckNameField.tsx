@@ -1,4 +1,6 @@
-import { useId } from "react";
+import { useEffect, useRef, useState } from "react";
+import { IconButton } from "./IconButton";
+import { RenameDeckForm } from "./RenameDeckForm";
 
 interface DeckNameFieldProps {
   name: string;
@@ -7,32 +9,59 @@ interface DeckNameFieldProps {
   onDuplicate?: () => void;
 }
 
-/** Names the open deck. */
+/** The name of the open deck, which turns into a field to rename it. */
 export function DeckNameField({ name, onRename, onDuplicate }: DeckNameFieldProps) {
-  const id = useId();
-  const commit = (input: HTMLInputElement): void => {
-    const wanted = input.value.trim();
-    if (wanted && wanted !== name) onRename(wanted);
-    input.value = wanted || name;
+  const [renaming, setRenaming] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  /** Taking the field away also counts as leaving it, which must not save the name after Save or Cancel. */
+  const finished = useRef(false);
+
+  useEffect(() => {
+    // The field had focus, and is gone now.
+    if (!renaming && finished.current) row.current?.querySelector<HTMLElement>("[data-icon=rename]")?.focus();
+  }, [renaming]);
+
+  const commit = (typed: string): void => {
+    const wanted = typed.trim();
+    if (!finished.current && wanted && wanted !== name) onRename(wanted);
   };
+  const finish = (): void => {
+    finished.current = true;
+    setRenaming(false);
+  };
+
+  if (renaming) {
+    return (
+      <RenameDeckForm
+        label="Deck name"
+        name={name}
+        onSave={(typed) => {
+          commit(typed);
+          finish();
+        }}
+        onCancel={finish}
+        // Closing the panel keeps the new name.
+        onLeave={commit}
+      />
+    );
+  }
   return (
-    <form
-      className="field"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const input = event.currentTarget.querySelector("input");
-        if (input) commit(input);
-      }}
-    >
-      <label htmlFor={id}>Deck name</label>
-      <div className="name-field">
-        <input id={id} type="text" defaultValue={name} autoComplete="off" onBlur={({ target }) => commit(target)} />
-        {onDuplicate && (
-          <button type="button" onClick={onDuplicate}>
-            Duplicate
-          </button>
-        )}
-      </div>
-    </form>
+    <div ref={row} className="open-deck">
+      <strong>{name}</strong>
+      {onDuplicate && (
+        <button type="button" onClick={onDuplicate}>
+          Duplicate
+        </button>
+      )}
+      <IconButton
+        icon="rename"
+        label={`Rename ${name}`}
+        tip="Rename"
+        onClick={() => {
+          finished.current = false;
+          setRenaming(true);
+        }}
+      />
+    </div>
   );
 }
