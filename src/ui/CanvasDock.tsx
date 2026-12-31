@@ -41,13 +41,14 @@ export function CanvasDock({
     return zoom === "fit" && page ? (page.clientWidth / FULL_SIZE) * 100 : Number(zoom);
   };
   const smaller = (): number | undefined => STEPS.findLast((step) => step < current() - 1);
-  const larger = (): number | undefined => STEPS.find((step) => step > current() + 1);
+  /** Pages never get wider than the space, so nothing is larger than "Fit width". */
+  const larger = (): number | undefined => zoom === "fit" ? undefined : STEPS.find((step) => step > current() + 1);
   return (
     <div className="dock" role="group" aria-label="Page view">
       <div className="dock-zoom">
         <IconButton icon="minus" label="Zoom out" disabled={zoom === STEPS[0]} onClick={() => onZoom(smaller() ?? zoom)} />
         <output aria-label="Zoom">{zoom === "fit" ? "Fit" : `${zoom}%`}</output>
-        <IconButton icon="plus" label="Zoom in" disabled={zoom === STEPS.at(-1)} onClick={() => onZoom(larger() ?? zoom)} />
+        <IconButton icon="plus" label="Zoom in" disabled={zoom === "fit" || zoom === STEPS.at(-1)} onClick={() => onZoom(larger() ?? zoom)} />
         <button type="button" aria-pressed={zoom === "fit"} onClick={() => onZoom("fit")}>
           Fit width
         </button>

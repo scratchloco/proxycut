@@ -210,7 +210,7 @@ export function Editor({ library, account, start }: { library: Library; account:
   const lastDialog = useRef<MenuDialog | null>(null);
   /** Goes up when a backup adds decks or one is deleted, so the list of recent decks knows to look again. */
   const [restores, setRestores] = useState(0);
-  const [zoom, setZoom] = useState<Zoom>(100);
+  const [zoom, setZoom] = useState<Zoom>("fit");
   const sidebar = useSidebar(zoom, setZoom);
   const sidebarId = useId();
   const [theme, setTheme] = useState<Theme>(savedTheme);

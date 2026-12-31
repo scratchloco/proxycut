@@ -752,8 +752,17 @@ it("changes how the pages look from the dock, without changing the deck", async 
   const dock = within(screen.getByRole("group", { name: "Page view" }));
   // How the cards get cut, and whether there is bleed, is only chosen in Settings.
   expect(dock.queryByRole("button", { name: /marks|bleed/i })).toBeNull();
+  // The pages start as wide as the space allows, so they can only get smaller.
+  expect(dock.getByLabelText("Zoom").textContent).toBe("Fit");
+  expect(dock.getByRole("button", { name: "Fit width" }).getAttribute("aria-pressed")).toBe("true");
+  expect(dock.getByRole("button", { name: "Zoom in" }).getAttribute("aria-disabled")).toBe("true");
   await user.click(dock.getByRole("button", { name: "Zoom in" }));
-  expect(dock.getByLabelText("Zoom").textContent).toBe("125%");
+  expect(dock.getByLabelText("Zoom").textContent).toBe("Fit");
+  vi.spyOn(existing(document.querySelector<HTMLElement>(".page") ?? undefined), "clientWidth", "get").mockReturnValue(912);
+  await user.click(dock.getByRole("button", { name: "Zoom out" }));
+  expect(dock.getByLabelText("Zoom").textContent).toBe("200%");
+  await user.click(dock.getByRole("button", { name: "Zoom in" }));
+  expect(dock.getByLabelText("Zoom").textContent).toBe("250%");
   expect(bothViews()).toEqual(before);
 });
 
